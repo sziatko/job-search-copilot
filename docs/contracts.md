@@ -45,13 +45,12 @@ matching the filter, not the page size.
 | --- | --- | --- |
 | `GET /health` | DB ping | `200 { status: 'ok', db: 'up' }`, else `503` |
 | `GET /.well-known/oauth-authorization-server/api/auth` | The OAuth server's metadata (RFC 8414), for MCP clients | `200` the metadata |
-| `POST /vacancies` | Save an analysed vacancy, optional `tags` (names) | `201` + `Location` when created; `200` when the `applyUrl` exists — the analysis attached if the row had none, else untouched ([ADR-0005](decisions/0005-analyze-once.md)) |
 | `POST /vacancies/intake` | Take postings in, unanalysed (1–100 `{ applyUrl, company, title, source? }`), optional `tags` (names) put on the ones created only | `200 { items }`, one per entry in order: `{ applyUrl, outcome: 'created', id, needsText }` or `{ applyUrl, outcome: 'duplicate', id, matchedBy: 'url' \| 'name', needsText }`, `applyUrl` as sent; one transaction |
 | `POST /vacancies/text` | Posting texts by id (1–10 `{ id, fullText }`, ids unique): never overwrites, moves no status; a text under 200 characters, a row with text, an unknown or another user's id is skipped | `200 { saved: id[], skipped: id[] }`; one transaction |
-| `POST /vacancies/:id/analysis` | Analyse a vacancy that has none, optional `tags` (names); a bad one rejects the analysis | `200` the vacancy; from `NEW` the status moves by the rule |
-| `POST /vacancies/analysis` | The same for 1–10, one transaction | `200` the vacancies, in input order |
+| `POST /vacancies/analysis` | Analyse vacancies that have none (1–10 `{ id, matchScore, recommendation, estimationComment, tags? }`), `tags` names; a bad name rejects all ([ADR-0005](decisions/0005-analyze-once.md)) | `200` the vacancies, in input order; from `NEW` each status moves by the rule; one analysed already → `409`, none written; one transaction |
 | `GET /vacancies` | List: filters `recommendation`, `status` (a list), `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`; `sort` `newest` \| `recommended` | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
 | `GET /vacancies/:id` | One vacancy | with `tags`, `comments`, `estimationComment`, `timeline` |
+| `GET /vacancies/batch?ids=1,2` | 1–10 vacancies, each as `GET /:id` | `200` the vacancies in `ids` order, `fullText` included; an unknown id → `404` naming it |
 | `PATCH /vacancies/:id/status` | Move to any status, an optional comment | `200` as `GET /:id` |
 | `POST /vacancies/unavailable` | Closed postings (1–100, `{ id, reason }`): a row still in the queue → `UNAVAILABLE`, `reason` a comment; any other skipped ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)) | `200 { moved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/tags` | Add and remove tags by name (1–10, `{ vacancyId, add?, remove? }`): a new name creates the tag, an unknown one in `remove` is ignored ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) | `204`; one transaction |
@@ -82,8 +81,8 @@ query that finds nothing (`getById`) answers `null` and the controller sends Nes
 `trustedOrigins`.
 
 > **What this constrains — breaks if you change it**
-> - `POST /vacancies/intake`'s, `POST /vacancies/text`'s or `POST /vacancies/unavailable`'s
->   body or result, or
+> - `POST /vacancies/intake`'s, `POST /vacancies/text`'s, `GET /vacancies/batch`'s,
+>   `POST /vacancies/analysis`'s or `POST /vacancies/unavailable`'s body or result, or
 >   the `Bearer jsc_…` header → the n8n
 >   workflows (outside the repo) and `apps/api/test/vacancies.e2e.spec.ts`.
 > - A path, the prefix or the version → `apps/web/src/lib/api.ts` (`API_BASE`), the

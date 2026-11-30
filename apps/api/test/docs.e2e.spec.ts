@@ -21,7 +21,7 @@ describe('API docs (e2e)', () => {
   it('serves the OpenAPI document with the versioned routes', async () => {
     const res = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
     expect(Object.keys(res.body.paths)).toEqual(
-      expect.arrayContaining(['/api/v1/vacancies/intake', '/api/v1/vacancies/{id}/analysis']),
+      expect.arrayContaining(['/api/v1/vacancies/intake', '/api/v1/vacancies/{id}']),
     );
     // The domain routes take an API key; Swagger's Authorize button sends it.
     expect(res.body.paths['/api/v1/vacancies/intake'].post.security).toEqual([{ bearer: [] }]);

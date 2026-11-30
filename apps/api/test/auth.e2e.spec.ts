@@ -83,11 +83,10 @@ describe('Auth (e2e)', () => {
         ],
       ],
       [
-        'POST /vacancies/:id/analysis',
+        'GET /vacancies/batch',
         async (userId) => [
-          'post',
-          `/api/v1/vacancies/${await queued(userId, 'https://acme.com/q/1')}/analysis`,
-          analysis,
+          'get',
+          `/api/v1/vacancies/batch?ids=${await queued(userId, 'https://acme.com/q/1')}`,
         ],
       ],
       [
@@ -95,7 +94,7 @@ describe('Auth (e2e)', () => {
         async (userId) => [
           'post',
           '/api/v1/vacancies/analysis',
-          { analyses: [{ id: await queued(userId, 'https://acme.com/q/2'), ...analysis }] },
+          { items: [{ id: await queued(userId, 'https://acme.com/q/2'), ...analysis }] },
         ],
       ],
       [

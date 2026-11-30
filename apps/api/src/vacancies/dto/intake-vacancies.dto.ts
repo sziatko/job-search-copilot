@@ -15,7 +15,7 @@ import { IsTagNames } from '../../tags/dto/tag-vacancies.dto';
 /** An http(s) link with its scheme, the only kind core stores (`normalizeApplyUrl`).
  * Limit: validator's 2083-character cap applies; set `validate_length: false` if a
  * collector's tracking links ever outgrow it. */
-export const HTTP_URL = { protocols: ['http', 'https'], require_protocol: true };
+const HTTP_URL = { protocols: ['http', 'https'], require_protocol: true };
 
 const NOT_BLANK = '$property must not be blank';
 

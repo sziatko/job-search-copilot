@@ -26,7 +26,6 @@ const ENTRY = {
 /** Every route with an id on its path, with a body that passes on its own. */
 const ID_ROUTES = [
   ['get', '/api/v1/vacancies/:id', undefined],
-  ['post', '/api/v1/vacancies/:id/analysis', ANALYSIS],
   ['patch', '/api/v1/vacancies/:id/status', { status: 'SAVED_FOR_LATER' }],
   ['get', '/api/v1/applications/:id', undefined],
   ['patch', '/api/v1/applications/:id/status', { status: 'SAVED_FOR_LATER' }],
@@ -84,7 +83,7 @@ describe('Odd input on REST (e2e)', () => {
     const fields: [string, (id: number) => request.Test, number][] = [
       [
         'id in POST /vacancies/analysis',
-        (id) => api.post('/api/v1/vacancies/analysis').send({ analyses: [{ ...ANALYSIS, id }] }),
+        (id) => api.post('/api/v1/vacancies/analysis').send({ items: [{ ...ANALYSIS, id }] }),
         404,
       ],
       [
@@ -95,6 +94,11 @@ describe('Odd input on REST (e2e)', () => {
       [
         'vacancyId in POST /applications',
         (vacancyId) => api.post('/api/v1/applications').send({ vacancyId }),
+        404,
+      ],
+      [
+        'ids in GET /vacancies/batch',
+        (id) => api.get('/api/v1/vacancies/batch').query({ ids: id }),
         404,
       ],
       ['cursor in GET /vacancies', (cursor) => api.get('/api/v1/vacancies').query({ cursor }), 200],
@@ -136,7 +140,7 @@ describe('Odd input on REST (e2e)', () => {
 
   describe('an array where an item belongs', () => {
     it.each<[string, string, object]>([
-      ['analyses', '/api/v1/vacancies/analysis', { analyses: [[{ ...ANALYSIS, id: 1 }]] }],
+      ['analysis', '/api/v1/vacancies/analysis', { items: [[{ ...ANALYSIS, id: 1 }]] }],
       ['unavailable', '/api/v1/vacancies/unavailable', { items: [[{ id: 1, reason: 'Gone' }]] }],
       ['intake', '/api/v1/vacancies/intake', { items: [[ENTRY]] }],
       ['tags', '/api/v1/vacancies/tags', { items: [[{ vacancyId: 1, add: ['Remote'] }]] }],

@@ -243,50 +243,17 @@ describe('Tags (e2e)', () => {
   });
 
   describe('tags with an analysis', () => {
-    it('POST /vacancies writes them', async () => {
-      const { body } = await api
-        .post('/api/v1/vacancies')
-        .send({
-          company: 'Acme',
-          title: 'Backend Engineer',
-          applyUrl: 'https://example.com/jobs/1',
-          fullText: 'Full vacancy text.',
-          ...analysis,
-          tags: ['Remote'],
-        })
-        .expect(201);
+    const submit = (id: number, tags: unknown) =>
+      api.post('/api/v1/vacancies/analysis').send({ items: [{ id, ...analysis, tags }] });
 
-      expect(await tagNames(body.id)).toEqual(['Remote']);
-    });
-
-    it('POST /vacancies with a bad name saves no vacancy', async () => {
-      const applyUrl = 'https://example.com/jobs/1';
-      const vacancy = { company: 'Acme', title: 'Backend Engineer', applyUrl, ...analysis };
-
-      await api
-        .post('/api/v1/vacancies')
-        .send({ ...vacancy, fullText: 'Full vacancy text.', tags: ['  '] })
-        .expect(422);
-
-      const { body } = await api.get('/api/v1/vacancies?company=Acme').expect(200);
-      expect(body.items).toEqual([]);
-    });
-
-    it('POST /vacancies/:id/analysis writes them; a bad one rejects the analysis too', async () => {
+    it('POST /vacancies/analysis writes them; a bad one rejects the analysis too', async () => {
       const id = await queued('https://example.com/jobs/1');
-      const path = `/api/v1/vacancies/${id}/analysis`;
 
-      await api
-        .post(path)
-        .send({ ...analysis, tags: ['  '] })
-        .expect(422);
+      await submit(id, ['  ']).expect(422);
       const { body: untouched } = await api.get(`/api/v1/vacancies/${id}`).expect(200);
       expect(untouched).toMatchObject({ status: 'NEW', matchScore: null, tags: [] });
 
-      await api
-        .post(path)
-        .send({ ...analysis, tags: ['Remote'] })
-        .expect(200);
+      await submit(id, ['Remote']).expect(200);
       expect(await tagNames(id)).toEqual(['Remote']);
     });
 
@@ -295,7 +262,7 @@ describe('Tags (e2e)', () => {
       const second = await queued('https://example.com/jobs/2');
       const send = (tags: string[]) =>
         api.post('/api/v1/vacancies/analysis').send({
-          analyses: [
+          items: [
             { id: first, ...analysis, tags: ['Remote'] },
             { id: second, ...analysis, tags },
           ],
@@ -311,18 +278,12 @@ describe('Tags (e2e)', () => {
 
     it('400s more names than a vacancy holds', async () => {
       const id = await queued('https://example.com/jobs/1');
-      await api
-        .post(`/api/v1/vacancies/${id}/analysis`)
-        .send({ ...analysis, tags: names(TAGS_PER_VACANCY_MAX + 1) })
-        .expect(400);
+      await submit(id, names(TAGS_PER_VACANCY_MAX + 1)).expect(400);
     });
 
     it('400s null tags, not a 500', async () => {
       const id = await queued('https://example.com/jobs/1');
-      await api
-        .post(`/api/v1/vacancies/${id}/analysis`)
-        .send({ ...analysis, tags: null })
-        .expect(400);
+      await submit(id, null).expect(400);
     });
   });
 

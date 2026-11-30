@@ -1,9 +1,10 @@
 import 'reflect-metadata';
-import { getPrisma } from '@job-search-copilot/core';
+import { getPrisma, type SaveVacancyInput } from '@job-search-copilot/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Api,
+  analysedVacancy,
   createTestApp,
   deleteTestUsers,
   deleteTestVacancies,
@@ -22,23 +23,8 @@ describe('Applications (e2e)', () => {
   let api: Api;
   const prisma = getPrisma();
 
-  const vacancyPayload = {
-    company: 'Acme',
-    title: 'Backend Engineer',
-    applyUrl: 'https://example.com/jobs/1',
-    fullText: 'Full vacancy text.',
-    matchScore: 80,
-    recommendation: 'APPLY',
-    estimationComment: 'Strong match.',
-  };
-
-  async function seedVacancy(overrides: Record<string, unknown> = {}): Promise<number> {
-    const res = await api.post('/api/v1/vacancies').send({
-      ...vacancyPayload,
-      applyUrl: `https://example.com/jobs/${Math.random()}`,
-      ...overrides,
-    });
-    return res.body.id as number;
+  async function seedVacancy(overrides: Partial<SaveVacancyInput> = {}): Promise<number> {
+    return (await analysedVacancy(api.userId, overrides)).id;
   }
 
   beforeAll(async () => {

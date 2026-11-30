@@ -18,6 +18,7 @@ import {
 } from '@/lib/vacancies/types';
 import {
   type Api,
+  analysedVacancy,
   createTestApp,
   deleteTestUsers,
   deleteTestVacancies,
@@ -66,19 +67,12 @@ describe('Web↔API contract (e2e)', () => {
   beforeEach(async () => {
     bare = await intake('https://example.com/jobs/bare', 'Acme');
     textOnly = await intake('https://example.com/jobs/text', 'Acme Polska', 'Posting. '.repeat(30));
-    const res = await api
-      .post('/api/v1/vacancies')
-      .send({
+    full = (
+      await analysedVacancy(api.userId, {
         company: 'Beta Corp',
-        title: 'Backend Engineer',
         applyUrl: 'https://example.com/jobs/full',
-        fullText: 'Full vacancy text.',
-        matchScore: 80,
-        recommendation: 'APPLY',
-        estimationComment: 'Strong match.',
       })
-      .expect(201);
-    full = res.body.id;
+    ).id;
   });
 
   afterEach(deleteTestVacancies);

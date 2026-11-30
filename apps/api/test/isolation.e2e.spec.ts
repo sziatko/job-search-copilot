@@ -5,6 +5,7 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Api,
+  analysedVacancy,
   createApiKey,
   createTestApp,
   deleteTestUsers,
@@ -36,18 +37,7 @@ describe('Isolation between users (e2e)', () => {
   });
 
   it("404s B on A's vacancy and application, GET and PATCH, and leaves A's row as it was", async () => {
-    const { body: vacancy } = await a
-      .post('/api/v1/vacancies')
-      .send({
-        company: 'Acme',
-        title: 'Backend Engineer',
-        applyUrl: 'https://example.com/jobs/1',
-        fullText: 'Full vacancy text.',
-        matchScore: 80,
-        recommendation: 'APPLY',
-        estimationComment: 'Strong match.',
-      })
-      .expect(201);
+    const vacancy = await analysedVacancy(a.userId, { applyUrl: 'https://example.com/jobs/1' });
     await a.post('/api/v1/applications').send({ vacancyId: vacancy.id }).expect(201);
     const before = (await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body;
 
@@ -66,7 +56,7 @@ describe('Isolation between users (e2e)', () => {
     expect((await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body).toEqual(before);
   });
 
-  it("refuses B every write on A's row taken in by intake: analysis, unavailable, application", async () => {
+  it("refuses B the batch read and every write on A's row taken in by intake: analysis, unavailable, application", async () => {
     const url = 'https://acme.com/jobs/7';
     await a
       .post('/api/v1/vacancies/intake')
@@ -76,10 +66,10 @@ describe('Isolation between users (e2e)', () => {
     const id = list.items[0].id;
     const analysis = { matchScore: 90, recommendation: 'APPLY', estimationComment: 'Mine.' };
 
-    await b.post(`/api/v1/vacancies/${id}/analysis`).send(analysis).expect(404);
+    await b.get(`/api/v1/vacancies/batch?ids=${id}`).expect(404);
     await b
       .post('/api/v1/vacancies/analysis')
-      .send({ analyses: [{ id, ...analysis }] })
+      .send({ items: [{ id, ...analysis }] })
       .expect(404);
     const { body: unavailable } = await b
       .post('/api/v1/vacancies/unavailable')
@@ -93,19 +83,10 @@ describe('Isolation between users (e2e)', () => {
   });
 
   it("404s B on A's tag and vacancy, leaves A's as they were, and shows B none of A's tags", async () => {
-    const { body: vacancy } = await a
-      .post('/api/v1/vacancies')
-      .send({
-        company: 'Acme',
-        title: 'Backend Engineer',
-        applyUrl: 'https://example.com/jobs/2',
-        fullText: 'Full vacancy text.',
-        matchScore: 80,
-        recommendation: 'APPLY',
-        estimationComment: 'Strong match.',
-        tags: ['Remote'],
-      })
-      .expect(201);
+    const vacancy = await analysedVacancy(a.userId, {
+      applyUrl: 'https://example.com/jobs/2',
+      tags: ['Remote'],
+    });
     const { body: before } = await a.get('/api/v1/tags').expect(200);
     const { vacancyCount, ...tag } = before[0];
     expect(vacancyCount).toBe(1);

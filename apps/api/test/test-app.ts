@@ -1,6 +1,12 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { type Auth, getPrisma } from '@job-search-copilot/core';
+import {
+  type Auth,
+  getPrisma,
+  type SaveVacancyInput,
+  type Vacancy,
+  VacancyService,
+} from '@job-search-copilot/core';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -69,6 +75,26 @@ export async function signedInAgent(app: NestExpressApplication) {
 }
 
 export type Api = Awaited<ReturnType<typeof signedInAgent>>;
+
+/** An analysed vacancy of `userId`, as MCP's `save_vacancy` writes it (REST has no route
+ * that creates one with its analysis): Acme's Backend Engineer, APPLY at 80, "Strong
+ * match." — a fresh `applyUrl` unless `overrides` names one. */
+export async function analysedVacancy(
+  userId: string,
+  overrides: Partial<SaveVacancyInput> = {},
+): Promise<Vacancy> {
+  const { vacancy } = await new VacancyService(getPrisma()).save(userId, {
+    company: 'Acme',
+    title: 'Backend Engineer',
+    applyUrl: `https://example.com/jobs/${randomUUID()}`,
+    fullText: 'Full vacancy text goes here. '.padEnd(200, 'x'),
+    matchScore: 80,
+    recommendation: 'APPLY',
+    estimationComment: 'Strong match.',
+    ...overrides,
+  });
+  return vacancy;
+}
 
 /** What /settings's "Create" does: a key for a new user, shown once; `userId` its owner. */
 export async function createApiKey(app: NestExpressApplication) {

@@ -24,8 +24,9 @@ by one function, `writeAnalysis` (`vacancy.service.ts`): a conditional write
 
 Over the transports:
 
-- **REST** — `POST /api/v1/vacancies` → `201 Created` + `Location` when created, `200`
-  otherwise. A `POST`: the id is server-assigned, so there is no URI to `PUT` to.
+- **REST** — no `save()`: a collector takes a posting in, then analyses it by id,
+  `POST /api/v1/vacancies/analysis`; an analysed row there is a `409`, none of the
+  batch written. (A `POST /vacancies` with `201` / `200` served `save()` until phase 10.)
 - **MCP** — `save_vacancy` answers `success: created || attached`, so the caller
   knows whether its analysis was stored.
 
@@ -47,8 +48,8 @@ Over the transports:
 - `save()` back to an upsert → stored analyses get clobbered; the `200` branch and
   `success` lose their meaning; the "second save leaves it untouched" tests in
   `vacancy.service.spec.ts` and `server.spec.ts` fail.
-- `save()` returning a bare vacancy → the controller cannot choose `201` / `200`.
-- Dropping `Location` on create → `apps/api/test/vacancies.e2e.spec.ts`.
+- `save()` returning a bare vacancy → `save_vacancy` cannot answer `success`.
+- `AlreadyAnalysedError` no longer a `409` → `apps/api/test/vacancies.e2e.spec.ts`.
 
 ## Related
 [`../domain-model.md`](../domain-model.md) § Analyze-once,
