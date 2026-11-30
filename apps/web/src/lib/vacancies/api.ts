@@ -76,16 +76,12 @@ export async function getVacancy(id: number): Promise<VacancyDetail | null> {
   return parseResponse(vacancyDetailSchema, await res.json(), 'Load vacancy');
 }
 
-/**
- * Adds a USER comment through `PATCH /applications/:id` — core's `update` takes any
- * vacancy, applied or not. The body is not parsed: it is the application shape, whose
- * schema refuses a triage status, and the caller refetches the vacancy anyway.
- */
-export async function addComment(id: number, comment: string): Promise<void> {
-  const res = await apiFetch(`${API_BASE}/applications/${id}`, {
-    method: 'PATCH',
+/** Adds a USER comment to any vacancy, applied or not; 204, the caller refetches. */
+export async function addComment(id: number, body: string): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/vacancies/${id}/comments`, {
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ comment }),
+    body: JSON.stringify({ body }),
   });
   if (!res.ok) {
     throw await errorMessage(res, `Failed to add the comment: HTTP ${res.status}`);

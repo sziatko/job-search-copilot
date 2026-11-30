@@ -124,33 +124,69 @@ describe('Auth (e2e)', () => {
       },
     );
 
-    /** [route, (a queued vacancy's id) → [method, path, body]] — each writes a comment. */
-    const commenting: [string, (id: number) => ['post' | 'patch', string, object]][] = [
+    /** [route, (a queued vacancy's id, the comment) → [method, path, body], its status] —
+     * each writes a comment. */
+    const commenting: [
+      string,
+      (id: number, text: string) => ['post' | 'patch', string, object],
+      number,
+    ][] = [
       [
         'PATCH /vacancies/:id/status',
-        (id) => ['patch', `/api/v1/vacancies/${id}/status`, { status: 'SAVED_FOR_LATER' }],
+        (id, comment) => [
+          'patch',
+          `/api/v1/vacancies/${id}/status`,
+          { status: 'SAVED_FOR_LATER', comment },
+        ],
+        200,
       ],
       [
         'PATCH /applications/:id/status',
-        (id) => ['patch', `/api/v1/applications/${id}/status`, { status: 'INTERVIEW' }],
+        (id, comment) => [
+          'patch',
+          `/api/v1/applications/${id}/status`,
+          { status: 'INTERVIEW', comment },
+        ],
+        200,
       ],
-      ['POST /applications', (id) => ['post', '/api/v1/applications', { vacancyId: id }]],
-      ['PATCH /applications/:id', (id) => ['patch', `/api/v1/applications/${id}`, {}]],
+      [
+        'POST /applications',
+        (id, comment) => ['post', '/api/v1/applications', { vacancyId: id, comment }],
+        201,
+      ],
+      [
+        'PATCH /applications/:id',
+        (id, comment) => ['patch', `/api/v1/applications/${id}`, { comment }],
+        200,
+      ],
+      [
+        'POST /vacancies/:id/comments',
+        (id, body) => ['post', `/api/v1/vacancies/${id}/comments`, { body }],
+        204,
+      ],
     ];
 
-    it.each(commenting)('%s: writes the comment as AGENT', async (route, setup) => {
-      const { key, userId } = await createKey();
-      const slug = route.replace(/\W+/g, '-').toLowerCase();
-      const [method, path, body] = setup(await queued(userId, `https://acme.com/c/${slug}`));
-      const res = await request(app.getHttpServer())
-        [method](path)
-        .set('Authorization', `Bearer ${key}`)
-        .send({ ...body, comment: 'From n8n.' })
-        .expect(method === 'post' ? 201 : 200);
-      // POST /applications answers an envelope, the rest the row.
-      const row = res.body.application ?? res.body;
-      expect(row.comments.at(-1)).toMatchObject({ body: 'From n8n.', source: 'AGENT' });
-    });
+    it.each(commenting)(
+      '%s: 401 with no key; with one, writes the comment as AGENT',
+      async (route, setup, status) => {
+        const { key, userId } = await createKey();
+        const slug = route.replace(/\W+/g, '-').toLowerCase();
+        const id = await queued(userId, `https://acme.com/c/${slug}`);
+        const [method, path, body] = setup(id, 'From n8n.');
+        const server = app.getHttpServer();
+        await request(server)[method](path).send(body).expect(401);
+        await request(server)
+          [method](path)
+          .set('Authorization', `Bearer ${key}`)
+          .send(body)
+          .expect(status);
+        const { body: row } = await request(server)
+          .get(`/api/v1/vacancies/${id}`)
+          .set('Authorization', `Bearer ${key}`)
+          .expect(200);
+        expect(row.comments.at(-1)).toMatchObject({ body: 'From n8n.', source: 'AGENT' });
+      },
+    );
 
     it('answers 429 once the key is over its rate limit', async () => {
       const { key, id } = await createKey();

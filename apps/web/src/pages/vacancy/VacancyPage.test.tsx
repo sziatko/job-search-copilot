@@ -478,7 +478,7 @@ describe('VacancyPage', () => {
 
     const comments = await card(/^comments/i);
     expect(await comments.findByText('Ask about the rate.')).toBeInTheDocument();
-    expect(writes).toEqual(['PATCH /api/v1/applications/1']);
+    expect(writes).toEqual(['POST /api/v1/vacancies/1/comments']);
     expect(comments.getByRole('textbox', { name: /add a comment/i })).toHaveValue('');
     expect(success).toHaveBeenCalledWith('Comment added');
   });

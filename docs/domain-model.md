@@ -272,7 +272,7 @@ zone: its `id` is the vacancy's, and applying moves the vacancy's own `status`.
   `tracker://` key still matches) — how an email's posting link finds its application.
 - **`update`** edits salary / CV / letter and appends a comment in the caller's source.
 - **`addComment`** appends a dated comment to any vacancy, no status move (the MCP
-  `add_comment`).
+  `add_comment`, `POST /vacancies/:id/comments`).
 
 > **What this constrains — breaks if you change it**
 > - Adding a field `/applications` needs → `APPLICATION_SELECT` + `flatten()` in

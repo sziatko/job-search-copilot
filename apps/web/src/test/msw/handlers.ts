@@ -291,6 +291,14 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       const row = find(params.id);
       return row ? HttpResponse.json(asDetail(row)) : new HttpResponse(null, { status: 404 });
     }),
+    http.post(`${API_URL}/vacancies/:id/comments`, async ({ params, request }) => {
+      const row = find(params.id);
+      if (!row) {
+        return new HttpResponse(null, { status: 404 });
+      }
+      addComment(row, ((await request.json()) as { body: string }).body);
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.patch(`${API_URL}/vacancies/:id/status`, async ({ params, request }) => {
       const row = find(params.id);
       if (!row) {

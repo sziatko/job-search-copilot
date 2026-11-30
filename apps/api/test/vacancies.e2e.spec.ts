@@ -461,6 +461,32 @@ describe('Vacancies (e2e)', () => {
     });
   });
 
+  describe('POST /api/v1/vacancies/:id/comments', () => {
+    it('adds a USER comment to an unapplied vacancy: 204, no body, no status moved', async () => {
+      const id = await queued('https://acme.com/c/1');
+      const res = await api
+        .post(`/api/v1/vacancies/${id}/comments`)
+        .send({ body: 'Ask about the rate.' })
+        .expect(204);
+      expect(res.text).toBe('');
+      const { body } = await api.get(`/api/v1/vacancies/${id}`).expect(200);
+      expect(body.status).toBe('NEW');
+      expect(body.comments.at(-1)).toMatchObject({ body: 'Ask about the rate.', source: 'USER' });
+    });
+
+    it('422s on a blank body, 400s on a missing or oversized one, 404s on an unknown id', async () => {
+      const id = await queued('https://acme.com/c/2');
+      const post = (body: object, vacancyId = id) =>
+        api.post(`/api/v1/vacancies/${vacancyId}/comments`).send(body);
+      await post({ body: '   ' }).expect(422);
+      await post({}).expect(400);
+      await post({ body: 'x'.repeat(MAX_LENGTH.note + 1) }).expect(400);
+      await post({ body: 'Hi.' }, 999_999).expect(404);
+      const { body } = await api.get(`/api/v1/vacancies/${id}`).expect(200);
+      expect(body.comments).toEqual([]);
+    });
+  });
+
   describe('PATCH /api/v1/vacancies/:id/status', () => {
     it('404s for an unknown id', async () => {
       await api.patch('/api/v1/vacancies/999999/status').send({ status: 'DECLINED' }).expect(404);

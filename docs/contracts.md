@@ -52,6 +52,7 @@ matching the filter, not the page size.
 | `GET /vacancies/:id` | One vacancy | with `tags`, `comments`, `estimationComment`, `timeline` |
 | `GET /vacancies/batch?ids=1,2` | 1–10 vacancies, each as `GET /:id` | `200` the vacancies in `ids` order, `fullText` included; an unknown id → `404` naming it |
 | `PATCH /vacancies/:id/status` | Move to any status, an optional comment | `200` as `GET /:id` |
+| `POST /vacancies/:id/comments` | Add a comment (`{ body }`, not blank) to any vacancy, applied or not; no status moves | `204` |
 | `POST /vacancies/unavailable` | Closed postings (1–100, `{ id, reason }`): a row still in the queue → `UNAVAILABLE`, `reason` a comment; any other skipped ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)) | `200 { moved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/tags` | Add and remove tags by name (1–10, `{ vacancyId, add?, remove? }`): a new name creates the tag, an unknown one in `remove` is ignored ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) | `204`; one transaction |
 | `GET /tags` | The user's tags, by name | `200 { id, name, tone, vacancyCount }[]` |

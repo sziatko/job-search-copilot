@@ -36,7 +36,7 @@ describe('Isolation between users (e2e)', () => {
     await prisma.$disconnect();
   });
 
-  it("404s B on A's vacancy and application, GET and PATCH, and leaves A's row as it was", async () => {
+  it("404s B on A's vacancy and application, the reads and the writes, and leaves A's row as it was", async () => {
     const vacancy = await analysedVacancy(a.userId, { applyUrl: 'https://example.com/jobs/1' });
     await a.post('/api/v1/applications').send({ vacancyId: vacancy.id }).expect(201);
     const before = (await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body;
@@ -48,6 +48,7 @@ describe('Isolation between users (e2e)', () => {
       .expect(404);
     await b.get(`/api/v1/applications/${vacancy.id}`).expect(404);
     await b.patch(`/api/v1/applications/${vacancy.id}`).send({ comment: 'Mine.' }).expect(404);
+    await b.post(`/api/v1/vacancies/${vacancy.id}/comments`).send({ body: 'Mine.' }).expect(404);
     await b
       .patch(`/api/v1/applications/${vacancy.id}/status`)
       .send({ status: 'REJECTED' })

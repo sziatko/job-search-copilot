@@ -1,4 +1,5 @@
 import {
+  ApplicationService,
   type CommentSource,
   TagService,
   VacancyIntakeService,
@@ -21,6 +22,7 @@ import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
 import { ApiKeyGuard, CallerSource, CurrentUserId } from '../auth/api-key.guard';
 import { ParseIdPipe } from '../common/row-id';
 import { TagVacanciesDto } from '../tags/dto/tag-vacancies.dto';
+import { AddCommentDto } from './dto/add-comment.dto';
 import { BatchIdsQueryDto } from './dto/batch-ids.dto';
 import { IntakeVacanciesDto } from './dto/intake-vacancies.dto';
 import { ListVacanciesQueryDto } from './dto/list-vacancies.dto';
@@ -39,6 +41,7 @@ export class VacanciesController {
     private readonly vacancies: VacancyService,
     private readonly intakeService: VacancyIntakeService,
     private readonly tags: TagService,
+    private readonly applications: ApplicationService,
   ) {}
 
   /**
@@ -139,5 +142,17 @@ export class VacanciesController {
     @CallerSource() source: CommentSource,
   ) {
     return this.vacancies.updateStatus(userId, id, dto.status, dto.comment, source);
+  }
+
+  /** A comment on any vacancy, applied or not → 204. USER, or AGENT from an API key. */
+  @Post(':id/comments')
+  @HttpCode(204)
+  async addComment(
+    @CurrentUserId() userId: string,
+    @Param('id', new ParseIdPipe()) id: number,
+    @Body() dto: AddCommentDto,
+    @CallerSource() source: CommentSource,
+  ) {
+    await this.applications.addComment(userId, id, dto.body, source);
   }
 }
