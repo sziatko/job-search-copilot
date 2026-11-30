@@ -19,7 +19,7 @@ The field-level detail lives in one place each, not here:
 Everything is under `/api/v1` except `/health`, Better Auth's `/api/auth/*` and the
 OAuth metadata at `/.well-known/oauth-authorization-server/api/auth` ([ADR-0008](decisions/0008-api-prefix-and-versioning.md)).
 `ValidationPipe({ whitelist: true, transform: true })` strips unknown fields and
-coerces types. JSON bodies up to 5 MB (intake carries posting text); no form bodies.
+coerces types. JSON bodies up to 5 MB (`/vacancies/text` carries up to ten posting texts); no form bodies.
 Free strings are capped by `MAX_LENGTH` (core), the same caps as MCP's inputs. A NUL character
 in a body or query string, and a row id past Int4, are a `400`. One exception: a `vacancyId` past
 Int4 in `POST /vacancies/tags` is a `404`, like any vacancy you do not have.
@@ -46,7 +46,8 @@ matching the filter, not the page size.
 | `GET /health` | DB ping | `200 { status: 'ok', db: 'up' }`, else `503` |
 | `GET /.well-known/oauth-authorization-server/api/auth` | The OAuth server's metadata (RFC 8414), for MCP clients | `200` the metadata |
 | `POST /vacancies` | Save an analysed vacancy, optional `tags` (names) | `201` + `Location` when created; `200` when the `applyUrl` exists — the analysis attached if the row had none, else untouched ([ADR-0005](decisions/0005-analyze-once.md)) |
-| `POST /vacancies/intake` | Take postings in, unanalysed (1–100) | `200 { new: string[] }` — the urls created, as sent; one transaction |
+| `POST /vacancies/intake` | Take postings in, unanalysed (1–100 `{ applyUrl, company, title, source? }`), optional `tags` (names) put on the ones created only | `200 { items }`, one per entry in order: `{ applyUrl, outcome: 'created', id, needsText }` or `{ applyUrl, outcome: 'duplicate', id, matchedBy: 'url' \| 'name', needsText }`, `applyUrl` as sent; one transaction |
+| `POST /vacancies/text` | Posting texts by id (1–10 `{ id, fullText }`, ids unique): never overwrites, moves no status; a text under 200 characters, a row with text, an unknown or another user's id is skipped | `200 { saved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/:id/analysis` | Analyse a vacancy that has none, optional `tags` (names); a bad one rejects the analysis | `200` the vacancy; from `NEW` the status moves by the rule |
 | `POST /vacancies/analysis` | The same for 1–10, one transaction | `200` the vacancies, in input order |
 | `GET /vacancies` | List: filters `recommendation`, `status` (a list), `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`; `sort` `newest` \| `recommended` | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
@@ -81,7 +82,8 @@ query that finds nothing (`getById`) answers `null` and the controller sends Nes
 `trustedOrigins`.
 
 > **What this constrains — breaks if you change it**
-> - `POST /vacancies/intake`'s or `POST /vacancies/unavailable`'s body or result, or
+> - `POST /vacancies/intake`'s, `POST /vacancies/text`'s or `POST /vacancies/unavailable`'s
+>   body or result, or
 >   the `Bearer jsc_…` header → the n8n
 >   workflows (outside the repo) and `apps/api/test/vacancies.e2e.spec.ts`.
 > - A path, the prefix or the version → `apps/web/src/lib/api.ts` (`API_BASE`), the
@@ -106,13 +108,14 @@ each feature owns its `*.tools.ts`, and a `*.schemas.ts` where its inputs are sh
 (intake's sit in its tools file). Inputs are zod schemas; outputs
 are `JSON.stringify(result, null, 2)` in one text block; a `DomainError` is
 `{ isError: true }` with its message. The write tools answer with a short confirmation
-— `success` and the row's `id`, `company`, `title`; intake's `{ new }`; `tag_vacancies`'
+— `success` and the row's `id`, `company`, `title`; intake's result per entry, as REST's;
+`tag_vacancies`'
 `{ success: true }` — never the text just sent.
 
 | Group | Tools |
 | --- | --- |
 | Save analysed | `save_vacancy`, `save_vacancies_batch` (not transactional), both with optional `tags` (names) |
-| Intake | `intake_vacancy`, `intake_vacancies_batch` (no posting text over MCP) |
+| Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as `save_vacancy` matches by url. No text write over MCP outside `save_vacancy` |
 | The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names); a bad one rejects the analysis |
 | Read | `get_vacancy`, `list_vacancies`, `list_applications` (`cursor` paging, as REST), each row with `tags` |
 | Tags | `list_tags`, `tag_vacancies` (1–10, `{ vacancyId, add?, remove? }`, one transaction). Rename, tone and delete are not in MCP ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) |

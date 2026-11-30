@@ -17,7 +17,11 @@ const LAST_INT4 = 2147483647;
 const PAST_INT4 = 2147483648;
 
 const ANALYSIS = { matchScore: 80, recommendation: 'APPLY', estimationComment: 'Strong match.' };
-const ENTRY = { url: 'https://example.com/jobs/odd', company: 'Acme', title: 'Backend Engineer' };
+const ENTRY = {
+  applyUrl: 'https://example.com/jobs/odd',
+  company: 'Acme',
+  title: 'Backend Engineer',
+};
 
 /** Every route with an id on its path, with a body that passes on its own. */
 const ID_ROUTES = [
@@ -115,7 +119,7 @@ describe('Odd input on REST (e2e)', () => {
       [
         'company in an intake entry',
         () =>
-          api.post('/api/v1/vacancies/intake').send({ entries: [{ ...ENTRY, company: 'Ac\0me' }] }),
+          api.post('/api/v1/vacancies/intake').send({ items: [{ ...ENTRY, company: 'Ac\0me' }] }),
       ],
       ['the name of a new tag', () => api.post('/api/v1/tags').send({ name: 'Remote\0' })],
       [
@@ -134,7 +138,7 @@ describe('Odd input on REST (e2e)', () => {
     it.each<[string, string, object]>([
       ['analyses', '/api/v1/vacancies/analysis', { analyses: [[{ ...ANALYSIS, id: 1 }]] }],
       ['unavailable', '/api/v1/vacancies/unavailable', { items: [[{ id: 1, reason: 'Gone' }]] }],
-      ['intake', '/api/v1/vacancies/intake', { entries: [[ENTRY]] }],
+      ['intake', '/api/v1/vacancies/intake', { items: [[ENTRY]] }],
       ['tags', '/api/v1/vacancies/tags', { items: [[{ vacancyId: 1, add: ['Remote'] }]] }],
     ])('%s is a 400', async (_, path, body) => {
       await api.post(path).send(body).expect(400);
@@ -147,7 +151,7 @@ describe('Odd input on REST (e2e)', () => {
       const company = 'Acme \\u0000 GmbH, Kraków';
       await api
         .post('/api/v1/vacancies/intake')
-        .send({ entries: [{ ...ENTRY, company }] })
+        .send({ items: [{ ...ENTRY, company }] })
         .expect(200);
 
       const { body } = await api.get('/api/v1/vacancies').query({ search: 'Kraków' }).expect(200);
@@ -178,7 +182,7 @@ describe('Odd input on REST (e2e)', () => {
       ] as const) {
         await caller
           .post('/api/v1/vacancies/intake')
-          .send({ entries: [ENTRY] })
+          .send({ items: [ENTRY] })
           .expect(200);
         const { body: list } = await caller.get('/api/v1/vacancies').expect(200);
         // One row each: both took the same url in, each sees their own.

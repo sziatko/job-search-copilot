@@ -83,8 +83,8 @@ scores the posting as usual and marks it with a tag "duplicate of #id", the comm
 the other one's status (applied, rejected, not yet acted on); the user skips it. Open: when
 the other one is already applied to, is a `SKIP` from the analyzer fine after all?
 Optional, if exact copies dominate: a hash of the normalised `fullText` in an indexed
-column, which intake can treat as a sure duplicate — only when the text arrives, and
-intake often has none. [Merging](#merge-duplicate-vacancies) covers a duplicate found
+column, which `saveTexts` can treat as a sure duplicate — intake has no text, it arrives
+after, by id. [Merging](#merge-duplicate-vacancies) covers a duplicate found
 after both were acted on.
 
 ### Merge duplicate vacancies

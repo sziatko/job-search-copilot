@@ -33,13 +33,10 @@ function textOf(result: { content?: Array<{ type: string; text?: string }> }): s
 
 /** A vacancy intake took in (NEW, unanalysed); returns its id. */
 async function queued(url: string, fullText?: string): Promise<number> {
-  await new VacancyIntakeService().intake(userId, {
-    url,
-    company: 'Queued Co',
-    title: url,
-    fullText,
-  });
-  return (await getPrisma().vacancy.findFirstOrThrow({ where: { userId, applyUrl: url } })).id;
+  const intake = new VacancyIntakeService();
+  const { id } = await intake.intake(userId, { applyUrl: url, company: 'Queued Co', title: url });
+  if (fullText) await intake.saveTexts(userId, [{ id, fullText }]);
+  return id;
 }
 
 const validArgs = {
@@ -934,34 +931,68 @@ describe('job-search-copilot MCP server', () => {
     }
   });
 
-  it('intake_vacancy creates a new posting as a NEW vacancy, then reports a duplicate', async () => {
+  it('intake_vacancy answers created with the id, then a duplicate by url and by name', async () => {
     const client = await connectedClient();
     const url = 'https://pl.linkedin.com/jobs/view/engineer-at-acme-3900000001?trk=x';
     const first = await client.callTool({
       name: 'intake_vacancy',
-      arguments: { url, company: 'Acme', title: 'Engineer', source: 'linkedin' },
+      arguments: { applyUrl: url, company: 'Acme', title: 'Engineer', source: 'linkedin' },
     });
-    expect(JSON.parse(textOf(first))).toEqual({ new: true });
-    expect(await prisma.vacancy.findFirstOrThrow({ where: { userId } })).toMatchObject({
-      status: 'NEW',
-      source: 'linkedin',
-      recommendation: null,
+    const stored = await prisma.vacancy.findFirstOrThrow({ where: { userId } });
+    expect(JSON.parse(textOf(first))).toEqual({
+      applyUrl: url,
+      outcome: 'created',
+      id: stored.id,
+      needsText: true,
     });
+    expect(stored).toMatchObject({ status: 'NEW', source: 'linkedin', recommendation: null });
 
-    const again = await client.callTool({
+    const byUrl = await client.callTool({
       name: 'intake_vacancy',
-      arguments: { url: 'https://www.linkedin.com/jobs/view/3900000001', company: 'X', title: 'Y' },
+      arguments: {
+        applyUrl: 'https://www.linkedin.com/jobs/view/3900000001',
+        company: 'X',
+        title: 'Y',
+      },
     });
-    expect(JSON.parse(textOf(again))).toEqual({ new: false });
+    expect(JSON.parse(textOf(byUrl))).toMatchObject({
+      outcome: 'duplicate',
+      id: stored.id,
+      matchedBy: 'url',
+    });
+    const byName = await client.callTool({
+      name: 'intake_vacancy',
+      arguments: { applyUrl: 'https://acme.com/jobs/7', company: 'ACME', title: 'engineer' },
+    });
+    expect(JSON.parse(textOf(byName))).toMatchObject({ outcome: 'duplicate', matchedBy: 'name' });
+  });
+
+  it('intake_vacancy tags the posting it creates', async () => {
+    const client = await connectedClient();
+    const result = await client.callTool({
+      name: 'intake_vacancy',
+      arguments: {
+        applyUrl: 'https://acme.com/jobs/1',
+        company: 'Acme',
+        title: 'Dev',
+        tags: ['EU'],
+      },
+    });
+    const { id } = JSON.parse(textOf(result));
+    const links = await prisma.vacancyTag.findMany({
+      where: { vacancyId: id },
+      select: { tag: { select: { name: true } } },
+    });
+    expect(links.map((link) => link.tag.name)).toEqual(['EU']);
   });
 
   it('intake_vacancy isError without a url, company or title, or with a non-http url', async () => {
     const client = await connectedClient();
     for (const args of [
       { company: 'Acme', title: 'Dev' },
-      { url: 'https://acme.com/jobs/1' },
-      { url: 'https://acme.com/jobs/1', company: ' ', title: 'Dev' },
-      { url: 'javascript:alert(1)', company: 'Acme', title: 'Dev' },
+      { applyUrl: 'https://acme.com/jobs/1' },
+      { applyUrl: 'https://acme.com/jobs/1', company: ' ', title: 'Dev' },
+      { applyUrl: 'javascript:alert(1)', company: 'Acme', title: 'Dev' },
     ]) {
       expect((await client.callTool({ name: 'intake_vacancy', arguments: args })).isError).toBe(
         true,
@@ -970,35 +1001,54 @@ describe('job-search-copilot MCP server', () => {
     expect(await prisma.vacancy.count({ where: { userId } })).toBe(0);
   });
 
-  it('intake_vacancies_batch returns the raw urls of the new entries', async () => {
+  it('intake_vacancies_batch answers every entry in order, its url as sent', async () => {
     const client = await connectedClient();
     const result = await client.callTool({
       name: 'intake_vacancies_batch',
       arguments: {
-        entries: [
-          { url: 'https://acme.com/jobs/1?utm_source=x', company: 'Acme', title: 'QA' },
-          { url: 'https://acme.com/jobs/1#apply', company: 'Acme', title: 'QA' },
-          { url: 'https://acme.com/jobs/9', company: 'Acme Ltd', title: 'QA' },
-          { url: 'https://acme.com/jobs/2', company: 'Acme', title: 'Dev', source: 'justjoin' },
+        items: [
+          { applyUrl: 'https://acme.com/jobs/1?utm_source=x', company: 'Acme', title: 'QA' },
+          { applyUrl: 'https://acme.com/jobs/1#apply', company: 'Acme', title: 'QA' },
+          { applyUrl: 'https://acme.com/jobs/9', company: 'Acme Ltd', title: 'QA' },
         ],
       },
     });
-    expect(JSON.parse(textOf(result))).toEqual({
-      new: ['https://acme.com/jobs/1?utm_source=x', 'https://acme.com/jobs/2'],
-    });
+    const { items } = JSON.parse(textOf(result));
+    expect(items).toEqual([
+      {
+        applyUrl: 'https://acme.com/jobs/1?utm_source=x',
+        outcome: 'created',
+        id: items[0].id,
+        needsText: true,
+      },
+      {
+        applyUrl: 'https://acme.com/jobs/1#apply',
+        outcome: 'duplicate',
+        id: items[0].id,
+        matchedBy: 'url',
+        needsText: true,
+      },
+      {
+        applyUrl: 'https://acme.com/jobs/9',
+        outcome: 'duplicate',
+        id: items[0].id,
+        matchedBy: 'name',
+        needsText: true,
+      },
+    ]);
   });
 
   it('intake_vacancies_batch rejects the whole call on an entry without a url, company or title', async () => {
     const client = await connectedClient();
-    const ok = { url: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' };
+    const ok = { applyUrl: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' };
     for (const bad of [
       { company: 'Acme', title: 'No link' },
-      { url: 'https://acme.com/jobs/3' },
-      { url: 'ftp://acme.com/jobs/3', company: 'Acme', title: 'QA' },
+      { applyUrl: 'https://acme.com/jobs/3' },
+      { applyUrl: 'ftp://acme.com/jobs/3', company: 'Acme', title: 'QA' },
     ]) {
       const result = await client.callTool({
         name: 'intake_vacancies_batch',
-        arguments: { entries: [ok, bad] },
+        arguments: { items: [ok, bad] },
       });
       expect(result.isError).toBe(true);
     }
@@ -1009,14 +1059,14 @@ describe('job-search-copilot MCP server', () => {
     const client = await connectedClient();
     const empty = await client.callTool({
       name: 'intake_vacancies_batch',
-      arguments: { entries: [] },
+      arguments: { items: [] },
     });
     expect(empty.isError).toBe(true);
     const oversized = await client.callTool({
       name: 'intake_vacancies_batch',
       arguments: {
-        entries: Array.from({ length: 101 }, (_, i) => ({
-          url: `https://a.com/${i}`,
+        items: Array.from({ length: 101 }, (_, i) => ({
+          applyUrl: `https://a.com/${i}`,
           company: 'A',
           title: `Role ${i}`,
         })),

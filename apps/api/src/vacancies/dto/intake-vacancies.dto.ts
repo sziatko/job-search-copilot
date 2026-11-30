@@ -10,6 +10,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { IsNestedItems } from '../../common/is-nested-items';
+import { IsTagNames } from '../../tags/dto/tag-vacancies.dto';
 
 /** An http(s) link with its scheme, the only kind core stores (`normalizeApplyUrl`).
  * Limit: validator's 2083-character cap applies; set `validate_length: false` if a
@@ -18,11 +19,11 @@ export const HTTP_URL = { protocols: ['http', 'https'], require_protocol: true }
 
 const NOT_BLANK = '$property must not be blank';
 
-/** Every field core needs is required here: core skips an entry without them (a blank
- * name too), which a caller would read as a duplicate (ADR-0033). */
+/** Every field core needs is required here, so a bad entry is a 400 naming the field
+ * rather than core's 422 naming the index. */
 class IntakeEntryDto {
   @IsUrl(HTTP_URL)
-  url!: string;
+  applyUrl!: string;
 
   @IsString()
   @Matches(/\S/, { message: NOT_BLANK })
@@ -39,19 +40,17 @@ class IntakeEntryDto {
   @IsString()
   @MaxLength(MAX_LENGTH.name)
   source?: string;
-
-  /** The posting text: stored on a new vacancy, or on a match that has none. */
-  @IsOptional()
-  @IsString()
-  @MaxLength(MAX_LENGTH.fullText)
-  fullText?: string;
 }
 
 /** `POST /vacancies/intake` — one transaction per call. */
 export class IntakeVacanciesDto {
+  /** Put on the vacancies this call creates only; a new name creates the tag. */
+  @IsTagNames()
+  tags?: string[];
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @IsNestedItems(() => IntakeEntryDto)
-  entries!: IntakeEntryDto[];
+  items!: IntakeEntryDto[];
 }

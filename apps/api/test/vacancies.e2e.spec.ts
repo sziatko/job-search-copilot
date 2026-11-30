@@ -1,5 +1,10 @@
 import 'reflect-metadata';
-import { getPrisma, MAX_LENGTH, VacancyIntakeService } from '@job-search-copilot/core';
+import {
+  getPrisma,
+  MAX_LENGTH,
+  POSTING_TEXTS_MAX,
+  VacancyIntakeService,
+} from '@job-search-copilot/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -31,13 +36,13 @@ describe('Vacancies (e2e)', () => {
 
   /** A vacancy intake took in (NEW, unanalysed, no text); returns its id. */
   async function queued(url: string): Promise<number> {
-    await new VacancyIntakeService(prisma).intake(api.userId, {
-      url,
-      company: 'Queued Co',
-      title: url,
-    });
-    return (await prisma.vacancy.findFirstOrThrow({ where: { userId: api.userId, applyUrl: url } }))
-      .id;
+    return (
+      await new VacancyIntakeService(prisma).intake(api.userId, {
+        applyUrl: url,
+        company: 'Queued Co',
+        title: url,
+      })
+    ).id;
   }
 
   beforeAll(async () => {
@@ -110,8 +115,9 @@ describe('Vacancies (e2e)', () => {
   });
 
   describe('POST /api/v1/vacancies/intake', () => {
-    const intake = (entries: unknown[]) => api.post('/api/v1/vacancies/intake').send({ entries });
-    const entry = { url: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' };
+    const intake = (items: unknown[], tags?: string[]) =>
+      api.post('/api/v1/vacancies/intake').send({ tags, items });
+    const entry = { applyUrl: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' };
 
     it('refuses a company over MAX_LENGTH.name: 400, nothing taken in', async () => {
       await intake([{ ...entry, company: 'A'.repeat(MAX_LENGTH.name + 1) }]).expect(400);
@@ -124,21 +130,23 @@ describe('Vacancies (e2e)', () => {
         .post('/api/v1/vacancies/intake')
         .type('form')
         .send(
-          'entries[0][url]=https://acme.com/jobs/9&entries[0][company]=Acme&entries[0][title]=Dev',
+          'items[0][applyUrl]=https://acme.com/jobs/9&items[0][company]=Acme&items[0][title]=Dev',
         )
         .expect(400);
       expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(0);
     });
 
-    it('takes a new posting in as NEW (200, the url as sent); a repeat by url or by name is not new', async () => {
+    it('answers one result per entry in order: created, then duplicates by url and by name', async () => {
       const raw = 'https://pl.linkedin.com/jobs/view/dev-at-acme-3900000001?trk=x';
-      const first = await intake([
-        { url: raw, company: 'Acme Sp. z o.o.', title: 'Senior Dev', source: 'linkedin' },
-      ]).expect(200);
-      expect(first.body).toEqual({ new: [raw] });
-      expect(
-        await prisma.vacancy.findFirstOrThrow({ where: { userId: api.userId } }),
-      ).toMatchObject({
+      const first = await intake(
+        [{ applyUrl: raw, company: 'Acme Sp. z o.o.', title: 'Senior Dev', source: 'linkedin' }],
+        ['Remote'],
+      ).expect(200);
+      const stored = await prisma.vacancy.findFirstOrThrow({ where: { userId: api.userId } });
+      expect(first.body).toEqual({
+        items: [{ applyUrl: raw, outcome: 'created', id: stored.id, needsText: true }],
+      });
+      expect(stored).toMatchObject({
         applyUrl: 'https://www.linkedin.com/jobs/view/3900000001',
         status: 'NEW',
         recommendation: null,
@@ -146,24 +154,32 @@ describe('Vacancies (e2e)', () => {
         fullText: null,
       });
 
-      const again = await intake([
-        { url: 'https://www.linkedin.com/jobs/view/3900000001/', company: 'X', title: 'Y' },
-        { url: 'https://acme.com/careers/42', company: 'Acme', title: 'Senior Dev!' },
-      ]).expect(200);
-      expect(again.body).toEqual({ new: [] });
+      const again = await intake(
+        [
+          { applyUrl: 'https://www.linkedin.com/jobs/view/3900000001/', company: 'X', title: 'Y' },
+          { applyUrl: 'https://acme.com/careers/42', company: 'Acme', title: 'Senior Dev!' },
+        ],
+        ['EU'],
+      ).expect(200);
+      expect(again.body.items).toEqual([
+        {
+          applyUrl: 'https://www.linkedin.com/jobs/view/3900000001/',
+          outcome: 'duplicate',
+          id: stored.id,
+          matchedBy: 'url',
+          needsText: true,
+        },
+        {
+          applyUrl: 'https://acme.com/careers/42',
+          outcome: 'duplicate',
+          id: stored.id,
+          matchedBy: 'name',
+          needsText: true,
+        },
+      ]);
       expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(1);
-    });
-
-    it('fills the posting text on a second call, and nothing else', async () => {
-      const fullText = 'The posting. '.padEnd(200, 'x');
-      await intake([entry]).expect(200);
-      const res = await intake([{ ...entry, source: 'justjoin', fullText }]).expect(200);
-      expect(res.body).toEqual({ new: [] });
-      expect(
-        await prisma.vacancy.findFirstOrThrow({
-          where: { userId: api.userId, applyUrl: entry.url },
-        }),
-      ).toMatchObject({ fullText, source: null, status: 'NEW' });
+      const { body } = await api.get(`/api/v1/vacancies/${stored.id}`).expect(200);
+      expect(body.tags.map((tag: { name: string }) => tag.name)).toEqual(['Remote']);
     });
 
     it('400s on a missing or blank company or title, a non-URL, an empty or oversized batch', async () => {
@@ -171,30 +187,72 @@ describe('Vacancies (e2e)', () => {
         { ...entry, company: undefined },
         { ...entry, title: undefined },
         { ...entry, title: '  ' },
-        { ...entry, url: undefined },
-        { ...entry, url: 'acme.com/jobs/1' },
-        { ...entry, url: 'javascript:alert(1)' },
-        { ...entry, url: 'ftp://acme.com/jobs/1' },
+        { ...entry, applyUrl: undefined },
+        { ...entry, applyUrl: 'acme.com/jobs/1' },
+        { ...entry, applyUrl: 'javascript:alert(1)' },
+        { ...entry, applyUrl: 'ftp://acme.com/jobs/1' },
       ]) {
         await intake([bad]).expect(400);
       }
       await intake([]).expect(400);
       await intake(
-        Array.from({ length: 101 }, (_, i) => ({ ...entry, url: `https://a.com/${i}` })),
+        Array.from({ length: 101 }, (_, i) => ({ ...entry, applyUrl: `https://a.com/${i}` })),
       ).expect(400);
+      await intake([entry], ['A'.repeat(MAX_LENGTH.tag + 1)]).expect(422);
       expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(0);
     });
+  });
 
-    it('accepts a ~1 MB body', async () => {
-      const fullText = 'x'.repeat(100_000);
-      const entries = Array.from({ length: 10 }, (_, i) => ({
-        ...entry,
-        url: `https://acme.com/jobs/${i}`,
-        title: `Role ${i}`,
+  describe('POST /api/v1/vacancies/text', () => {
+    const saveTexts = (items: unknown[]) => api.post('/api/v1/vacancies/text').send({ items });
+    const fullText = 'The posting. '.padEnd(200, 'x');
+
+    it('saves a text by id and skips the rest: 200 { saved, skipped }, no status moved', async () => {
+      const [empty, short] = [
+        await queued('https://acme.com/t/1'),
+        await queued('https://acme.com/t/2'),
+      ];
+      const res = await saveTexts([
+        { id: empty, fullText },
+        { id: short, fullText: 'Sign in.' },
+        { id: 2_000_000_000, fullText },
+      ]).expect(200);
+
+      expect(res.body).toEqual({ saved: [empty], skipped: [short, 2_000_000_000] });
+      expect((await api.get(`/api/v1/vacancies/${empty}`).expect(200)).body).toMatchObject({
         fullText,
-      }));
-      const res = await intake(entries).expect(200);
-      expect(res.body.new).toHaveLength(10);
+        status: 'NEW',
+      });
+      expect((await saveTexts([{ id: empty, fullText: `${fullText}!` }]).expect(200)).body).toEqual(
+        {
+          saved: [],
+          skipped: [empty],
+        },
+      );
+    });
+
+    it('400s over POSTING_TEXTS_MAX items, on a repeated id, an empty batch or a bad id', async () => {
+      const id = await queued('https://acme.com/t/3');
+      await saveTexts(
+        Array.from({ length: POSTING_TEXTS_MAX + 1 }, (_, i) => ({ id: i + 1, fullText })),
+      ).expect(400);
+      await saveTexts([
+        { id, fullText },
+        { id, fullText },
+      ]).expect(400);
+      await saveTexts([]).expect(400);
+      await saveTexts([{ id: 'abc', fullText }]).expect(400);
+      await saveTexts([{ id, fullText: 'x'.repeat(MAX_LENGTH.fullText + 1) }]).expect(400);
+      expect((await prisma.vacancy.findUniqueOrThrow({ where: { id } })).fullText).toBeNull();
+    });
+
+    it('takes POSTING_TEXTS_MAX full texts in Cyrillic, two bytes a character, under the body limit', async () => {
+      const ids: number[] = [];
+      for (let i = 0; i < POSTING_TEXTS_MAX; i++) ids.push(await queued(`https://acme.com/c/${i}`));
+      const res = await saveTexts(
+        ids.map((id) => ({ id, fullText: 'ж'.repeat(MAX_LENGTH.fullText) })),
+      ).expect(200);
+      expect(res.body.saved).toEqual(ids);
     });
   });
 

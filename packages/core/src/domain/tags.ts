@@ -80,6 +80,35 @@ export async function createTags(db: UserTx, userId: string, names: string[]): P
 }
 
 /**
+ * Puts the names on vacancies the caller's transaction created, in three queries whatever
+ * their count; no row lock, as no other transaction sees the rows. The names are checked
+ * even with no vacancy to carry them, so a bad one fails the call either way. A fresh row
+ * has no tags, so the limit is the names' own count.
+ */
+export async function tagNewVacancies(
+  db: UserTx,
+  userId: string,
+  vacancyIds: number[],
+  names: string[],
+): Promise<void> {
+  const nameKeys = new Set(names.map((name) => parseTagName(name).nameKey));
+  if (nameKeys.size > TAGS_PER_VACANCY_MAX) {
+    throw new InvalidTagsError(`A vacancy has at most ${TAGS_PER_VACANCY_MAX} tags`);
+  }
+  if (vacancyIds.length === 0 || nameKeys.size === 0) return;
+  await createTags(db, userId, names);
+  const tags = await db.tag.findMany({
+    where: { nameKey: { in: [...nameKeys] } },
+    select: { id: true },
+  });
+  await db.vacancyTag.createMany({
+    data: vacancyIds.flatMap((vacancyId) =>
+      tags.map((tag) => ({ vacancyId, tagId: tag.id, userId })),
+    ),
+  });
+}
+
+/**
  * Puts the named tags on a vacancy of this user's, in the caller's transaction, which holds
  * the vacancy's row lock (`lockVacancies`, or `writeAnalysis`'s UPDATE), creating the names
  * not taken yet. Over TAGS_PER_VACANCY_MAX in total it throws, so the transaction writes

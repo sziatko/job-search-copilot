@@ -78,6 +78,10 @@ describe('resetToSeed', () => {
     expect(await counts()).toEqual(first);
     expect(await prisma.vacancy.count({ where: { userId } })).toBe(SEED_VACANCIES.length);
     expect(SEED_VACANCIES.length).toBeGreaterThan(100);
+    // Written after intake, by id (`saveTexts`): every seed text lands.
+    expect(await prisma.vacancy.count({ where: { userId, fullText: { not: null } } })).toBe(
+      SEED_VACANCIES.filter((v) => v.fullText).length,
+    );
     expect(first.byStatus.map((row) => row.status)).toEqual(Object.values(VacancyStatus));
     expect(first.comments.map((row) => row.source)).toEqual(['ANALYZER', 'USER', 'AGENT']);
     // The dates are relative to now: the timeout rule finds exactly the seed's old rows.

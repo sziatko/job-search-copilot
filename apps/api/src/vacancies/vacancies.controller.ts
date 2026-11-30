@@ -26,6 +26,7 @@ import { TagVacanciesDto } from '../tags/dto/tag-vacancies.dto';
 import { IntakeVacanciesDto } from './dto/intake-vacancies.dto';
 import { ListVacanciesQueryDto } from './dto/list-vacancies.dto';
 import { MarkUnavailableDto } from './dto/mark-unavailable.dto';
+import { SaveTextsDto } from './dto/save-texts.dto';
 import { SaveVacancyDto } from './dto/save-vacancy.dto';
 import { SubmitAnalysesDto, SubmitAnalysisDto } from './dto/submit-analysis.dto';
 import { UpdateVacancyStatusDto } from './dto/update-vacancy-status.dto';
@@ -66,14 +67,26 @@ export class VacanciesController {
   }
 
   /**
-   * Intake (ADR-0033), n8n's way in: `{ new: [url as sent, ...] }`, and those entries
-   * are now NEW vacancies; every other entry was a duplicate (a match without text gets
-   * the entry's). 200, not 201 — a batch can be all duplicates.
+   * Intake (ADR-0033), a collector's way in: `{ items }`, one per entry in order, each
+   * `created` (a NEW vacancy, no text) or `duplicate` (`matchedBy`), with its id and
+   * `needsText`. `tags` go on the created ones only. 200, not 201 — a batch can be all
+   * duplicates.
    */
   @Post('intake')
   @HttpCode(200)
   intake(@CurrentUserId() userId: string, @Body() dto: IntakeVacanciesDto) {
-    return this.intakeService.intakeMany(userId, dto.entries);
+    return this.intakeService.intakeMany(userId, dto.items, dto.tags);
+  }
+
+  /**
+   * The posting texts, by the ids intake answered → 200 `{ saved: id[], skipped: id[] }`.
+   * Never overwrites, moves no status; a short text (a captcha page), a row with text, an
+   * unknown or another user's id is skipped.
+   */
+  @Post('text')
+  @HttpCode(200)
+  saveTexts(@CurrentUserId() userId: string, @Body() dto: SaveTextsDto) {
+    return this.intakeService.saveTexts(userId, dto.items);
   }
 
   /**

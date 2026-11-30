@@ -23,12 +23,13 @@ describe('Auth (e2e)', () => {
   const createKey = () => createApiKey(app);
 
   async function queued(userId: string, url: string): Promise<number> {
-    await new VacancyIntakeService(prisma).intake(userId, {
-      url,
-      company: 'Queued Co',
-      title: url,
-    });
-    return (await prisma.vacancy.findFirstOrThrow({ where: { userId, applyUrl: url } })).id;
+    return (
+      await new VacancyIntakeService(prisma).intake(userId, {
+        applyUrl: url,
+        company: 'Queued Co',
+        title: url,
+      })
+    ).id;
   }
 
   beforeAll(async () => {
@@ -66,7 +67,19 @@ describe('Auth (e2e)', () => {
         async () => [
           'post',
           '/api/v1/vacancies/intake',
-          { entries: [{ url: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }] },
+          { items: [{ applyUrl: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }] },
+        ],
+      ],
+      [
+        'POST /vacancies/text',
+        async (userId) => [
+          'post',
+          '/api/v1/vacancies/text',
+          {
+            items: [
+              { id: await queued(userId, 'https://acme.com/q/t'), fullText: 'x'.repeat(200) },
+            ],
+          },
         ],
       ],
       [
@@ -164,7 +177,7 @@ describe('Auth (e2e)', () => {
       await request(app.getHttpServer())
         .post('/api/v1/vacancies/intake')
         .set('Cookie', (await signIn(app)).cookie)
-        .send({ entries: [{ url: 'https://acme.com/jobs/2', company: 'Acme', title: 'Dev' }] })
+        .send({ items: [{ applyUrl: 'https://acme.com/jobs/2', company: 'Acme', title: 'Dev' }] })
         .expect(200);
     });
   });

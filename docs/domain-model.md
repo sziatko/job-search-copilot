@@ -105,7 +105,7 @@ The statuses — triage (`TRIAGE_STATUSES` in `status.ts`), then the pipeline
   is not stored (`identity.ts` says why the two differ).
 - **`source`** — free text, so a new source needs no migration; `null` on rows from
   `save()` and `record()`.
-- **`fullText`** — `null` on intake without text and on a placeholder. Text too short to be
+- **`fullText`** — `null` after intake until `saveTexts` writes it, and on a placeholder. Text too short to be
   a posting is stored as `null` on every path (`posting-text.ts`). A list item carries
   `hasText` (`fullText !== null`, derived) and `list({ hasText })` filters on it. It can be
   large, and is kept on the row, not a side table:
@@ -321,13 +321,20 @@ Why: [ADR-0042](decisions/0042-tags-written-by-anyone.md).
 How a posting enters `Vacancy` before any analysis — `VacancyIntakeService`
 (`vacancy-intake.service.ts`), [ADR-0033](decisions/0033-unscored-vacancies-in-one-table.md).
 
-- An entry needs an http(s) `url`, a `company` and a `title`; `source` and `fullText`
-  are optional. Without the three it is skipped (batch) or an
-  `InvalidIntakeEntryError` (one).
+- An entry needs an http(s) `applyUrl`, a `company` and a `title`; `source` is optional.
+  Without the three it is an `InvalidIntakeEntryError`, in a batch naming the entry's
+  index and writing nothing.
 - Match by `applyUrl` (normalized), else by `(companyKey, titleKey)`, the oldest row.
-- A miss creates the vacancy in `NEW` (`firstStatus`), with `source` and `fullText` when
-  given. A hit only gets the text it lacked — never a status, a source or an analysis.
-- It reports `{ new }`, nothing else.
+- A miss creates the vacancy in `NEW` (`firstStatus`), with `source`, without text:
+  `outcome: 'created'`. A hit is left untouched — never a status, a source, a text or an
+  analysis: `outcome: 'duplicate'`, `matchedBy: 'url' | 'name'` (by name it may be another
+  posting with the same company and title). Both answer the `id` and `needsText` (no
+  text after the call). A batch answers one result per entry, in order, in one
+  transaction, so a posting twice is a duplicate of itself the second time.
+- `tags` go on the vacancies the call created only: who brought a posting tags it.
+- The text comes after, by id: `saveTexts` (`POST /vacancies/text`), up to
+  `POSTING_TEXTS_MAX`. A text under `MIN_TEXT_LENGTH` (a captcha page), a row that has
+  text, an unknown or another user's id is skipped; no status moves.
 
 ## Analyze-once
 

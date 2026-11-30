@@ -29,12 +29,13 @@ describe('Tags (e2e)', () => {
 
   /** A vacancy intake took in (NEW, unanalysed); returns its id. */
   async function queued(url: string, userId = api.userId): Promise<number> {
-    await new VacancyIntakeService(prisma).intake(userId, {
-      url,
-      company: 'Acme',
-      title: url,
-    });
-    return (await prisma.vacancy.findFirstOrThrow({ where: { userId, applyUrl: url } })).id;
+    return (
+      await new VacancyIntakeService(prisma).intake(userId, {
+        applyUrl: url,
+        company: 'Acme',
+        title: url,
+      })
+    ).id;
   }
 
   async function tagNames(id: number): Promise<string[]> {

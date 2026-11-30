@@ -70,7 +70,7 @@ describe('Isolation between users (e2e)', () => {
     const url = 'https://acme.com/jobs/7';
     await a
       .post('/api/v1/vacancies/intake')
-      .send({ entries: [{ url, company: 'Acme', title: 'Dev' }] })
+      .send({ items: [{ applyUrl: url, company: 'Acme', title: 'Dev' }] })
       .expect(200);
     const { body: list } = await a.get('/api/v1/vacancies').expect(200);
     const id = list.items[0].id;
@@ -127,17 +127,17 @@ describe('Isolation between users (e2e)', () => {
   });
 
   it("lands an intake with B's key in B: new to B though A has the same url, unseen by A", async () => {
-    const entries = [{ url: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }];
-    await a.post('/api/v1/vacancies/intake').send({ entries }).expect(200);
+    const items = [{ applyUrl: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }];
+    await a.post('/api/v1/vacancies/intake').send({ items }).expect(200);
     const owner = await createApiKey(app);
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/vacancies/intake')
       .set('Authorization', `Bearer ${owner.key}`)
-      .send({ entries })
+      .send({ items })
       .expect(200);
 
-    expect(res.body).toEqual({ new: [entries[0].url] });
+    expect(res.body.items).toMatchObject([{ applyUrl: items[0].applyUrl, outcome: 'created' }]);
     expect(await prisma.vacancy.count({ where: { userId: owner.userId } })).toBe(1);
     expect((await a.get('/api/v1/vacancies').expect(200)).body.total).toBe(1);
   });

@@ -31,7 +31,7 @@ describe('Stats (e2e)', () => {
   it('GET counts the funnel from the journal and the pipeline from the status', async () => {
     await api
       .post('/api/v1/vacancies/intake')
-      .send({ entries: [{ url: 'https://beta.com/jobs/1', company: 'Beta', title: 'QA' }] })
+      .send({ items: [{ applyUrl: 'https://beta.com/jobs/1', company: 'Beta', title: 'QA' }] })
       .expect(200);
     const created = await api
       .post('/api/v1/vacancies')

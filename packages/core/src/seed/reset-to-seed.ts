@@ -3,6 +3,7 @@ import { ApplicationService } from '../applications/application.service';
 import { forUser, type Unscoped } from '../db/for-user';
 import { PIPELINE_STATUSES, statusAfterAnalysis } from '../domain/status';
 import { parseTagName } from '../domain/tags';
+import { POSTING_TEXTS_MAX } from '../intake/vacancy-intake';
 import { VacancyIntakeService } from '../intake/vacancy-intake.service';
 import { VacancyService } from '../vacancies/vacancy.service';
 import { ANALYSIS_BATCH_MAX } from '../vacancies/vacancy.types';
@@ -39,20 +40,24 @@ export async function resetToSeed(
   await db.tag.deleteMany();
   const vacancies = new VacancyService(prisma);
   const applications = new ApplicationService(prisma);
-  await new VacancyIntakeService(prisma).intakeMany(
-    userId,
-    SEED_VACANCIES.map((v) => ({
-      url: v.applyUrl,
-      company: v.company,
-      title: v.title,
-      source: v.source,
-      fullText: v.fullText,
-    })),
+  const intake = new VacancyIntakeService(prisma);
+  const ids = (
+    await intake.intakeMany(
+      userId,
+      SEED_VACANCIES.map((v) => ({
+        applyUrl: v.applyUrl,
+        company: v.company,
+        title: v.title,
+        source: v.source,
+      })),
+    )
+  ).items.map((item) => item.id);
+  const texts = SEED_VACANCIES.flatMap((v, i) =>
+    v.fullText ? [{ id: ids[i], fullText: v.fullText }] : [],
   );
-  // Created in seed order on an emptied table, so ids follow it.
-  const ids = (await db.vacancy.findMany({ orderBy: { id: 'asc' }, select: { id: true } })).map(
-    (row) => row.id,
-  );
+  for (let start = 0; start < texts.length; start += POSTING_TEXTS_MAX) {
+    await intake.saveTexts(userId, texts.slice(start, start + POSTING_TEXTS_MAX));
+  }
 
   // Per vacancy: its journal, and the journal step each comment was written at.
   const journals: VacancyStatus[][] = SEED_VACANCIES.map(() => ['NEW']);

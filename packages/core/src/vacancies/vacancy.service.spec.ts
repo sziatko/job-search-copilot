@@ -33,12 +33,8 @@ const intake = new VacancyIntakeService();
 /** A vacancy intake took in: NEW, unanalysed, no text. Returns its id. */
 async function queued(n: number): Promise<number> {
   const url = `https://example.com/queue/${n}`;
-  await intake.intake(userId, { url, company: 'Queued Co', title: `Dev ${n}` });
-  return (
-    await getPrisma().vacancy.findUniqueOrThrow({
-      where: { userId_applyUrl: { userId, applyUrl: url } },
-    })
-  ).id;
+  return (await intake.intake(userId, { applyUrl: url, company: 'Queued Co', title: `Dev ${n}` }))
+    .id;
 }
 
 const analysis = { matchScore: 70, recommendation: 'APPLY', estimationComment: 'Good.' };
@@ -197,7 +193,7 @@ describe('VacancyService', () => {
 
     it('attaches the analysis to a row intake took in, and the text it lacked', async () => {
       await intake.intake(userId, {
-        url: 'https://example.com/jobs/1',
+        applyUrl: 'https://example.com/jobs/1',
         company: 'Acme',
         title: 'Dev',
       });
@@ -223,28 +219,23 @@ describe('VacancyService', () => {
 
     it('keeps the text a row intake took in already has', async () => {
       const fullText = 'From the source. '.padEnd(200, 'x');
-      await intake.intake(userId, {
-        url: 'https://example.com/jobs/1',
+      const { id } = await intake.intake(userId, {
+        applyUrl: 'https://example.com/jobs/1',
         company: 'Acme',
         title: 'Dev',
-        fullText,
       });
+      await intake.saveTexts(userId, [{ id, fullText }]);
       const { attached, vacancy } = await service.save(userId, input());
       expect(attached).toBe(true);
       expect(vacancy.fullText).toBe(fullText);
     });
 
-    it('stores a blank text as none, so intake can still fill it in', async () => {
+    it('stores a blank text as none, so saveTexts can still fill it in', async () => {
       const { vacancy } = await service.save(userId, input({ fullText: '' }));
       expect(vacancy.fullText).toBeNull();
       expect((await service.list(userId)).items[0].hasText).toBe(false);
 
-      await intake.intake(userId, {
-        url: 'https://example.com/jobs/1',
-        company: 'Acme',
-        title: 'Backend Engineer',
-        fullText: FULL_TEXT,
-      });
+      await intake.saveTexts(userId, [{ id: vacancy.id, fullText: FULL_TEXT }]);
       expect((await service.getById(userId, vacancy.id))?.fullText).toBe(FULL_TEXT);
     });
 
@@ -254,7 +245,7 @@ describe('VacancyService', () => {
       expect(created.vacancy.fullText).toBeNull();
 
       await intake.intake(userId, {
-        url: 'https://example.com/jobs/2',
+        applyUrl: 'https://example.com/jobs/2',
         company: 'Acme',
         title: 'Dev',
       });

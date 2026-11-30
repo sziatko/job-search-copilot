@@ -48,14 +48,14 @@ describe('Web↔API contract (e2e)', () => {
   }
 
   async function intake(url: string, company: string, fullText?: string): Promise<number> {
-    await new VacancyIntakeService(prisma).intake(api.userId, {
-      url,
+    const intake = new VacancyIntakeService(prisma);
+    const { id } = await intake.intake(api.userId, {
+      applyUrl: url,
       company,
       title: 'Frontend Engineer',
-      fullText,
     });
-    return (await prisma.vacancy.findFirstOrThrow({ where: { userId: api.userId, applyUrl: url } }))
-      .id;
+    if (fullText) await intake.saveTexts(api.userId, [{ id, fullText }]);
+    return id;
   }
 
   beforeAll(async () => {

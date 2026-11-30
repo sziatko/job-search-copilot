@@ -86,8 +86,8 @@ describe('StatsService.get', () => {
 
   it('counts every vacancy as logged, analysed or not, then triage and the recommended', async () => {
     await new VacancyIntakeService().intakeMany(userId, [
-      { url: 'https://a.com/1', company: 'A', title: 'Dev' },
-      { url: 'https://a.com/2', company: 'B', title: 'Dev' },
+      { applyUrl: 'https://a.com/1', company: 'A', title: 'Dev' },
+      { applyUrl: 'https://a.com/2', company: 'B', title: 'Dev' },
     ]);
     await seed([], { recommendation: 'APPLY' });
     await seed([], { recommendation: 'APPLY_WITH_CAVEATS' });
@@ -100,9 +100,9 @@ describe('StatsService.get', () => {
 
   it("counts the queue, and the analyzer's no once per vacancy: FILTERED_OUT or an analysed SKIP", async () => {
     await new VacancyIntakeService().intakeMany(userId, [
-      { url: 'https://a.com/1', company: 'A', title: 'Dev' },
-      { url: 'https://a.com/2', company: 'B', title: 'Dev', fullText: 'Text.' },
-      { url: 'https://a.com/3', company: 'C', title: 'Dev' },
+      { applyUrl: 'https://a.com/1', company: 'A', title: 'Dev' },
+      { applyUrl: 'https://a.com/2', company: 'B', title: 'Dev' },
+      { applyUrl: 'https://a.com/3', company: 'C', title: 'Dev' },
     ]);
     // Filtered out by the user, never analysed.
     const { id } = await prisma.vacancy.findUniqueOrThrow({

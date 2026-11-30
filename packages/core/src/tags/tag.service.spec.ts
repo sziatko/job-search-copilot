@@ -27,12 +27,7 @@ beforeEach(async () => {
 /** A NEW vacancy of `owner`; returns its id. */
 async function vacancy(n: number, owner = userId): Promise<number> {
   const url = `https://example.com/tags/${n}`;
-  await intake.intake(owner, { url, company: 'Acme', title: `Dev ${n}` });
-  return (
-    await prisma.vacancy.findUniqueOrThrow({
-      where: { userId_applyUrl: { userId: owner, applyUrl: url } },
-    })
-  ).id;
+  return (await intake.intake(owner, { applyUrl: url, company: 'Acme', title: `Dev ${n}` })).id;
 }
 
 /** The names on a vacancy, as a read returns them. */

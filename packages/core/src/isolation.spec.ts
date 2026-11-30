@@ -46,8 +46,9 @@ let before: Awaited<ReturnType<typeof snapshotOfA>>;
 beforeEach(async () => {
   a = await createUser();
   b = await createUser();
-  await intake.intake(a, { url: QUEUED_URL, company: 'Acme', title: 'Frontend Dev' });
-  ids.queued = (await vacancies.list(a, { applyUrl: QUEUED_URL })).items[0].id;
+  ids.queued = (
+    await intake.intake(a, { applyUrl: QUEUED_URL, company: 'Acme', title: 'Frontend Dev' })
+  ).id;
   ids.analysed = (await vacancies.save(a, posting(ANALYSED_URL, 'Backend Dev'))).vacancy.id;
   ids.applied = (
     await vacancies.save(a, posting('https://example.com/a/applied', 'QA Lead'))
@@ -194,17 +195,24 @@ const cases: [string, () => Promise<unknown>][] = [
     "VacancyIntakeService.intake — A's url is new to B",
     async () =>
       expect(
-        await intake.intake(b, { url: QUEUED_URL, company: 'Acme', title: 'Frontend Dev' }),
-      ).toEqual({ new: true }),
+        await intake.intake(b, { applyUrl: QUEUED_URL, company: 'Acme', title: 'Frontend Dev' }),
+      ).toMatchObject({ outcome: 'created' }),
   ],
   [
     "VacancyIntakeService.intakeMany — A's company and title are no duplicate for B",
     async () =>
       expect(
         await intake.intakeMany(b, [
-          { url: 'https://example.com/b/repost', company: 'ACME', title: 'Frontend Dev' },
+          { applyUrl: 'https://example.com/b/repost', company: 'ACME', title: 'Frontend Dev' },
         ]),
-      ).toEqual({ new: ['https://example.com/b/repost'] }),
+      ).toMatchObject({ items: [{ outcome: 'created' }] }),
+  ],
+  [
+    "VacancyIntakeService.saveTexts — A's row is skipped",
+    async () =>
+      expect(
+        await intake.saveTexts(b, [{ id: ids.queued, fullText: 'Not mine. '.padEnd(200, 'x') }]),
+      ).toEqual({ saved: [], skipped: [ids.queued] }),
   ],
   ['TagService.list', async () => expect(await tags.list(b)).toEqual([])],
   [

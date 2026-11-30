@@ -3,7 +3,8 @@
 ## What the system is
 
 A personal job-search tool. Vacancies come in unscored (n8n workflows through
-`POST /vacancies/intake`, or Claude saving one) and are analysed **elsewhere** — by
+`POST /vacancies/intake`, then their text by id through `POST /vacancies/text`, or Claude
+saving one) and are analysed **elsewhere** — by
 Claude over the MCP tools, driven by the owner's skills, which are not part of this
 repo — producing a match score, a recommendation, and reasoning. This repo is the
 plumbing around that output: somewhere to store each vacancy, and a UI to work
@@ -65,7 +66,7 @@ src/
                      posting text
   vacancies/         VacancyService and its types
   applications/      ApplicationService and its types
-  intake/            VacancyIntakeService and its input
+  intake/            VacancyIntakeService: intake, and the posting text by id
   stats/             StatsService
   auth/              Better Auth, API keys
   seed/              the made-up seed and resetToSeed
