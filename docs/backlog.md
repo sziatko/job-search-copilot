@@ -312,3 +312,19 @@ on `packages/core/prisma/migrations` in CI.
 
 Off in every tsconfig, so `arr[i]` and `record[key]` type as never `undefined`. Turning
 it on flags every index read at once; one workspace at a time.
+
+### `estimationComment`
+
+The analysis's text is sent as `estimationComment` and stored as the `ANALYZER` comment;
+the name says neither. A rename reaches REST, MCP, the skills and n8n at once.
+
+### One status code for "already done"
+
+Applying twice is `AlreadyAppliedError` → 422; analysing twice is `AlreadyAnalysedError`
+→ 409 (`apps/api/src/common/domain-exception.filter.ts`). A caller handles the same case
+two ways.
+
+### List limits differ
+
+`GET /vacancies` takes `limit` up to 100, `GET /applications` up to 500 (their DTOs, and
+MCP's `pagination` the same), with different defaults in core.
