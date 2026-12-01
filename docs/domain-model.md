@@ -21,7 +21,7 @@ Source of truth: [`packages/core/prisma/schema.prisma`](../packages/core/prisma/
 | **journal** | `StatusChange`, one row per status move, of which `status` on the vacancy is the cache — [`StatusChange`](#statuschange). |
 | **event** | A pipeline status written again, such as a second interview round: journaled, while a triage repeat is refused — [`StatusChange`](#statuschange). |
 | **timeout** | An open pipeline status with no move for 30 days, derived and never stored — [`StatusChange`](#statuschange). |
-| **placeholder** | A vacancy `record_application` created because no match existed: no posting text, no analysis — [Applications](#applications-the-pipeline-view). |
+| **placeholder** | A vacancy `record_application` created, before ADR-0045, because no match existed: no posting text, no analysis — [Applications](#applications-the-pipeline-view). |
 | **comment source** | Who wrote a note on a vacancy: `ANALYZER`, `USER` or `AGENT` (an agent acting for the user) — [`Comment`](#comment). |
 | **context** | The statuses one web page lists (`STATUS_CONTEXT`), which `ALL` in its filter means rather than the whole table — [the statuses](#two-independent-axes-recommendation-vs-status). |
 | **tag** | A free mark on a vacancy, a name and a tone, written by the user or a machine, outside both axes — [`Tag`](#tag). |
@@ -99,12 +99,12 @@ The statuses — triage (`TRIAGE_STATUSES` in `status.ts`), then the pipeline
 - **`companyKey` / `titleKey`** — intake's second match, and `record()` /
   `updateStatusByVacancy`'s lookup: `normalizeCompanyKey` / `normalizeTitleKey`
   (`identity.ts` — lowercase, punctuation collapsed, company legal suffixes stripped).
-  Written on every create (intake, `save()`, `record()` — `matchKeys`); `null` only when
+  Written on every create (intake, `save()` — `matchKeys`); `null` only when
   the name normalizes to nothing (`—`), and such a row is matched by url only. Not
   `companyGroupKey()` — ADR-0032's company identity, which also drops places and notes, and
   is not stored (`identity.ts` says why the two differ).
 - **`source`** — free text, so a new source needs no migration; `null` on rows from
-  `save()` and `record()`.
+  `save()` and on placeholders.
 - **`fullText`** — `null` after intake until `saveTexts` writes it, and on a placeholder. Text too short to be
   a posting is stored as `null` on every path (`posting-text.ts`). A list item carries
   `hasText` (`fullText !== null`, derived) and `list({ hasText })` filters on it. It can be
@@ -158,7 +158,8 @@ FILTERED_OUT ◀── analysis SKIP, or the user   (its page: any /vacancies ac
 ```
 
 `NEW`'s only exits: an analysis (by the rule), or the user's `FILTERED_OUT`. A
-placeholder (`record()`) is journaled `NEW` → `APPLIED` without passing `NOT_REVIEWED`.
+vacancy applied to before its analysis (and a placeholder) is journaled `NEW` → `APPLIED`
+without passing `NOT_REVIEWED`.
 
 Each page has its own statuses, its **context** (`STATUS_CONTEXT` in the web's
 `vacancies/types.ts`), and `ALL` in a page's status filter means them, never the whole
@@ -249,19 +250,19 @@ scope, the pipeline, is the page's context).
 `ApplicationService` is `/applications`' view of the same rows, not a second status
 zone: its `id` is the vacancy's, and applying moves the vacancy's own `status`.
 
-- **`list` / `getById`** see only the pipeline. `list` orders by
+- **`list`** sees only the pipeline. `list` orders by
   `statusChangedAt desc, id desc` — a fresh application tops the list; a comment or
   an edit does not reorder.
-- **Record-or-link** (`record`, one transaction): link by `vacancyId` (web), or (MCP) to
+- **Record** (`record`, one transaction): link by `vacancyId` (web), or (MCP) to
   the vacancy with the passed `applyUrl`, else a unique `(companyKey, titleKey)` match —
-  intake's match, an unknown url falling through to the name; zero matches → **create** a
-  placeholder `Vacancy` (`fullText` `null`, no analysis and no `ANALYZER` comment — the
-  analyzer may score it later); more than one → `AmbiguousVacancyMatchError`. Every vacancy is a candidate, the `NEW` and
+  intake's match, an unknown url falling through to the name; zero matches →
+  `VacancyNotFoundError`, nothing written — it **never creates** a vacancy (placeholders
+  created before stay); more than one → `AmbiguousVacancyMatchError`. Every vacancy is a candidate, the `NEW` and
   `FILTERED_OUT` ones included. A vacancy already in the pipeline →
   `AlreadyAppliedError`; one set back to triage can be applied to again. Then
   `writeStatus(APPLIED)` — and `writeStatus(status)` when the caller records it further
   along, so the applied date is journaled either way — and salary / CV / letter / comment.
-  [ADR-0019](decisions/0019-record-or-create-vacancy.md).
+  [ADR-0045](decisions/0045-record-finds-never-creates.md).
 - **`updateStatus` / `updateStatusByVacancy`** move a vacancy to any status (the MCP
   `update_vacancy_status`). `updateStatus` takes any vacancy by id;
   `updateStatusByVacancy` matches `(companyKey, titleKey)`, as `record` does, **among the
@@ -344,8 +345,7 @@ once". `save()` and `submitAnalysis()` write it through `writeAnalysis`
 (`WHERE recommendation IS NULL`, which takes the row lock — a concurrent analysis waits,
 then finds the row analysed), then from `NEW` the rule's status through `writeStatus`,
 then the analysis and its `ANALYZER` comment. Any status but `NEW` is left as it is (a
-pipeline placeholder). There is no other writer: `record()` creates its placeholder
-unanalysed.
+vacancy applied to before its analysis). There is no other writer.
 
 - `save()`: *find by the user's `applyUrl`* — none → create it in `NEW` and write the analysis
   (`created: true`); found without an analysis (intake took it in) → attach this one,

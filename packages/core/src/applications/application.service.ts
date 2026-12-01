@@ -1,12 +1,5 @@
 import type { CommentSource, Prisma, VacancyStatus } from '@prisma/client';
-import {
-  forUser,
-  isPrismaError,
-  orNotFound,
-  type Unscoped,
-  type UserDb,
-  type UserTx,
-} from '../db/for-user';
+import { forUser, orNotFound, type Unscoped, type UserDb, type UserTx } from '../db/for-user';
 import { textFilters } from '../db/like';
 import { cursorArgs, toCursorPage } from '../db/paging';
 import { getPrisma } from '../db/prisma-client';
@@ -22,23 +15,19 @@ import { matchKeys } from '../domain/identity';
 import {
   activeWhere,
   commentOn,
-  firstStatus,
   isTimedOut,
   PIPELINE_STATUSES,
   timedOutWhere,
   writeStatus,
 } from '../domain/status';
 import { VACANCY_TAGS, withTags } from '../domain/tags';
-import { applyUrlKey, buildSyntheticApplyUrl, normalizeApplyUrl } from '../domain/url';
+import { applyUrlKey, normalizeApplyUrl } from '../domain/url';
 import type {
   ApplicationListItem,
   ListApplicationsFilters,
   ListApplicationsResult,
   RecordApplicationInput,
-  RecordApplicationResult,
-  RecordManyApplicationsResult,
   UpdateApplicationInput,
-  VacancyResolution,
 } from './application.types';
 import { isById } from './application.types';
 
@@ -106,19 +95,19 @@ export class ApplicationService {
   constructor(private readonly db: Unscoped = getPrisma()) {}
 
   /**
-   * Record that the user applied to a role. In one transaction: resolve the vacancy
-   * (link by id, link to a unique (company,title) match, or create a minimal
-   * placeholder row, unanalysed), move it to APPLIED (then to
+   * Record that the user applied to a role. In one transaction: find the vacancy (by
+   * id, else by url, else a unique (company,title) match — never created, ADR-0045),
+   * move it to APPLIED (then to
    * `status`, if given), and set salary / CV / comment — a `source` comment: USER (the
    * user's note, from the web or MCP), AGENT from a REST API key. Throws a DomainError on
-   * blank input, an unknown id, an ambiguous (company,title) match, or a vacancy already
-   * in the pipeline.
+   * blank input, a vacancy not found, an ambiguous (company,title) match, or a vacancy
+   * already in the pipeline.
    */
   record(
     userId: string,
     input: RecordApplicationInput,
     source: CommentSource = 'USER',
-  ): Promise<RecordApplicationResult> {
+  ): Promise<ApplicationListItem> {
     return forUser(this.db, userId).$transaction((db) => recordWithin(db, userId, input, source));
   }
 
@@ -129,26 +118,14 @@ export class ApplicationService {
    * row found by its url has no id yet. Past that: a deadlock with an overlapping batch of tags
    * rolls one of them back, and a retry succeeds.
    */
-  recordMany(
-    userId: string,
-    inputs: RecordApplicationInput[],
-  ): Promise<RecordManyApplicationsResult> {
+  recordMany(userId: string, inputs: RecordApplicationInput[]): Promise<ApplicationListItem[]> {
     return forUser(this.db, userId).$transaction(async (db) => {
-      const results: RecordApplicationResult[] = [];
+      const results: ApplicationListItem[] = [];
       for (const input of inputs) {
         results.push(await recordWithin(db, userId, input, 'USER'));
       }
-      return { results };
+      return results;
     });
-  }
-
-  /** Null when no vacancy has this id, or it is not in the pipeline. */
-  async getById(userId: string, id: number): Promise<ApplicationListItem | null> {
-    const row = await forUser(this.db, userId).vacancy.findFirst({
-      where: { id, status: { in: PIPELINE } },
-      select: APPLICATION_SELECT,
-    });
-    return row ? flatten(row) : null;
   }
 
   async list(
@@ -308,8 +285,7 @@ export class ApplicationService {
 
 /** The same posting by name — equal (companyKey, titleKey), as intake matches it
  * (`identity.ts`): case, punctuation and legal forms aside. A name that normalizes to
- * nothing matches nothing. Shared by the record-or-create path and
- * updateStatusByVacancy. */
+ * nothing matches nothing. Shared by record and updateStatusByVacancy. */
 async function findVacancyMatches(
   db: Db,
   company: string,
@@ -325,18 +301,13 @@ async function findVacancyMatches(
   });
 }
 
-interface ResolvedVacancy {
-  vacancy: { id: number; status: VacancyStatus };
-  resolution: VacancyResolution;
-  vacancyCreated: boolean;
-}
-
+/** The vacancy an application is recorded on: by id, else by url, else by a unique
+ * name. Never creates one: a miss is VacancyNotFoundError (ADR-0045). */
 async function resolveVacancy(
   db: UserTx,
   userId: string,
   input: RecordApplicationInput,
-  at: Date,
-): Promise<ResolvedVacancy> {
+): Promise<{ id: number; status: VacancyStatus }> {
   if (isById(input)) {
     const vacancy = await db.vacancy.findUnique({
       where: { id: input.vacancyId },
@@ -345,7 +316,7 @@ async function resolveVacancy(
     if (!vacancy) {
       throw new VacancyNotFoundError(`Vacancy ${input.vacancyId} not found`);
     }
-    return { vacancy, resolution: 'linked-by-id', vacancyCreated: false };
+    return vacancy;
   }
 
   const company = input.company.trim();
@@ -356,8 +327,7 @@ async function resolveVacancy(
 
   // The url first, as intake matches: a known link is the vacancy whatever its name's
   // spelling. A miss (the email's link is the company's ATS, the vacancy's is LinkedIn)
-  // falls through to the name. Neutralized, not stored raw: a non-http(s) scheme here
-  // would be rendered as a clickable link by the web app.
+  // falls through to the name.
   const url = normalizeApplyUrl(input.applyUrl);
   const byUrl =
     url &&
@@ -366,42 +336,20 @@ async function resolveVacancy(
       select: { id: true, status: true },
     }));
   if (byUrl) {
-    return { vacancy: byUrl, resolution: 'linked-existing', vacancyCreated: false };
+    return byUrl;
   }
 
   const matches = await findVacancyMatches(db, company, title);
-
-  if (matches.length === 1) {
-    return { vacancy: matches[0], resolution: 'linked-existing', vacancyCreated: false };
-  }
   if (matches.length > 1) {
     throw new AmbiguousVacancyMatchError(
-      `"${company}" / "${title}" matches ${matches.length} existing vacancies` +
+      `"${company}" / "${title}" matches ${matches.length} existing vacancies ` +
         `(ids: ${matches.map((m) => m.id).join(', ')}). Pass vacancyId to disambiguate.`,
     );
   }
-
-  // Unanalysed: only the analyzer writes an analysis (invariant 3). The record is kept
-  // without a usable url — losing a whole application over a bad URL would be worse
-  // than an unlinked one.
-  const applyUrl = url ?? buildSyntheticApplyUrl(company, title, at);
-  try {
-    const created = await db.vacancy.create({
-      data: { userId, company, title, applyUrl, ...matchKeys(company, title), ...firstStatus(at) },
-      select: { id: true, status: true },
-    });
-    return { vacancy: created, resolution: 'created-vacancy', vacancyCreated: true };
-  } catch (err) {
-    // The url was looked up above, so only a concurrent write gets here.
-    if (isPrismaError(err, 'P2002')) {
-      throw new InvalidApplicationInputError(
-        `Could not create a vacancy for "${company}" / "${title}": its applyUrl ` +
-          `(${applyUrl}) already belongs ` +
-          `to another vacancy.`,
-      );
-    }
-    throw err;
+  if (matches.length === 0) {
+    throw new VacancyNotFoundError(`"${company}" / "${title}" not found`);
   }
+  return matches[0];
 }
 
 async function recordWithin(
@@ -409,9 +357,9 @@ async function recordWithin(
   userId: string,
   input: RecordApplicationInput,
   source: CommentSource,
-): Promise<RecordApplicationResult> {
+): Promise<ApplicationListItem> {
   const at = new Date();
-  const { vacancy, resolution, vacancyCreated } = await resolveVacancy(db, userId, input, at);
+  const vacancy = await resolveVacancy(db, userId, input);
 
   if (PIPELINE.includes(vacancy.status)) {
     throw new AlreadyAppliedError(`Vacancy ${vacancy.id} is already ${vacancy.status}`);
@@ -433,5 +381,5 @@ async function recordWithin(
     },
     select: APPLICATION_SELECT,
   });
-  return { application: flatten(row), resolution, vacancyCreated };
+  return flatten(row);
 }

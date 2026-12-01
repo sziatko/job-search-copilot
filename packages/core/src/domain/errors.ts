@@ -15,8 +15,7 @@ export class DomainError extends Error {
 /** The `recommendation` input isn't one of the enum's values — see recommendation.ts. */
 export class InvalidRecommendationError extends DomainError {}
 
-/** company/title blank, a blank comment body, or a new placeholder's applyUrl already
- * taken by another vacancy. */
+/** company/title blank, or a blank comment body. */
 export class InvalidApplicationInputError extends DomainError {}
 
 /** (company, title) matched more than one Vacancy — the caller must pick one. */

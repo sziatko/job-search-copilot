@@ -80,8 +80,8 @@ export function commentOn(
 
 /** A new vacancy's journal: NEW (the column's default), dated `at` along with
  * `statusChangedAt` — every path, so every journal starts with the date the vacancy came
- * in (ADR-0033). Explicit, not `now()`: `record` takes `at` before it creates a
- * placeholder, and its APPLIED dated `at` must not sort before this row. */
+ * in (ADR-0033). Explicit, not `now()`: a caller that journals more moves in the same
+ * transaction dates them `at` too, and none may sort before this row. */
 export function firstStatus(at: Date) {
   return {
     statusChangedAt: at,

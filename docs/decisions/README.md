@@ -23,7 +23,6 @@ choice (a status code, an index type) is a section of
 | [0014](0014-biome-and-nest-di-import-type.md) | Biome + the `apps/api` `useImportType` override |
 | [0015](0015-testing-strategy.md) | Integration tests, not mocked Prisma; a real test DB |
 | [0016](0016-docker-dev-stack-and-ci.md) | Docker Compose dev stack + CI pipeline |
-| [0019](0019-record-or-create-vacancy.md) | Recording an application find-or-creates the `Vacancy` |
 | [0020](0020-web-router-tanstack.md) | Web router: `@tanstack/react-router`; TanStack Form deferred |
 | [0022](0022-timeout-derived-until-scheduled.md) | Timeout is derived in `core`, not stored |
 | [0023](0023-canonical-applyurl.md) | `applyUrl` is stored canonicalized: the query dropped, except where a site rule defines it |
@@ -45,8 +44,9 @@ choice (a status code, an index type) is a section of
 | [0042](0042-tags-written-by-anyone.md) | Tags are written by anyone, the analyzer included |
 | [0043](0043-one-merge-gate-by-kind-of-change.md) | One merge gate: CI by what a change is, a review as a status on the SHA |
 | [0044](0044-writes-on-the-vacancy-answer-204.md) | Writes live under `/vacancies` and answer 204; `/applications` is a read view |
+| [0045](0045-record-finds-never-creates.md) | Recording an application finds the `Vacancy`, never creates one |
 
-A missing number (0017, 0018, 0021, 0026, 0028, 0036) is a deleted or unused one. A
+A missing number (0017, 0018, 0019, 0021, 0026, 0028, 0036) is a deleted or unused one. A
 replaced ADR is named on its successor's `Replaces:` line, and `git log --all --
 'docs/decisions/NNNN-*'` shows its text where it was committed (0026 never was; 0021
 was never used).

@@ -3,7 +3,7 @@
  *
  * - **The same posting**: an equal `applyUrl` (normalized, `url.ts`), else equal
  *   `(companyKey, titleKey)` — intake's dedup (ADR-0033) and `record`'s lookup by name
- *   (ADR-0019) alike. Both keys are stored on `Vacancy`; a row whose name normalizes
+ *   (ADR-0045) alike. Both keys are stored on `Vacancy`; a row whose name normalizes
  *   to nothing has a null key and is matched by url only.
  * - **The same company**: an equal `companyGroupKey` (ADR-0032) — the company modal,
  *   `sameCompanyAs` and `companyMatchCount`. Computed, not stored.

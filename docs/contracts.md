@@ -117,7 +117,7 @@ are `JSON.stringify(result, null, 2)` in one text block; a `DomainError` is
 | The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names); a bad one rejects the analysis |
 | Read | `get_vacancy`, `list_vacancies`, `list_applications` (`cursor` paging, as REST), each row with `tags` |
 | Tags | `list_tags`, `tag_vacancies` (1–10, `{ vacancyId, add?, remove? }`, one transaction). Rename, tone and delete are not in MCP ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) |
-| Applications | `record_application`, `record_applications_batch` (one transaction), `update_application`, `update_vacancy_status`, `add_comment` |
+| Applications | `record_application`, `record_applications_batch` (one transaction): find the vacancy, never create one — no match is "not found" ([ADR-0045](decisions/0045-record-finds-never-creates.md)); `update_application`, `update_vacancy_status`, `add_comment` |
 
 Rules that span tools go to the client as the server's `instructions`
 (`SERVER_INSTRUCTIONS` in [`server.ts`](../apps/mcp/src/server.ts)). Claude Desktop

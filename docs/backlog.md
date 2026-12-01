@@ -234,7 +234,7 @@ Moving touches every `*.tools.ts`, `server.ts`, `http-app.ts` and the tests.
 
 ### `record_application` by name meets old filtered-out rows
 
-Every vacancy is a record-or-link candidate, the never-analysed `FILTERED_OUT` ones
+Every vacancy is a candidate for `record`, the never-analysed `FILTERED_OUT` ones
 included, so `AmbiguousVacancyMatchError` fires more often than it should. Nothing is
 lost — the error lists the ids, the agent retries with `vacancyId` — but it costs a
 round-trip. Fix: among several matches, prefer analysed rows, or rows not

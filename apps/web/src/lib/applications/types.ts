@@ -70,7 +70,7 @@ export const applicationListItemSchema = z.object({
   company: z.string(),
   title: z.string(),
   applyUrl: z.string(),
-  /** Null when the vacancy has no analysis (a row record_application created). */
+  /** Null when the vacancy has no analysis (applied to before one). */
   matchScore: z.number().nullable(),
   tags: z.array(tagRefSchema),
   /** How many vacancies (core's SAME_COMPANY_STATUSES) share this row's company —

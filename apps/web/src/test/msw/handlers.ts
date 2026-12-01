@@ -180,7 +180,7 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
       companyMatchCount: companyMatchCount(rows, row),
       // Derived the same way the endpoint derives it rather than
       // hand-set per fixture: a fixture is unanalysed by having no recommendation,
-      // which is what `ApplicationService` writes for a placeholder.
+      // as a vacancy applied to before its analysis has.
       hasAnalysis: row.recommendation !== null,
       // `fullText` undefined = the test does not care, as in `asDetail`.
       hasText: row.fullText !== null,

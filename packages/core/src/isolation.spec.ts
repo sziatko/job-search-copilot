@@ -135,11 +135,11 @@ const cases: [string, () => Promise<unknown>][] = [
       ),
   ],
   [
-    "ApplicationService.record — A's company and title make B a placeholder",
-    async () =>
-      expect(await applications.record(b, { company: 'Acme', title: 'Backend Dev' })).toMatchObject(
-        { resolution: 'created-vacancy', vacancyCreated: true },
-      ),
+    "ApplicationService.record — A's company and title are not found for B",
+    () =>
+      expect(
+        applications.record(b, { company: 'Acme', title: 'Backend Dev', applyUrl: ANALYSED_URL }),
+      ).rejects.toBeInstanceOf(VacancyNotFoundError),
   ],
   [
     'ApplicationService.recordMany',
@@ -147,10 +147,6 @@ const cases: [string, () => Promise<unknown>][] = [
       expect(applications.recordMany(b, [{ vacancyId: ids.queued }])).rejects.toBeInstanceOf(
         VacancyNotFoundError,
       ),
-  ],
-  [
-    'ApplicationService.getById',
-    async () => expect(await applications.getById(b, ids.applied)).toBeNull(),
   ],
   [
     'ApplicationService.list',

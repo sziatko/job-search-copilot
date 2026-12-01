@@ -20,14 +20,14 @@ export interface RecordApplicationByIdInput {
 }
 
 /**
- * MCP path: the vacancy is identified by (company, title). A unique match links to it;
- * no match creates a minimal Vacancy without an analysis — only the analyzer writes one
- * (see ApplicationService.record / ADR-0019); more than one match is an error.
+ * MCP path: the vacancy is found by `applyUrl`, else by (company, title). A unique match
+ * links to it; no match or more than one is an error — record never creates a vacancy
+ * (ADR-0045).
  */
 export interface RecordApplicationByVacancyInput {
   company: string;
   title: string;
-  /** Synthesized as `tracker://…` when absent. */
+  /** Looked up first, normalized as saved; a miss falls through to the name. */
   applyUrl?: string | null;
   salaryInApplication?: string | null;
   usedTailoredResume?: boolean;
@@ -42,18 +42,6 @@ export type RecordApplicationInput = RecordApplicationByIdInput | RecordApplicat
 
 export function isById(input: RecordApplicationInput): input is RecordApplicationByIdInput {
   return 'vacancyId' in input && typeof input.vacancyId === 'number';
-}
-
-export type VacancyResolution = 'linked-by-id' | 'linked-existing' | 'created-vacancy';
-
-export interface RecordApplicationResult {
-  application: ApplicationListItem;
-  resolution: VacancyResolution;
-  vacancyCreated: boolean;
-}
-
-export interface RecordManyApplicationsResult {
-  results: RecordApplicationResult[];
 }
 
 /** ApplicationService.update: the fields the apply modal wrote. Absent = untouched;
@@ -117,7 +105,7 @@ export interface ListApplicationsResult {
  */
 export interface ApplicationListItem {
   id: number;
-  /** A pipeline status on every list / getById row. A status write returns the row
+  /** A pipeline status on every list row. A status write returns the row
    * whatever it moved to, triage included. */
   status: VacancyStatus;
   statusChangedAt: Date;
@@ -135,7 +123,8 @@ export interface ApplicationListItem {
   company: string;
   title: string;
   applyUrl: string;
-  /** Both null when the vacancy has no analysis (a vacancy record_application created). */
+  /** Both null when the vacancy has no analysis (applied to before one, or a placeholder
+   * record_application created before ADR-0045). */
   matchScore: number | null;
   recommendation: Recommendation | null;
   /** By name. */

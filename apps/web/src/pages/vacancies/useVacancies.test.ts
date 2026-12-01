@@ -1290,7 +1290,7 @@ describe('VacanciesPage / useVacancies', () => {
     });
 
     it('shows — instead of a score for a vacancy with no usable applyURL', async () => {
-      // A placeholder `record()` created: no posting, no analysis.
+      // A placeholder `record()` created before ADR-0045: no posting, no analysis.
       mswServer.use(
         ...buildHandlers([
           vacancy({ id: 1, company: 'Acme' }),

@@ -14,7 +14,7 @@ the other when the analysis lands.
 **One table.** `Vacancy.fullText`, `matchScore` and `recommendation` are nullable; both
 analysis fields `null` = not analysed yet. `companyKey` / `titleKey`
 (`normalizeCompanyKey` / `normalizeTitleKey` in `identity.ts`) are the match by name —
-intake's, and `record()`'s ([ADR-0019](0019-record-or-create-vacancy.md)); `null` only
+intake's, and `record()`'s ([ADR-0045](0045-record-finds-never-creates.md)); `null` only
 when the name normalizes to nothing (`—`), and such a row is matched by url only.
 `source` records where intake found the posting.
 
@@ -57,7 +57,7 @@ neither (`Vacancy_analysis_both_or_neither`); an analysed row is never `NEW`
 - `hasAnalysis` is `recommendation !== null`.
 - `sort=recommended` puts the unanalysed last (`NULLS LAST` on `asc`); the paging cost
   is in [ADR-0030](0030-cursor-paging.md).
-- Filtered-out rows are record-or-link candidates too, so `record_application` by name
+- Filtered-out rows are candidates for `record` too, so `record_application` by name
   meets more ambiguous matches
   ([`backlog.md`](../backlog.md#record_application-by-name-meets-old-filtered-out-rows)).
 - A change to the key functions leaves stored keys in the old shape, and needs a
@@ -67,7 +67,7 @@ neither (`Vacancy_analysis_both_or_neither`); an analysed row is never `NEW`
 ## What this constrains — breaks if you change it
 - An analysis written while the row is `NEW`, or one field without the other → the
   CHECKs reject it. `save()` creates the row unanalysed, moves it out of `NEW`, then
-  writes the analysis; `record()` creates its placeholder with no analysis.
+  writes the analysis.
 - A vacancy created without `matchKeys` → neither intake nor `record()` finds it by name.
 - A status moved by the analysis from anything but `NEW` → the analyzer clobbers the
   user's progress.

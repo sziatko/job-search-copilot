@@ -124,7 +124,7 @@ function toAnalysis(input: Omit<SubmitAnalysisInput, 'id'>): Analysis {
  * takes the row lock, so a concurrent analysis of the same row waits for this one and
  * then finds it analysed. From NEW the rule's status follows, before the analysis — the
  * DB refuses an analysis on a NEW row and neither CHECK is deferrable. Any other status
- * (a pipeline placeholder) is left as it is. The tags go last: a rejected analysis never
+ * (a vacancy applied to before its analysis) is left as it is. The tags go last: a rejected analysis never
  * reaches them, and a rejected tag rolls the analysis back.
  */
 async function writeAnalysis(

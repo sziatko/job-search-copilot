@@ -9,10 +9,7 @@ export type {
   RecordApplicationByIdInput,
   RecordApplicationByVacancyInput,
   RecordApplicationInput,
-  RecordApplicationResult,
-  RecordManyApplicationsResult,
   UpdateApplicationInput,
-  VacancyResolution,
 } from './applications/application.types';
 export { APPLICATION_STATES } from './applications/application.types';
 export { verifyApiKey } from './auth/api-key';

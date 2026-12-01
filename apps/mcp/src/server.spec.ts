@@ -39,6 +39,13 @@ async function queued(url: string, fullText?: string): Promise<number> {
   return id;
 }
 
+/** A vacancy intake took in under this name, for record_application to find; returns
+ * its id. */
+async function named(company: string, title: string): Promise<number> {
+  const applyUrl = `https://example.com/named/${encodeURIComponent(`${company}-${title}`)}`;
+  return (await new VacancyIntakeService().intake(userId, { applyUrl, company, title })).id;
+}
+
 const validArgs = {
   company: 'Acme',
   title: 'Backend Engineer',
@@ -344,6 +351,8 @@ describe('job-search-copilot MCP server', () => {
 
   it('record_applications_batch records a mixed batch in one call', async () => {
     const client = await connectedClient();
+    await named('Batch Co', 'Backend Engineer');
+    await named('Batch Co', 'Frontend Engineer');
     const batchResult = await client.callTool({
       name: 'record_applications_batch',
       arguments: {
@@ -368,6 +377,8 @@ describe('job-search-copilot MCP server', () => {
 
   it('record_applications_batch rolls back the whole batch if one item fails', async () => {
     const client = await connectedClient();
+    await named('Never Inserted Co', 'Dev');
+    await named('Existing Co', 'Dev');
     await client.callTool({
       name: 'record_application',
       arguments: { company: 'Existing Co', title: 'Dev' },
@@ -538,25 +549,15 @@ describe('job-search-copilot MCP server', () => {
     expect(JSON.parse(textOf(applications)).total).toBe(0);
   });
 
-  it('record_application creates an unanalysed placeholder, a score passed or not', async () => {
+  it('record_application never creates: no match is "not found", nothing written', async () => {
     const client = await connectedClient();
     const result = await client.callTool({
       name: 'record_application',
-      // Not in the schema any more: stripped, so only the analyzer writes a score.
-      arguments: { company: 'Never Analyzed Co', title: 'Staff Engineer', matchScore: 72 },
+      arguments: { company: 'Never Analyzed Co', title: 'Staff Engineer' },
     });
-    const parsed = JSON.parse(textOf(result));
-    expect(parsed.success).toBe(true);
-    expect(parsed.application.company).toBe('Never Analyzed Co');
-    expect(parsed.application.title).toBe('Staff Engineer');
-
-    const list = await client.callTool({
-      name: 'list_vacancies',
-      arguments: { company: 'Never Analyzed Co' },
-    });
-    const { items } = JSON.parse(textOf(list));
-    expect(items[0].hasAnalysis).toBe(false);
-    expect(items[0].recommendation).toBeNull();
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('not found');
+    expect(await prisma.vacancy.count({ where: { userId } })).toBe(0);
   });
 
   it('record_application links to an analyzed vacancy and moves it to APPLIED', async () => {
@@ -566,7 +567,13 @@ describe('job-search-copilot MCP server', () => {
 
     const recorded = await client.callTool({
       name: 'record_application',
-      arguments: { company: 'acme', title: 'backend engineer', salaryInApplication: '150 PLN/h' },
+      // `matchScore` is not in the schema: stripped, so only the analyzer writes a score.
+      arguments: {
+        company: 'acme',
+        title: 'backend engineer',
+        salaryInApplication: '100 PLN/h',
+        matchScore: 12,
+      },
     });
     const { success, application } = JSON.parse(textOf(recorded));
     expect(success).toBe(true);
@@ -578,7 +585,8 @@ describe('job-search-copilot MCP server', () => {
     });
     expect(JSON.parse(textOf(got))).toMatchObject({
       status: 'APPLIED',
-      salaryInApplication: '150 PLN/h',
+      salaryInApplication: '100 PLN/h',
+      matchScore: validArgs.matchScore,
     });
 
     const again = await client.callTool({
@@ -639,10 +647,12 @@ describe('job-search-copilot MCP server', () => {
 
   it('list_applications filters by status and search, and rejects a triage status', async () => {
     const client = await connectedClient();
+    await named('Alpha Co', 'Dev');
     await client.callTool({
       name: 'record_application',
       arguments: { company: 'Alpha Co', title: 'Dev', status: 'REJECTED' },
     });
+    await named('Beta Co', 'Dev');
     await client.callTool({
       name: 'record_application',
       arguments: { company: 'Beta Co', title: 'Dev' },
@@ -669,10 +679,12 @@ describe('job-search-copilot MCP server', () => {
 
   it('list_applications filters by company and title independently, AND-ed when both given', async () => {
     const client = await connectedClient();
+    await named('Kappa Co', 'Backend Engineer');
     await client.callTool({
       name: 'record_application',
       arguments: { company: 'Kappa Co', title: 'Backend Engineer' },
     });
+    await named('Kappa Co', 'Frontend Lead');
     await client.callTool({
       name: 'record_application',
       arguments: { company: 'Kappa Co', title: 'Frontend Lead' },
@@ -699,6 +711,7 @@ describe('job-search-copilot MCP server', () => {
 
   it('update_vacancy_status moves the pipeline stage; isError for an unknown id', async () => {
     const client = await connectedClient();
+    await named('Gamma Co', 'Dev');
     const recorded = await client.callTool({
       name: 'record_application',
       arguments: { company: 'Gamma Co', title: 'Dev' },
@@ -729,6 +742,7 @@ describe('job-search-copilot MCP server', () => {
 
   it("record_application's comment is USER; update_vacancy_status's are AGENT", async () => {
     const client = await connectedClient();
+    await named('Delta Co', 'Dev');
     const recorded = await client.callTool({
       name: 'record_application',
       arguments: { company: 'Delta Co', title: 'Dev', comment: 'Applied via referral.' },
@@ -765,6 +779,7 @@ describe('job-search-copilot MCP server', () => {
 
   it('update_vacancy_status matches by company + title, e.g. from a rejection email', async () => {
     const client = await connectedClient();
+    await named('Epsilon Co', 'Dev');
     const recorded = await client.callTool({
       name: 'record_application',
       arguments: { company: 'Epsilon Co', title: 'Dev' },
@@ -819,6 +834,7 @@ describe('job-search-copilot MCP server', () => {
 
   it('update_vacancy_status isError for two applied vacancies matching the same company/title', async () => {
     const client = await connectedClient();
+    await named('Zeta Co', 'Dev');
     await client.callTool({
       name: 'record_application',
       arguments: { company: 'Zeta Co', title: 'Dev' },
@@ -854,6 +870,7 @@ describe('job-search-copilot MCP server', () => {
   });
   it('update_application edits salary and the CV and letter flags only; isError for an unknown id', async () => {
     const client = await connectedClient();
+    await named('Eta Co', 'Dev');
     const recorded = await client.callTool({
       name: 'record_application',
       arguments: { company: 'Eta Co', title: 'Dev', salaryInApplication: '100 PLN/h' },
@@ -895,6 +912,7 @@ describe('job-search-copilot MCP server', () => {
 
   it('add_comment adds an AGENT comment by default, or a USER one, without a status move', async () => {
     const client = await connectedClient();
+    await named('Theta Co', 'Dev');
     const recorded = await client.callTool({
       name: 'record_application',
       arguments: { company: 'Theta Co', title: 'Dev' },
