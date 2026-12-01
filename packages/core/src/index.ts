@@ -37,12 +37,7 @@ export { companyGroupKey, normalizeCompanyKey, normalizeTitleKey } from './domai
 export { parseRecommendation } from './domain/recommendation';
 export type { PipelineStatus } from './domain/status';
 export { PIPELINE_STATUSES } from './domain/status';
-export type {
-  IntakeItemResult,
-  IntakeResult,
-  PostingTextInput,
-  VacancyIntakeInput,
-} from './intake/vacancy-intake';
+export type { VacancyIntakeInput } from './intake/vacancy-intake';
 export { POSTING_TEXTS_MAX } from './intake/vacancy-intake';
 export { VacancyIntakeService } from './intake/vacancy-intake.service';
 export { SEED_VACANCIES } from './seed/data';

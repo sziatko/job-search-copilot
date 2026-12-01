@@ -17,19 +17,13 @@ import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
 import { updateApplication, updateVacancyStatus } from '@/lib/vacancies/api';
 import { toastDone, toastMoved } from '@/lib/vacancies/constants';
+import type { RowRef } from '@/lib/vacancies/types';
 
-/** The row's title and company ride along for the toast: the write answers 204. */
-interface StatusChange {
-  id: number;
-  title: string;
-  company: string;
+interface StatusChange extends RowRef {
   status: ApplicationStatus;
 }
 
-interface Edit {
-  id: number;
-  title: string;
-  company: string;
+interface Edit extends RowRef {
   input: UpdateApplicationInput;
 }
 
@@ -153,14 +147,9 @@ export function useApplications() {
     statusFilter,
     setStatusFilter,
     writeTags: tagMutation.mutate,
-    changeStatus: (id: number, status: ApplicationStatus) => {
-      // The table draws its controls from these rows, so the row is here.
-      const item = items.find((i) => i.id === id);
-      if (item) statusMutation.mutate({ id, title: item.title, company: item.company, status });
-    },
-    editApplication: (id: number, input: UpdateApplicationInput) => {
-      const item = items.find((i) => i.id === id);
-      if (item) editMutation.mutate({ id, title: item.title, company: item.company, input });
-    },
+    changeStatus: ({ id, title, company }: RowRef, status: ApplicationStatus) =>
+      statusMutation.mutate({ id, title, company, status }),
+    editApplication: ({ id, title, company }: RowRef, input: UpdateApplicationInput) =>
+      editMutation.mutate({ id, title, company, input }),
   };
 }

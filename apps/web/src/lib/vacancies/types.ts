@@ -112,6 +112,14 @@ export const vacancyListItemSchema = z.object({
 });
 export type VacancyListItem = z.infer<typeof vacancyListItemSchema>;
 
+/** A row a write is about. Its title and company ride along for the toast: the write
+ * answers 204. */
+export interface RowRef {
+  id: number;
+  title: string;
+  company: string;
+}
+
 export const vacancyPageSchema = cursorPageSchema(vacancyListItemSchema);
 
 const commentSourceSchema = z.enum(['ANALYZER', 'USER', 'AGENT']);

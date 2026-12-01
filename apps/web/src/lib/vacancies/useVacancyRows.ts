@@ -8,16 +8,9 @@ import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
 import { recordApplication, updateVacancyStatus, type VacancyPage } from './api';
 import { toastDone, toastMoved } from './constants';
-import { type RowAction, VACANCY_ACTION, type VacancyListItem } from './types';
+import { type RowAction, type RowRef, VACANCY_ACTION, type VacancyListItem } from './types';
 
-interface PendingVacancy {
-  id: number;
-  company: string;
-  title: string;
-}
-
-/** The row's title and company ride along for the toast: the write answers 204. */
-interface ActionChange extends PendingVacancy {
+interface ActionChange extends RowRef {
   status: RowAction;
   comment?: string;
 }
@@ -50,9 +43,9 @@ export function useVacancyRows(
   const loading = query.isPending;
   const loadError = query.error ? query.error.message : null;
 
-  const [pendingDecline, setPendingDecline] = useState<PendingVacancy | null>(null);
-  const [pendingSave, setPendingSave] = useState<PendingVacancy | null>(null);
-  const [pendingApply, setPendingApply] = useState<PendingVacancy | null>(null);
+  const [pendingDecline, setPendingDecline] = useState<RowRef | null>(null);
+  const [pendingSave, setPendingSave] = useState<RowRef | null>(null);
+  const [pendingApply, setPendingApply] = useState<RowRef | null>(null);
   const [pendingTag, setPendingTag] = useState<VacancyListItem | null>(null);
 
   const actionMutation = useMutation({
@@ -105,7 +98,7 @@ export function useVacancyRows(
   // does not call updateVacancyStatus.
   const applyMutation = useMutation({
     ...rowMutation({
-      mutationFn: ({ id, details }: PendingVacancy & { details: ApplyDetails }) =>
+      mutationFn: ({ id, details }: RowRef & { details: ApplyDetails }) =>
         recordApplication(id, details),
       patch: (item) => ({ ...item, status: VACANCY_ACTION.APPLIED }),
       invalidates: staleAfter.statusWrite,

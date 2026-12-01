@@ -48,7 +48,7 @@ export function ApplicationsTable({
   items: ApplicationListItem[];
   savingIds: Set<number>;
   rowErrors: Map<number, string>;
-  onStatusChange: (id: number, status: ApplicationStatus) => void;
+  onStatusChange: (item: ApplicationListItem, status: ApplicationStatus) => void;
   onEdit: (item: ApplicationListItem) => void;
   onShowCompanyHistory: (company: string, vacancyId: number) => void;
   onAddTag: (item: ApplicationListItem) => void;
@@ -151,7 +151,7 @@ export function ApplicationsTable({
             label={`Status of ${item.title} at ${item.company}`}
             value={item.status}
             disabled={savingIds.has(item.id)}
-            onChange={(status) => onStatusChange(item.id, status)}
+            onChange={(status) => onStatusChange(item, status)}
           />
           <RowError>{rowErrors.get(item.id)}</RowError>
         </>
