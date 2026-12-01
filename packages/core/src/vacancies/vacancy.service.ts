@@ -340,6 +340,21 @@ export class VacancyService {
     return row ? toDetail(row) : null;
   }
 
+  /** Several as getById returns each, in `ids` order — the analysis queue's read. Throws
+   * VacancyNotFoundError naming every id not found (unknown or another user's). */
+  async getMany(userId: string, ids: number[]): Promise<VacancyDetail[]> {
+    const rows = await forUser(this.db, userId).vacancy.findMany({
+      where: { id: { in: ids } },
+      include: DETAIL_INCLUDE,
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const missing = ids.filter((id) => !byId.has(id));
+    if (missing.length > 0) {
+      throw new VacancyNotFoundError(`Vacancy ${missing.join(', ')} not found`);
+    }
+    return ids.map((id) => toDetail(byId.get(id) as (typeof rows)[number]));
+  }
+
   /** List/search — omits fullText to keep results compact. Use getById for the full record. */
   async list(userId: string, filters: ListVacanciesFilters = {}): Promise<ListVacanciesResult> {
     const db = forUser(this.db, userId);

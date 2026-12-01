@@ -50,7 +50,7 @@ export class VacanciesController {
    * Intake (ADR-0033), a collector's way in: `{ items }`, one per entry in order, each
    * `created` (a NEW vacancy, no text) or `duplicate` (`matchedBy`), with its id and
    * `needsText`. `tags` go on the created ones only. 200, not 201 — a batch can be all
-   * duplicates.
+   * duplicates. An id can repeat (the same posting twice): `/text` refuses a repeated id.
    */
   @Post('intake')
   @HttpCode(200)
@@ -118,13 +118,8 @@ export class VacanciesController {
    * `batch` for an id and 400.
    */
   @Get('batch')
-  async getBatch(@CurrentUserId() userId: string, @Query() { ids }: BatchIdsQueryDto) {
-    const rows = await Promise.all(ids.map((id) => this.vacancies.getById(userId, id)));
-    const missing = ids.filter((_, i) => rows[i] === null);
-    if (missing.length > 0) {
-      throw new NotFoundException(`Vacancy ${missing.join(', ')} not found`);
-    }
-    return rows;
+  getBatch(@CurrentUserId() userId: string, @Query() { ids }: BatchIdsQueryDto) {
+    return this.vacancies.getMany(userId, ids);
   }
 
   @Get(':id')

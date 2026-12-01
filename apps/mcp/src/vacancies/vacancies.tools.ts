@@ -2,7 +2,7 @@ import { ANALYSIS_BATCH_MAX, MAX_LENGTH, type VacancyService } from '@job-search
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { BATCH_MAX, PAGING_NOTE, pagination } from '../common/schemas';
-import { json, ref, toolError, withDomainErrors } from '../common/tool-result';
+import { json, ref, withDomainErrors } from '../common/tool-result';
 import {
   RecommendationEnum,
   SaveVacancyItemSchema,
@@ -149,11 +149,7 @@ export function registerVacancyTools(
         `${ANALYSIS_BATCH_MAX} per call.`,
       inputSchema: { ids: z.array(z.number().int()).min(1).max(ANALYSIS_BATCH_MAX) },
     },
-    async ({ ids }) => {
-      const rows = await Promise.all(ids.map((id) => vacancies.getById(userId, id)));
-      const missing = ids.filter((_, i) => rows[i] === null);
-      return missing.length > 0 ? toolError(`Vacancy ${missing.join(', ')} not found`) : json(rows);
-    },
+    withDomainErrors(async ({ ids }) => json(await vacancies.getMany(userId, ids))),
   );
 
   server.registerTool(

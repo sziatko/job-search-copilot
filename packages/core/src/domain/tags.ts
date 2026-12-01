@@ -84,6 +84,10 @@ export async function createTags(db: UserTx, userId: string, names: string[]): P
  * their count; no row lock, as no other transaction sees the rows. The names are checked
  * even with no vacancy to carry them, so a bad one fails the call either way. A fresh row
  * has no tags, so the limit is the names' own count.
+ *
+ * Limit: as `attachTags`', a tag renamed or deleted between `createTags` and the
+ * `findMany` is not put on the new rows, or the insert fails as a 500 (P2003) and the
+ * intake writes nothing. Past that: lock the tags too.
  */
 export async function tagNewVacancies(
   db: UserTx,

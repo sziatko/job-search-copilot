@@ -29,6 +29,7 @@ const ID_ROUTES = [
   ['patch', '/api/v1/vacancies/:id/status', { status: 'SAVED_FOR_LATER' }],
   ['patch', '/api/v1/vacancies/:id', {}],
   ['post', '/api/v1/vacancies/:id/apply', {}],
+  ['post', '/api/v1/vacancies/:id/comments', { body: 'A note.' }],
   ['patch', '/api/v1/tags/:id', { name: 'Renamed' }],
   ['delete', '/api/v1/tags/:id', undefined],
 ] as const;
@@ -137,6 +138,7 @@ describe('Odd input on REST (e2e)', () => {
       ['analysis', '/api/v1/vacancies/analysis', { items: [[{ ...ANALYSIS, id: 1 }]] }],
       ['unavailable', '/api/v1/vacancies/unavailable', { items: [[{ id: 1, reason: 'Gone' }]] }],
       ['intake', '/api/v1/vacancies/intake', { items: [[ENTRY]] }],
+      ['text', '/api/v1/vacancies/text', { items: [[{ id: 1, fullText: 'Text' }]] }],
       ['tags', '/api/v1/vacancies/tags', { items: [[{ vacancyId: 1, add: ['Remote'] }]] }],
     ])('%s is a 400', async (_, path, body) => {
       await api.post(path).send(body).expect(400);

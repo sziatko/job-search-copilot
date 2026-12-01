@@ -551,6 +551,33 @@ describe('VacancyService', () => {
     });
   });
 
+  describe('getMany', () => {
+    it('returns each as getById does, fullText included, in ids order', async () => {
+      const { vacancy } = await service.save(userId, input());
+      const queuedId = await queued(1);
+      const rows = await service.getMany(userId, [queuedId, vacancy.id]);
+      expect(rows).toEqual([
+        await service.getById(userId, queuedId),
+        await service.getById(userId, vacancy.id),
+      ]);
+      expect(rows[1].fullText).toBe(FULL_TEXT);
+    });
+
+    it("throws VacancyNotFoundError naming every unknown or another user's id", async () => {
+      const mine = await queued(2);
+      const theirs = (
+        await intake.intake(await createUser(), {
+          applyUrl: 'https://example.com/queue/theirs',
+          company: 'Other Co',
+          title: 'Dev',
+        })
+      ).id;
+      await expect(service.getMany(userId, [mine, 999_999, theirs])).rejects.toThrow(
+        new VacancyNotFoundError(`Vacancy 999999, ${theirs} not found`),
+      );
+    });
+  });
+
   describe('list', () => {
     beforeEach(async () => {
       await service.save(
