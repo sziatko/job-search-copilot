@@ -138,16 +138,7 @@ describe('Auth (e2e)', () => {
           `/api/v1/vacancies/${id}/status`,
           { status: 'SAVED_FOR_LATER', comment },
         ],
-        200,
-      ],
-      [
-        'PATCH /applications/:id/status',
-        (id, comment) => [
-          'patch',
-          `/api/v1/applications/${id}/status`,
-          { status: 'INTERVIEW', comment },
-        ],
-        200,
+        204,
       ],
       [
         'POST /applications',
@@ -200,10 +191,14 @@ describe('Auth (e2e)', () => {
     it("leaves a session's comment USER", async () => {
       const { cookie, userId } = await signIn(app);
       const id = await queued(userId, 'https://acme.com/q/session');
-      const { body } = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .patch(`/api/v1/vacancies/${id}/status`)
         .set('Cookie', cookie)
         .send({ status: 'SAVED_FOR_LATER', comment: 'Later.' })
+        .expect(204);
+      const { body } = await request(app.getHttpServer())
+        .get(`/api/v1/vacancies/${id}`)
+        .set('Cookie', cookie)
         .expect(200);
       expect(body.comments.at(-1)).toMatchObject({ body: 'Later.', source: 'USER' });
     });

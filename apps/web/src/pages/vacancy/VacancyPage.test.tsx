@@ -448,7 +448,7 @@ describe('VacancyPage', () => {
     expect(await screen.findByRole('option', { name: 'Action needed' })).toBeInTheDocument();
   });
 
-  it('moves a pipeline status through the applications endpoint', async () => {
+  it('moves a pipeline status through the one status route', async () => {
     const success = vi.spyOn(toast, 'success');
     const rows = [applied()];
     const writes = recordWrites();
@@ -457,7 +457,7 @@ describe('VacancyPage', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'INTERVIEW');
 
     await waitFor(() => expect(rows[0].status).toBe('INTERVIEW'));
-    expect(writes).toEqual(['PATCH /api/v1/applications/1/status']);
+    expect(writes).toEqual(['PATCH /api/v1/vacancies/1/status']);
     await waitFor(() =>
       expect(success).toHaveBeenCalledWith('Moved to Interview', {
         description: 'Backend Engineer — Acme',

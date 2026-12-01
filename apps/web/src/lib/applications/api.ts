@@ -1,7 +1,6 @@
 import { API_BASE, apiFetch, type CursorPage, errorMessage, parseResponse } from '@/lib/api';
 import {
   type ApplicationListItem,
-  type ApplicationStatus,
   type ApplicationStatusFilter,
   applicationListItemSchema,
   applicationPageSchema,
@@ -63,21 +62,6 @@ export async function recordApplication(
     throw await errorMessage(res, `Failed to record application: HTTP ${res.status}`);
   }
   return parseResponse(recordApplicationResponseSchema, await res.json(), 'Record application');
-}
-
-export async function updateApplicationStatus(
-  id: number,
-  status: ApplicationStatus,
-): Promise<ApplicationListItem> {
-  const res = await apiFetch(`${API_BASE}/applications/${id}/status`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status }),
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to update application ${id}: HTTP ${res.status}`);
-  }
-  return parseResponse(applicationListItemSchema, await res.json(), 'Update application');
 }
 
 export async function updateApplication(

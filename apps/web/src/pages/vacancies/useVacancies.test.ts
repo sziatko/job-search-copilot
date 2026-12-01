@@ -657,7 +657,7 @@ describe('VacanciesPage / useVacancies', () => {
     await waitFor(() => expect(bodies).toEqual([{ status: 'SAVED_FOR_LATER' }]));
     // The row is gone from view, so the toast names it.
     expect(success).toHaveBeenCalledWith('Moved to Saved for later', {
-      description: expect.stringMatching(/ — Acme$/),
+      description: 'Backend Engineer — Acme',
     });
   });
 
@@ -824,7 +824,7 @@ describe('VacanciesPage / useVacancies', () => {
       http.patch('http://localhost:3000/api/v1/vacancies/:id/status', async () => {
         await delay(300);
         items[0].status = 'SAVED_FOR_LATER';
-        return HttpResponse.json(items[0]);
+        return new HttpResponse(null, { status: 204 });
       }),
     );
     renderVacancies();
@@ -865,7 +865,7 @@ describe('VacanciesPage / useVacancies', () => {
     await user.click(screen.getByRole('button', { name: 'Yes, decline' }));
     await waitFor(() => expect(screen.queryByText('Acme')).not.toBeInTheDocument());
     expect(success).toHaveBeenCalledWith('Moved to Declined', {
-      description: expect.stringMatching(/ — Acme$/),
+      description: 'Backend Engineer — Acme',
     });
   });
 

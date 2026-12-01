@@ -18,8 +18,8 @@ interface PendingVacancy {
   title: string;
 }
 
-interface ActionChange {
-  id: number;
+/** The row's title and company ride along for the toast: the write answers 204. */
+interface ActionChange extends PendingVacancy {
   status: RowAction;
   comment?: string;
 }
@@ -64,7 +64,7 @@ export function useVacancyRows(
       patch: (item, { status }) => ({ ...item, status }),
       invalidates: staleAfter.statusWrite,
     }),
-    onSuccess: (item) => toastMoved(item.status, item),
+    onSuccess: (_, change) => toastMoved(change.status, change),
   });
 
   function requestActionChange(id: number, status: RowAction) {
@@ -87,18 +87,18 @@ export function useVacancyRows(
       setPendingApply({ id, company: item.company, title: item.title });
       return;
     }
-    actionMutation.mutate({ id, status });
+    actionMutation.mutate({ id, company: item.company, title: item.title, status });
   }
 
   function confirmDecline() {
     if (!pendingDecline) return;
-    actionMutation.mutate({ id: pendingDecline.id, status: VACANCY_ACTION.DECLINED });
+    actionMutation.mutate({ ...pendingDecline, status: VACANCY_ACTION.DECLINED });
     setPendingDecline(null);
   }
 
   function confirmSave(comment: string | undefined) {
     if (!pendingSave) return;
-    actionMutation.mutate({ id: pendingSave.id, status: VACANCY_ACTION.SAVED_FOR_LATER, comment });
+    actionMutation.mutate({ ...pendingSave, status: VACANCY_ACTION.SAVED_FOR_LATER, comment });
     setPendingSave(null);
   }
 

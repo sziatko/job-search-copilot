@@ -175,55 +175,46 @@ describe('Applications (e2e)', () => {
     });
   });
 
-  describe('PATCH /api/v1/applications/:id/status', () => {
-    it('updates the status for a known id', async () => {
+  // The pipeline moves through the one status route (phase 10); /applications reads it.
+  describe('PATCH /api/v1/vacancies/:id/status on an application', () => {
+    it('moves it; the applied date stays the journal APPLIED row', async () => {
       const vacancyId = await seedVacancy();
       const created = await api.post('/api/v1/applications').send({ vacancyId });
-      const res = await api
-        .patch(`/api/v1/applications/${created.body.application.id}/status`)
-        .send({ status: 'INTERVIEW' })
-        .expect(200);
-      expect(res.body.status).toBe('INTERVIEW');
-      expect(new Date(res.body.statusChangedAt).getTime()).toBeGreaterThanOrEqual(
+      const id = created.body.application.id;
+      await api.patch(`/api/v1/vacancies/${id}/status`).send({ status: 'INTERVIEW' }).expect(204);
+      const { body } = await api.get(`/api/v1/applications/${id}`).expect(200);
+      expect(body.status).toBe('INTERVIEW');
+      expect(new Date(body.statusChangedAt).getTime()).toBeGreaterThanOrEqual(
         new Date(created.body.application.statusChangedAt).getTime(),
       );
-      // The applied date stays the journal's APPLIED row.
-      expect(res.body.appliedAt).toBe(created.body.application.appliedAt);
-      expect(notes(res.body)).toEqual([ANALYZED]);
+      expect(body.appliedAt).toBe(created.body.application.appliedAt);
+      expect(notes(body)).toEqual([ANALYZED]);
     });
 
     it('turns each comment into a dated USER comment, oldest first', async () => {
       const vacancyId = await seedVacancy();
       const created = await api.post('/api/v1/applications').send({ vacancyId });
       const id = created.body.application.id;
+      const move = (body: object) =>
+        api.patch(`/api/v1/vacancies/${id}/status`).send(body).expect(204);
 
-      const first = await api
-        .patch(`/api/v1/applications/${id}/status`)
-        .send({ status: 'ACTION_NEEDED', comment: 'Recruiter called.' })
-        .expect(200);
-      expect(notes(first.body)).toEqual([ANALYZED, ['USER', 'Recruiter called.']]);
-      expect(typeof first.body.comments[1].createdAt).toBe('string');
-
-      const second = await api
-        .patch(`/api/v1/applications/${id}/status`)
-        .send({ status: 'INTERVIEW', comment: 'Interview on 20.09.' })
-        .expect(200);
-      expect(notes(second.body)).toEqual([
+      await move({ status: 'ACTION_NEEDED', comment: 'Recruiter called.' });
+      await move({ status: 'INTERVIEW', comment: 'Interview on 20.09.' });
+      await move({ status: 'OFFER' });
+      const { body } = await api.get(`/api/v1/applications/${id}`).expect(200);
+      expect(notes(body)).toEqual([
         ANALYZED,
         ['USER', 'Recruiter called.'],
         ['USER', 'Interview on 20.09.'],
       ]);
-
-      const noComment = await api
-        .patch(`/api/v1/applications/${id}/status`)
-        .send({ status: 'OFFER' })
-        .expect(200);
-      expect(noComment.body.comments).toHaveLength(3);
+      expect(typeof body.comments[1].createdAt).toBe('string');
     });
 
-    it('404s for an unknown id', async () => {
+    it('PATCH /applications/:id/status is gone', async () => {
+      const vacancyId = await seedVacancy();
+      await api.post('/api/v1/applications').send({ vacancyId }).expect(201);
       await api
-        .patch('/api/v1/applications/999999/status')
+        .patch(`/api/v1/applications/${vacancyId}/status`)
         .send({ status: 'INTERVIEW' })
         .expect(404);
     });
@@ -231,11 +222,8 @@ describe('Applications (e2e)', () => {
     // Not statuses: the enum refuses them.
     it.each(['MAYBE', 'REPLIED', 'RECRUITER_SCREEN'])('400s for the status %s', async (status) => {
       const vacancyId = await seedVacancy();
-      const created = await api.post('/api/v1/applications').send({ vacancyId });
-      await api
-        .patch(`/api/v1/applications/${created.body.application.id}/status`)
-        .send({ status })
-        .expect(400);
+      await api.post('/api/v1/applications').send({ vacancyId }).expect(201);
+      await api.patch(`/api/v1/vacancies/${vacancyId}/status`).send({ status }).expect(400);
     });
   });
 

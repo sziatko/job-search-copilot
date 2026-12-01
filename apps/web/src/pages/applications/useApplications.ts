@@ -2,11 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
-import {
-  listApplicationsPage,
-  updateApplication,
-  updateApplicationStatus,
-} from '@/lib/applications/api';
+import { listApplicationsPage, updateApplication } from '@/lib/applications/api';
 import {
   type ApplicationListItem,
   type ApplicationStatus,
@@ -20,10 +16,14 @@ import { writeVacancyTags } from '@/lib/tags/api';
 import { withTagWrite } from '@/lib/tags/types';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
+import { updateVacancyStatus } from '@/lib/vacancies/api';
 import { toastMoved } from '@/lib/vacancies/constants';
 
+/** The row's title and company ride along for the toast: the write answers 204. */
 interface StatusChange {
   id: number;
+  title: string;
+  company: string;
   status: ApplicationStatus;
 }
 
@@ -69,9 +69,9 @@ export function useApplications() {
     [items],
   );
 
-  const statusMutation = useMutation(
-    rowMutation({
-      mutationFn: ({ id, status }: StatusChange) => updateApplicationStatus(id, status),
+  const statusMutation = useMutation({
+    ...rowMutation({
+      mutationFn: ({ id, status }: StatusChange) => updateVacancyStatus(id, status),
       // Mirror writeStatus() server-side, or the row keeps its old last-move stamp
       // (and its place) until the refetch lands.
       // A new APPLIED journal row is the new applied date too, and a move restarts
@@ -88,7 +88,8 @@ export function useApplications() {
       },
       invalidates: staleAfter.statusWrite,
     }),
-  );
+    onSuccess: (_, change) => toastMoved(change.status, change),
+  });
 
   const editMutation = useMutation(
     rowMutation({
@@ -146,8 +147,11 @@ export function useApplications() {
     statusFilter,
     setStatusFilter,
     writeTags: tagMutation.mutate,
-    changeStatus: (id: number, status: ApplicationStatus) =>
-      statusMutation.mutate({ id, status }, { onSuccess: (item) => toastMoved(item.status, item) }),
+    changeStatus: (id: number, status: ApplicationStatus) => {
+      // The table draws its controls from these rows, so the row is here.
+      const item = items.find((i) => i.id === id);
+      if (item) statusMutation.mutate({ id, title: item.title, company: item.company, status });
+    },
     editApplication: (id: number, input: UpdateApplicationInput) =>
       editMutation.mutate(
         { id, input },

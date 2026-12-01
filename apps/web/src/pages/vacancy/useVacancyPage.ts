@@ -1,6 +1,6 @@
 import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { recordApplication, updateApplicationStatus } from '@/lib/applications/api';
+import { recordApplication } from '@/lib/applications/api';
 import type { ApplicationStatus, ApplyDetails } from '@/lib/applications/types';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import { writeVacancyTags } from '@/lib/tags/api';
@@ -42,8 +42,8 @@ export function useVacancyPage(id: number) {
     }
   };
 
-  // Three requests move the status — which one depends on where the vacancy is — so
-  // the mutation takes the request itself and they share one pending / error state.
+  // Two requests move the status — a status write, or applying — so the mutation takes
+  // the request itself and they share one pending / error state.
   const statusWrite = useMutation({
     mutationFn: (request: () => Promise<unknown>) => request(),
     onSettled: refetch(staleAfter.statusWrite),
@@ -76,7 +76,7 @@ export function useVacancyPage(id: number) {
         onSuccess: moved(status),
       }),
     movePipeline: (status: ApplicationStatus) =>
-      statusWrite.mutate(() => updateApplicationStatus(id, status), {
+      statusWrite.mutate(() => updateVacancyStatus(id, status), {
         onSuccess: moved(status),
       }),
     apply: (details: ApplyDetails) =>

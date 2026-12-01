@@ -38,7 +38,7 @@ describe('Stats (e2e)', () => {
     const id = created.id;
     await api.post('/api/v1/applications').send({ vacancyId: id }).expect(201);
     for (const status of ['ACTION_NEEDED', 'REJECTED']) {
-      await api.patch(`/api/v1/applications/${id}/status`).send({ status }).expect(200);
+      await api.patch(`/api/v1/vacancies/${id}/status`).send({ status }).expect(204);
     }
 
     const res = await api.get('/api/v1/stats').expect(200);
@@ -72,7 +72,7 @@ describe('Stats (e2e)', () => {
     await api
       .patch(`/api/v1/vacancies/${created.id}/status`)
       .send({ status: 'UNAVAILABLE' })
-      .expect(200);
+      .expect(204);
 
     const res = await api.get('/api/v1/stats').expect(200);
 

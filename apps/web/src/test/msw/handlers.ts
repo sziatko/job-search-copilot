@@ -13,12 +13,16 @@ export const API_URL = 'http://localhost:3000/api/v1';
 /** The Postgres enum's order, which `sort=recommended` sorts by — unanalysed last. */
 const RECOMMENDATION_RANK = { APPLY: 0, APPLY_WITH_CAVEATS: 1, SKIP: 2, null: 3 } as const;
 
+/** What the list endpoint derives per row, so the fake does too (`vacanciesResolver`),
+ * never a fixture. */
+type DerivedField = 'companyMatchCount' | 'hasAnalysis' | 'hasText';
+
 /**
  * One row of the fake's single table, like the real `Vacancy`: what /vacancies lists
  * and what /applications lists are two views of the same rows, so applying on one
  * page is what the other page reads.
  */
-export type FakeVacancy = VacancyListItem &
+export type FakeVacancy = Omit<VacancyListItem, DerivedField> &
   Pick<
     ApplicationListItem,
     | 'statusChangedAt'
@@ -307,7 +311,7 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       const body = (await request.json()) as { status: VacancyStatus; comment?: string };
       moveTo(row, body.status);
       addComment(row, body.comment);
-      return HttpResponse.json(row);
+      return new HttpResponse(null, { status: 204 });
     }),
     // POST /applications — applying on the /vacancies page. Moves the row to APPLIED
     // and sets what the dialog wrote, like the real server does in one transaction.
@@ -380,16 +384,6 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
         total: sorted.filter(matches).length,
         nextCursor: matching.length > limit ? (page.at(-1)?.id ?? null) : null,
       });
-    }),
-    http.patch(`${API_URL}/applications/:id/status`, async ({ params, request }) => {
-      const row = find(params.id);
-      if (!row) {
-        return new HttpResponse(null, { status: 404 });
-      }
-      const body = (await request.json()) as { status: VacancyStatus; comment?: string };
-      moveTo(row, body.status);
-      addComment(row, body.comment);
-      return HttpResponse.json(asApplication(row));
     }),
     // Same rule as ApplicationService.update: absent is untouched, blank clears, and a
     // non-blank comment is appended as a USER one.

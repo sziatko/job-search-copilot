@@ -134,14 +134,16 @@ export class VacanciesController {
     return vacancy;
   }
 
+  /** Any status, triage or pipeline → 204; the caller refetches what it shows. */
   @Patch(':id/status')
-  updateStatus(
+  @HttpCode(204)
+  async updateStatus(
     @CurrentUserId() userId: string,
     @Param('id', new ParseIdPipe()) id: number,
     @Body() dto: UpdateVacancyStatusDto,
     @CallerSource() source: CommentSource,
   ) {
-    return this.vacancies.updateStatus(userId, id, dto.status, dto.comment, source);
+    await this.vacancies.updateStatus(userId, id, dto.status, dto.comment, source);
   }
 
   /** A comment on any vacancy, applied or not → 204. USER, or AGENT from an API key. */

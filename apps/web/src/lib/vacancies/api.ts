@@ -5,7 +5,6 @@ import {
   type VacancyListItem,
   type VacancyStatus,
   vacancyDetailSchema,
-  vacancyListItemSchema,
   vacancyPageSchema,
 } from './types';
 
@@ -47,12 +46,13 @@ export async function listVacanciesPage(
   return parseResponse(vacancyPageSchema, await res.json(), 'Load vacancies');
 }
 
-/** `comment`, when given, lands as a USER comment with the move. */
+/** Any status, triage or pipeline. `comment`, when given, lands as a USER comment with
+ * the move; 204, the caller refetches. */
 export async function updateVacancyStatus(
   id: number,
   status: VacancyStatus,
   comment?: string,
-): Promise<VacancyListItem> {
+): Promise<void> {
   const res = await apiFetch(`${API_BASE}/vacancies/${id}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -61,9 +61,6 @@ export async function updateVacancyStatus(
   if (!res.ok) {
     throw new Error(`Failed to update vacancy ${id}: HTTP ${res.status}`);
   }
-  // The PATCH endpoint returns the full record (including fullText); the schema
-  // keeps only the list-item fields the UI uses and validates their shape.
-  return parseResponse(vacancyListItemSchema, await res.json(), 'Update vacancy');
 }
 
 /** One vacancy, whole; null for an id the server does not know. */

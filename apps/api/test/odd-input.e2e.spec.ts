@@ -28,7 +28,6 @@ const ID_ROUTES = [
   ['get', '/api/v1/vacancies/:id', undefined],
   ['patch', '/api/v1/vacancies/:id/status', { status: 'SAVED_FOR_LATER' }],
   ['get', '/api/v1/applications/:id', undefined],
-  ['patch', '/api/v1/applications/:id/status', { status: 'SAVED_FOR_LATER' }],
   ['patch', '/api/v1/applications/:id', {}],
   ['patch', '/api/v1/tags/:id', { name: 'Renamed' }],
   ['delete', '/api/v1/tags/:id', undefined],
@@ -192,10 +191,12 @@ describe('Odd input on REST (e2e)', () => {
         // One row each: both took the same url in, each sees their own.
         expect(list.items).toHaveLength(1);
 
-        const { body } = await caller
-          .patch(`/api/v1/vacancies/${list.items[0].id}/status`)
+        const id = list.items[0].id;
+        await caller
+          .patch(`/api/v1/vacancies/${id}/status`)
           .send({ status: 'SAVED_FOR_LATER', comment: 'Later.' })
-          .expect(200);
+          .expect(204);
+        const { body } = await caller.get(`/api/v1/vacancies/${id}`).expect(200);
         expect(body.comments.at(-1)).toMatchObject({ body: 'Later.', source });
       }
     });

@@ -49,10 +49,6 @@ describe('Isolation between users (e2e)', () => {
     await b.get(`/api/v1/applications/${vacancy.id}`).expect(404);
     await b.patch(`/api/v1/applications/${vacancy.id}`).send({ comment: 'Mine.' }).expect(404);
     await b.post(`/api/v1/vacancies/${vacancy.id}/comments`).send({ body: 'Mine.' }).expect(404);
-    await b
-      .patch(`/api/v1/applications/${vacancy.id}/status`)
-      .send({ status: 'REJECTED' })
-      .expect(404);
 
     expect((await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body).toEqual(before);
   });

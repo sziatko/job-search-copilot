@@ -260,11 +260,6 @@ Every project turns per-file isolation off for a speed-up measured once (the roo
 `vitest.config.mts` says how much), at the price of state leaking between files —
 re-measure, and drop it if the gain is small or it turns out to cause the stalls above.
 
-### One status write
-
-`VacancyService.updateStatus` and `ApplicationService.updateStatus` are two routes into
-the same `writeStatus`.
-
 ### Keyset paging in `VacancyService.list`
 
 The cursor row stays in the result through `{ OR: [where, { id: cursor }] }` and Prisma

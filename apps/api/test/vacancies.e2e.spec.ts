@@ -332,7 +332,7 @@ describe('Vacancies (e2e)', () => {
     it('filters by ?status=, any of a comma-separated list', async () => {
       const a = await analysedVacancy(api.userId, { applyUrl: 'https://example.com/a' });
       await analysedVacancy(api.userId, { applyUrl: 'https://example.com/b' });
-      await api.patch(`/api/v1/vacancies/${a.id}/status`).send({ status: 'DECLINED' }).expect(200);
+      await api.patch(`/api/v1/vacancies/${a.id}/status`).send({ status: 'DECLINED' }).expect(204);
 
       const declined = await api.get('/api/v1/vacancies?status=DECLINED').expect(200);
       expect(declined.body.total).toBe(1);
@@ -492,25 +492,26 @@ describe('Vacancies (e2e)', () => {
       await api.patch('/api/v1/vacancies/999999/status').send({ status: 'DECLINED' }).expect(404);
     });
 
-    it('updates the status for a known id', async () => {
+    it('updates the status for a known id: 204, no body', async () => {
       const created = await analysedVacancy(api.userId);
       const res = await api
         .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'SAVED_FOR_LATER' })
-        .expect(200);
-      expect(res.body.status).toBe('SAVED_FOR_LATER');
-      // The web parses this response with its list-item schema, which reads it.
-      expect(res.body.estimationComment).toBe('Strong match.');
+        .expect(204);
+      expect(res.text).toBe('');
+      const { body } = await api.get(`/api/v1/vacancies/${created.id}`).expect(200);
+      expect(body.status).toBe('SAVED_FOR_LATER');
     });
 
     it('adds the comment as a USER comment with the move', async () => {
       const created = await analysedVacancy(api.userId);
-      const res = await api
+      await api
         .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'SAVED_FOR_LATER', comment: 'After the holidays.' })
-        .expect(200);
-      expect(res.body.status).toBe('SAVED_FOR_LATER');
-      expect(res.body.comments.at(-1)).toMatchObject({
+        .expect(204);
+      const { body } = await api.get(`/api/v1/vacancies/${created.id}`).expect(200);
+      expect(body.status).toBe('SAVED_FOR_LATER');
+      expect(body.comments.at(-1)).toMatchObject({
         source: 'USER',
         body: 'After the holidays.',
       });
@@ -522,11 +523,10 @@ describe('Vacancies (e2e)', () => {
 
     it('sets UNAVAILABLE, and filters by it', async () => {
       const created = await analysedVacancy(api.userId);
-      const res = await api
+      await api
         .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'UNAVAILABLE' })
-        .expect(200);
-      expect(res.body.status).toBe('UNAVAILABLE');
+        .expect(204);
       const listed = await api.get('/api/v1/vacancies?status=UNAVAILABLE').expect(200);
       expect(listed.body.total).toBe(1);
     });
@@ -545,11 +545,9 @@ describe('Vacancies (e2e)', () => {
       await api
         .patch(`/api/v1/vacancies/${id}/status`)
         .send({ status: 'FILTERED_OUT' })
-        .expect(200);
-      const back = await api
-        .patch(`/api/v1/vacancies/${id}/status`)
-        .send({ status: 'NEW' })
-        .expect(200);
+        .expect(204);
+      await api.patch(`/api/v1/vacancies/${id}/status`).send({ status: 'NEW' }).expect(204);
+      const back = await api.get(`/api/v1/vacancies/${id}`).expect(200);
       expect(back.body.status).toBe('NEW');
 
       // Saved with an analysis: the CHECK would make it a 500, core refuses it first.

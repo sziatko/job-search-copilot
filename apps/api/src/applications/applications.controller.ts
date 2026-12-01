@@ -19,7 +19,6 @@ import { ParseIdPipe } from '../common/row-id';
 import { ListApplicationsQueryDto } from './dto/list-applications.dto';
 import { RecordApplicationDto } from './dto/record-application.dto';
 import { UpdateApplicationDto } from './dto/update-application.dto';
-import { UpdateApplicationStatusDto } from './dto/update-application-status.dto';
 
 /** A session or an API key (ADR-0039). */
 @Controller('applications')
@@ -62,16 +61,6 @@ export class ApplicationsController {
       throw new NotFoundException(`Application ${id} not found`);
     }
     return application;
-  }
-
-  @Patch(':id/status')
-  updateStatus(
-    @CurrentUserId() userId: string,
-    @Param('id', new ParseIdPipe()) id: number,
-    @Body() dto: UpdateApplicationStatusDto,
-    @CallerSource() source: CommentSource,
-  ) {
-    return this.applications.updateStatus(userId, id, dto.status, dto.comment, source);
   }
 
   @Patch(':id')

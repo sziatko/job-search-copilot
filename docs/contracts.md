@@ -51,7 +51,7 @@ matching the filter, not the page size.
 | `GET /vacancies` | List: filters `recommendation`, `status` (a list), `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`; `sort` `newest` \| `recommended` | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
 | `GET /vacancies/:id` | One vacancy | with `tags`, `comments`, `estimationComment`, `timeline` |
 | `GET /vacancies/batch?ids=1,2` | 1–10 vacancies, each as `GET /:id` | `200` the vacancies in `ids` order, `fullText` included; an unknown id → `404` naming it |
-| `PATCH /vacancies/:id/status` | Move to any status, an optional comment | `200` as `GET /:id` |
+| `PATCH /vacancies/:id/status` | Move to any status, triage or pipeline, an optional comment | `204` |
 | `POST /vacancies/:id/comments` | Add a comment (`{ body }`, not blank) to any vacancy, applied or not; no status moves | `204` |
 | `POST /vacancies/unavailable` | Closed postings (1–100, `{ id, reason }`): a row still in the queue → `UNAVAILABLE`, `reason` a comment; any other skipped ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)) | `200 { moved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/tags` | Add and remove tags by name (1–10, `{ vacancyId, add?, remove? }`): a new name creates the tag, an unknown one in `remove` is ignored ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) | `204`; one transaction |
@@ -62,7 +62,6 @@ matching the filter, not the page size.
 | `POST /applications` | Record an application on a vacancy by id | `201` + `Location`, `{ application, resolution, vacancyCreated }` |
 | `GET /applications` | The pipeline: `status`, `state` (`active` \| `timedOut`), `search`, `sameCompanyAs` | items with `appliedAt`, `timedOut`, `tags`, `comments`, `companyMatchCount` |
 | `GET /applications/:id` | One application | `404` if not in the pipeline |
-| `PATCH /applications/:id/status` | Move to any status, an optional comment | the application |
 | `PATCH /applications/:id` | Edit salary / CV / letter, append a comment | the application |
 | `GET /stats` | The dashboard's counts | the fields: [ADR-0031](decisions/0031-stats-endpoint.md) |
 
@@ -93,9 +92,10 @@ query that finds nothing (`getById`) answers `null` and the controller sends Nes
 > - A status code → the api e2e assertions, [ADR-0005](decisions/0005-analyze-once.md).
 > - A list-item field → the core type and select, **and** the web schema, by hand
 >   ([ADR-0012](decisions/0012-web-hand-written-contract.md)). The field reaches MCP
->   too. A *derived* field (`companyMatchCount`, `hasAnalysis`, `hasText`) is
->   `.optional()` on the web, because the same schema parses the `PATCH …/status`
->   response, which carries none; the MSW fake derives them as core does.
+>   too. A *derived* field (`companyMatchCount`, `hasAnalysis`, `hasText`) is derived
+>   by the list endpoint only; the MSW fake derives them as core does. Until
+>   `PATCH /applications/:id` answers `204`, `applicationListItemSchema` keeps
+>   `companyMatchCount` `.optional()`: that response carries none.
 > - `/health`'s path → the `api` healthcheck in `docker-compose.yml`.
 > - What `total` means → every table's count and the MCP list tools.
 > - A field the DTO does not declare is stripped (`whitelist`): a new query param needs

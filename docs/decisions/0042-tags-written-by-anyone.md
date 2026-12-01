@@ -60,7 +60,7 @@ tag and another user's vacancy cannot exist at the database level.
 - `normalizeTagKey`'s output is stored as `nameKey`: changing it leaves every stored key in
   the old shape and needs a backfill.
 - A read that lists a vacancy shows `tags` through `VACANCY_TAGS`; a `select` without it drops
-  the chips, the status-change response included (the row is replaced by the answer).
+  the chips.
 - `forUser`'s `OWNED` table is what scopes `Tag` and `VacancyTag`: a new operation on them
   goes there first.
 

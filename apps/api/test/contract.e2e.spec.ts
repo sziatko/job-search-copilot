@@ -11,11 +11,7 @@ import {
 } from '@/lib/applications/types';
 import { statsSchema } from '@/lib/stats/types';
 import { tagListSchema, tagRefSchema, tagToneSchema } from '@/lib/tags/types';
-import {
-  vacancyDetailSchema,
-  vacancyListItemSchema,
-  vacancyPageSchema,
-} from '@/lib/vacancies/types';
+import { vacancyDetailSchema, vacancyPageSchema } from '@/lib/vacancies/types';
 import {
   type Api,
   analysedVacancy,
@@ -105,42 +101,11 @@ describe('Web↔API contract (e2e)', () => {
     await api
       .patch(`/api/v1/vacancies/${full}/status`)
       .send({ status: 'SAVED_FOR_LATER', comment: 'Later.' })
-      .expect(200);
+      .expect(204);
     for (const id of [bare, textOnly, full]) {
       const res = await api.get(`/api/v1/vacancies/${id}`).expect(200);
       vacancyDetailSchema.parse(res.body);
     }
-  });
-
-  it('PATCH /vacancies/:id/status: vacancyListItemSchema', async () => {
-    for (const [id, status] of [
-      [full, 'SAVED_FOR_LATER'],
-      [bare, 'FILTERED_OUT'],
-      [textOnly, 'FILTERED_OUT'],
-    ] as const) {
-      const res = await api
-        .patch(`/api/v1/vacancies/${id}/status`)
-        .send({ status, comment: 'A note.' })
-        .expect(200);
-      vacancyListItemSchema.parse(res.body);
-    }
-  });
-
-  // Review focus 7: the row is replaced by this answer, so without `tags` it loses its chips.
-  it('PATCH /vacancies/:id/status: carries the tags', async () => {
-    await api
-      .post('/api/v1/vacancies/tags')
-      .send({ items: [{ vacancyId: full, add: ['Remote'] }] })
-      .expect(204);
-
-    const res = await api
-      .patch(`/api/v1/vacancies/${full}/status`)
-      .send({ status: 'SAVED_FOR_LATER' })
-      .expect(200);
-
-    expect(vacancyListItemSchema.parse(res.body).tags).toEqual([
-      { id: expect.any(Number), name: 'Remote', tone: 'GREY' },
-    ]);
   });
 
   it('the web knows every tag colour the database has', () => {
@@ -200,11 +165,6 @@ describe('Web↔API contract (e2e)', () => {
       parsesPage(applicationPageSchema, res.body);
     }
 
-    const moved = await api
-      .patch(`/api/v1/applications/${full}/status`)
-      .send({ status: 'AWAITING' })
-      .expect(200);
-    applicationListItemSchema.parse(moved.body);
     const edited = await api
       .patch(`/api/v1/applications/${full}`)
       .send({
