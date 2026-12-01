@@ -45,7 +45,7 @@ matching the filter, not the page size.
 | --- | --- | --- |
 | `GET /health` | DB ping | `200 { status: 'ok', db: 'up' }`, else `503` |
 | `GET /.well-known/oauth-authorization-server/api/auth` | The OAuth server's metadata (RFC 8414), for MCP clients | `200` the metadata |
-| `POST /vacancies/intake` | Take postings in, unanalysed (1–100 `{ applyUrl, company, title, source? }`), optional `tags` (names) put on the ones created only | `200 { items }`, one per entry in order: `{ applyUrl, outcome: 'created', id, needsText }` or `{ applyUrl, outcome: 'duplicate', id, matchedBy: 'url' \| 'name', needsText }`, `applyUrl` as sent; the same posting twice in one call answers its id twice, so dedupe before `/text`; one transaction |
+| `POST /vacancies/intake` | Take postings in, unanalysed (1–100 `{ applyUrl, company, title, source? }`), optional `tags` (names) put on the ones created only | `200 { items }`, one per entry in order: `{ applyUrl, outcome: 'created' \| 'duplicate', id, needsText }` (a duplicate: a vacancy has its url), `applyUrl` as sent; the same posting twice in one call answers its id twice, so dedupe before `/text`; one transaction |
 | `POST /vacancies/text` | Posting texts by id (1–10 `{ id, fullText }`, ids unique): never overwrites, moves no status; a text under 200 characters, a row with text, an unknown or another user's id is skipped | `200 { saved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/analysis` | Analyse vacancies that have none (1–10 `{ id, matchScore, recommendation, estimationComment, tags? }`), `tags` names; a bad name rejects all ([ADR-0005](decisions/0005-analyze-once.md)) | `200` the vacancies, in input order; from `NEW` each status moves by the rule; one analysed already → `409`, none written; one transaction |
 | `GET /vacancies` | List: filters `recommendation`, `status` (a list), `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`; `sort` `newest` \| `recommended` | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
@@ -113,7 +113,7 @@ are `JSON.stringify(result, null, 2)` in one text block; a `DomainError` is
 | Group | Tools |
 | --- | --- |
 | Save analysed | `save_vacancy`, `save_vacancies_batch` (not transactional), both with optional `tags` (names) |
-| Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as `save_vacancy` matches by url. No text write over MCP outside `save_vacancy` |
+| Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as a duplicate is analysed already or waits in the queue. No text write over MCP outside `save_vacancy` |
 | The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names); a bad one rejects the analysis |
 | Read | `get_vacancy`, `list_vacancies`, `list_applications` (`cursor` paging, as REST), each row with `tags` |
 | Tags | `list_tags`, `tag_vacancies` (1–10, `{ vacancyId, add?, remove? }`, one transaction). Rename, tone and delete are not in MCP ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) |

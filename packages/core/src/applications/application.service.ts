@@ -283,8 +283,8 @@ export class ApplicationService {
   }
 }
 
-/** The same posting by name — equal (companyKey, titleKey), as intake matches it
- * (`identity.ts`): case, punctuation and legal forms aside. A name that normalizes to
+/** The same posting by name — equal (companyKey, titleKey) (`identity.ts`): case,
+ * punctuation and legal forms aside. A name that normalizes to
  * nothing matches nothing. Shared by record and updateStatusByVacancy. */
 async function findVacancyMatches(
   db: Db,

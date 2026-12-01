@@ -26,11 +26,9 @@ const intakeTags = TagNamesSchema.describe(
 
 const OUTCOME =
   '`outcome: "created"` — never seen before, now a vacancy in status NEW, not analysed, ' +
-  'no text; or `outcome: "duplicate"` — already known, left untouched, with `matchedBy: ' +
-  '"url" | "name"` (by name: another posting with the same company and title may have been ' +
-  'taken for it). Both carry the vacancy `id` and `needsText` (it has no posting text). ' +
-  'Analyse only a `created` one: save_vacancy matches by url, so on a duplicate by name it ' +
-  'would create a second vacancy.';
+  'no text; or `outcome: "duplicate"` — a vacancy has this url already, left untouched. ' +
+  'Both carry the vacancy `id` and `needsText` (it has no posting text). Analyse only a ' +
+  '`created` one: a duplicate is analysed already or waits in the queue.';
 
 /** Registers the intake tools on `server`, backed by `intake`. */
 export function registerIntakeTools(
@@ -46,9 +44,8 @@ export function registerIntakeTools(
         'Call before analysing a posting. `applyUrl`, `company` and `title` are all ' +
         'required — a link alone: find it with list_vacancies({ applyUrl }) first, and ' +
         'fetch the page for its company and title only when nothing is found. The url raw ' +
-        'is fine (tracking params and LinkedIn host/slug variants are normalized), and the ' +
-        'same role under a new link is caught by company + title. Returns { applyUrl, ' +
-        `outcome, id, needsText, matchedBy? }: ${OUTCOME} save_vacancy then attaches the ` +
+        'is fine (tracking params and LinkedIn host/slug variants are normalized). Returns ' +
+        `{ applyUrl, outcome, id, needsText }: ${OUTCOME} save_vacancy then attaches the ` +
         'analysis and the text. Take a posting in once: a second call finds the first. ' +
         'Several postings? Use intake_vacancies_batch.',
       inputSchema: { ...IntakeEntrySchema.shape, tags: intakeTags },
@@ -66,7 +63,7 @@ export function registerIntakeTools(
         'Batch form of intake_vacancy, same rule per entry, in order — a posting twice in ' +
         'one call is a duplicate of the first the second time. Every entry needs an ' +
         'http(s) applyUrl, a company and a title; one without them fails the whole call. ' +
-        'Returns { items: [{ applyUrl, outcome, id, needsText, matchedBy? }] }, one per ' +
+        'Returns { items: [{ applyUrl, outcome, id, needsText }] }, one per ' +
         `entry in order, applyUrl exactly as you sent it: ${OUTCOME} Max ${BATCH_MAX} per ` +
         'call.',
       inputSchema: {

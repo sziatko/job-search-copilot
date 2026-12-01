@@ -16,7 +16,7 @@ posting never seen — and the placeholder hid it, a second row beside the real 
 `ApplicationService.record` finds the vacancy in one transaction and never creates one:
 
 - **by id** (the web, REST `POST /vacancies/:id/apply`) — the given `vacancyId`.
-- **by name** (MCP) — the posting as intake finds it (`identity.ts`): the vacancy with
+- **by name** (MCP) — the same posting (`identity.ts`): the vacancy with
   the passed `applyUrl` (normalized) if there is one, else an equal
   `(companyKey, titleKey)` — case, punctuation and legal forms aside, so `Acme` finds
   `Acme Sp. z o.o.`. A url that matches nothing (the company's ATS link for a posting

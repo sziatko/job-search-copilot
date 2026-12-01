@@ -256,7 +256,7 @@ const GROUPS: [number, (k: number) => Shape][] = [
 ];
 
 /** About 150 — past one page of 100. The k-th of the run gets company `k % 32` and
- * title `k / 32`: every (company, title) pair distinct, so intake never matches two,
+ * title `k / 32`: every (company, title) pair distinct, so `record` by name finds one,
  * and each company holds four or five vacancies. */
 export const SEED_VACANCIES: SeedVacancy[] = GROUPS.flatMap(([count, shape]) =>
   Array.from({ length: count }, (_, k) => shape(k)),

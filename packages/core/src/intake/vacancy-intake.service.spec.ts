@@ -98,7 +98,6 @@ describe('VacancyIntakeService.intake', () => {
     expect(await intake.intake(userId, entry({ applyUrl: raw }))).toEqual({
       outcome: 'duplicate',
       id: stored.id,
-      matchedBy: 'url',
       needsText: true,
     });
     expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);
@@ -119,18 +118,18 @@ describe('VacancyIntakeService.intake', () => {
           title: 'Other',
         }),
       ),
-    ).toMatchObject({ outcome: 'duplicate', id, matchedBy: 'url' });
+    ).toMatchObject({ outcome: 'duplicate', id });
   });
 
-  it('duplicate by name answers matchedBy name: the same role under a new link', async () => {
+  it('the same role under a new link is a second vacancy', async () => {
     const { id } = await intake.intake(userId, entry({ company: 'Acme Sp. z o.o.' }));
-    expect(
-      await intake.intake(
-        userId,
-        entry({ applyUrl: 'https://acme.com/jobs/2', company: 'ACME', title: 'dev' }),
-      ),
-    ).toEqual({ outcome: 'duplicate', id, matchedBy: 'name', needsText: true });
-    expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);
+    const second = await intake.intake(
+      userId,
+      entry({ applyUrl: 'https://acme.com/jobs/2', company: 'ACME', title: 'dev' }),
+    );
+    expect(second).toEqual({ outcome: 'created', id: expect.any(Number), needsText: true });
+    expect(second.id).not.toBe(id);
+    expect(await prisma.vacancy.count({ where: { userId } })).toBe(2);
   });
 
   it('on a hit changes nothing — never a status, a source or a name', async () => {
@@ -151,7 +150,7 @@ describe('VacancyIntakeService.intake', () => {
     });
   });
 
-  it('needsText is false for a duplicate with text, found by url or by name', async () => {
+  it('needsText is false for a duplicate with text', async () => {
     const { vacancy } = await new VacancyService().save(userId, {
       company: 'Acme Inc.',
       title: 'Backend Engineer',
@@ -164,13 +163,7 @@ describe('VacancyIntakeService.intake', () => {
 
     expect(
       await intake.intake(userId, entry({ applyUrl: 'https://acme.com/jobs/9?ref=x' })),
-    ).toEqual({ outcome: 'duplicate', id: vacancy.id, matchedBy: 'url', needsText: false });
-    expect(
-      await intake.intake(
-        userId,
-        entry({ applyUrl: 'https://acme.com/jobs/10', title: 'Backend  Engineer' }),
-      ),
-    ).toEqual({ outcome: 'duplicate', id: vacancy.id, matchedBy: 'name', needsText: false });
+    ).toEqual({ outcome: 'duplicate', id: vacancy.id, needsText: false });
 
     expect(await prisma.vacancy.findFirstOrThrow({ where: { userId } })).toMatchObject({
       id: vacancy.id,
@@ -215,7 +208,6 @@ describe('VacancyIntakeService.intakeMany', () => {
         applyUrl: 'https://acme.com/jobs/1/',
         outcome: 'duplicate',
         id: known,
-        matchedBy: 'url',
         needsText: true,
       },
       { applyUrl: raw, outcome: 'created', id: created.id, needsText: true },
@@ -231,7 +223,6 @@ describe('VacancyIntakeService.intakeMany', () => {
       applyUrl: 'https://acme.com/jobs/4#x',
       outcome: 'duplicate',
       id: items[0].id,
-      matchedBy: 'url',
       needsText: true,
     });
     expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);

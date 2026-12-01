@@ -21,7 +21,7 @@ model Vacancy {
   title               String
   // Unique per user (`@@unique` below), not globally: two users may track one posting.
   applyUrl            String
-  // The posting's match by name, intake's and record()'s (ADR-0033, ADR-0045):
+  // The posting's match by name, record()'s and updateStatusByVacancy's (ADR-0045):
   // normalizeCompanyKey / normalizeTitleKey (identity.ts) — not `companyGroupKey()`,
   // ADR-0032's company identity. Null only when the name normalizes to nothing (`—`).
   companyKey          String?

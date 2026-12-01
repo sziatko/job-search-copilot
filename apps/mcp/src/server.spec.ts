@@ -949,7 +949,7 @@ describe('job-search-copilot MCP server', () => {
     }
   });
 
-  it('intake_vacancy answers created with the id, then a duplicate by url and by name', async () => {
+  it('intake_vacancy answers created with the id, a duplicate by url, created for the same name', async () => {
     const client = await connectedClient();
     const url = 'https://pl.linkedin.com/jobs/view/engineer-at-acme-3900000001?trk=x';
     const first = await client.callTool({
@@ -973,16 +973,18 @@ describe('job-search-copilot MCP server', () => {
         title: 'Y',
       },
     });
-    expect(JSON.parse(textOf(byUrl))).toMatchObject({
+    expect(JSON.parse(textOf(byUrl))).toEqual({
+      applyUrl: 'https://www.linkedin.com/jobs/view/3900000001',
       outcome: 'duplicate',
       id: stored.id,
-      matchedBy: 'url',
+      needsText: true,
     });
-    const byName = await client.callTool({
+    const sameName = await client.callTool({
       name: 'intake_vacancy',
       arguments: { applyUrl: 'https://acme.com/jobs/7', company: 'ACME', title: 'engineer' },
     });
-    expect(JSON.parse(textOf(byName))).toMatchObject({ outcome: 'duplicate', matchedBy: 'name' });
+    expect(JSON.parse(textOf(sameName))).toMatchObject({ outcome: 'created' });
+    expect(JSON.parse(textOf(sameName)).id).not.toBe(stored.id);
   });
 
   it('intake_vacancy tags the posting it creates', async () => {
@@ -1043,17 +1045,11 @@ describe('job-search-copilot MCP server', () => {
         applyUrl: 'https://acme.com/jobs/1#apply',
         outcome: 'duplicate',
         id: items[0].id,
-        matchedBy: 'url',
         needsText: true,
       },
-      {
-        applyUrl: 'https://acme.com/jobs/9',
-        outcome: 'duplicate',
-        id: items[0].id,
-        matchedBy: 'name',
-        needsText: true,
-      },
+      { applyUrl: 'https://acme.com/jobs/9', outcome: 'created', id: items[2].id, needsText: true },
     ]);
+    expect(items[2].id).not.toBe(items[0].id);
   });
 
   it('intake_vacancies_batch rejects the whole call on an entry without a url, company or title', async () => {

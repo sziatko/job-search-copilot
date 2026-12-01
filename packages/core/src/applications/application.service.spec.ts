@@ -173,7 +173,7 @@ describe('ApplicationService', () => {
       expect((await vacancies.getById(userId, vacancy.id))?.status).toBe('APPLIED');
     });
 
-    it('matches by name the way intake does: legal forms and punctuation aside', async () => {
+    it('matches by name: legal forms and punctuation aside', async () => {
       const vacancy = await seedVacancy({
         company: 'Acme Sp. z o.o.',
         title: 'Senior Front-End Developer',

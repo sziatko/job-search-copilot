@@ -131,30 +131,16 @@ export class VacancyIntakeService {
 }
 
 /**
- * Match by url, else by (companyKey, titleKey), oldest row — the same posting
- * re-published under a new link (`identity.ts`). A miss creates the vacancy in NEW. A hit
- * is left untouched: never a status, a source or an analysis.
+ * Match by url only (ADR-0033): a match by name would take another posting with the same
+ * company and title for this one. A miss creates the vacancy in NEW. A hit is left
+ * untouched: never a status, a source or an analysis.
  */
 async function intakeOne(db: UserTx, userId: string, entry: PreparedEntry): Promise<IntakeResult> {
-  const select = { id: true, fullText: true } as const;
-  const byUrl = await db.vacancy.findUnique({
+  const known = await db.vacancy.findUnique({
     where: { userId_applyUrl: { userId, applyUrl: entry.applyUrl } },
-    select,
+    select: { id: true, fullText: true },
   });
-  if (byUrl) {
-    return { outcome: 'duplicate', id: byUrl.id, matchedBy: 'url', needsText: !byUrl.fullText };
-  }
-  const byName =
-    entry.companyKey && entry.titleKey
-      ? await db.vacancy.findFirst({
-          where: { companyKey: entry.companyKey, titleKey: entry.titleKey },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          select,
-        })
-      : null;
-  if (byName) {
-    return { outcome: 'duplicate', id: byName.id, matchedBy: 'name', needsText: !byName.fullText };
-  }
+  if (known) return { outcome: 'duplicate', id: known.id, needsText: !known.fullText };
   const { id } = await db.vacancy.create({
     data: { ...entry, userId, ...firstStatus(new Date()) },
     select: { id: true },

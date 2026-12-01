@@ -48,7 +48,7 @@ export class VacanciesController {
 
   /**
    * Intake (ADR-0033), a collector's way in: `{ items }`, one per entry in order, each
-   * `created` (a NEW vacancy, no text) or `duplicate` (`matchedBy`), with its id and
+   * `created` (a NEW vacancy, no text) or `duplicate` (its url known), with its id and
    * `needsText`. `tags` go on the created ones only. 200, not 201 — a batch can be all
    * duplicates. An id can repeat (the same posting twice): `/text` refuses a repeated id.
    */

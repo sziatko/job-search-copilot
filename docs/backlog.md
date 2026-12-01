@@ -68,10 +68,9 @@ compared, or a `Company` entity the vacancies point to (bigger: intake, the MCP 
 
 ### Catch duplicates intake misses
 
-Many lately. Intake matches only by url, then by `(companyKey, titleKey)`
-(`vacancy-intake.service.ts`), so a posting with a new url and a slightly different
-title (`Senior Frontend Developer` / `Senior Front-End Engineer (React)`) or company
-(`Acme` / `Acme Polska`) comes in again. First look at a few real ones to see which kind
+Many lately. Intake matches by url only (ADR-0033), so a posting with a new url comes in
+again: the same role reposted, or with a slightly different title (`Senior Frontend
+Developer` / `Senior Front-End Engineer (React)`) or company (`Acme` / `Acme Polska`). First look at a few real ones to see which kind
 dominates. The idea: a fuzzy match is never discarded automatically — a separate posting
 would vanish without a trace — so the analyzer catches them: an MCP tool
 (`find_similar_vacancies`) returns candidates with the same `companyGroupKey` and a
@@ -242,7 +241,8 @@ Moving touches every `*.tools.ts`, `server.ts`, `http-app.ts` and the tests.
 ### `record_application` by name meets old filtered-out rows
 
 Every vacancy is a candidate for `record`, the never-analysed `FILTERED_OUT` ones
-included, so `AmbiguousVacancyMatchError` fires more often than it should. Nothing is
+included, and a role reposted under a new link is two rows with one name (intake matches
+by url only), so `AmbiguousVacancyMatchError` fires more often than it should. Nothing is
 lost — the error lists the ids, the agent retries with `vacancyId` — but it costs a
 round-trip. Fix: among several matches, prefer analysed rows, or rows not
 `FILTERED_OUT`.

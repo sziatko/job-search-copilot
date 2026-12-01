@@ -83,7 +83,7 @@ describe('Vacancies (e2e)', () => {
       expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(0);
     });
 
-    it('answers one result per entry in order: created, then duplicates by url and by name', async () => {
+    it('answers one result per entry in order: a duplicate by url only, the same name under a new link created', async () => {
       const raw = 'https://pl.linkedin.com/jobs/view/dev-at-acme-3900000001?trk=x';
       const first = await intake(
         [{ applyUrl: raw, company: 'Acme Sp. z o.o.', title: 'Senior Dev', source: 'linkedin' }],
@@ -113,18 +113,17 @@ describe('Vacancies (e2e)', () => {
           applyUrl: 'https://www.linkedin.com/jobs/view/3900000001/',
           outcome: 'duplicate',
           id: stored.id,
-          matchedBy: 'url',
           needsText: true,
         },
         {
           applyUrl: 'https://acme.com/careers/42',
-          outcome: 'duplicate',
-          id: stored.id,
-          matchedBy: 'name',
+          outcome: 'created',
+          id: expect.any(Number),
           needsText: true,
         },
       ]);
-      expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(1);
+      expect(again.body.items[1].id).not.toBe(stored.id);
+      expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(2);
       const { body } = await api.get(`/api/v1/vacancies/${stored.id}`).expect(200);
       expect(body.tags.map((tag: { name: string }) => tag.name)).toEqual(['Remote']);
     });

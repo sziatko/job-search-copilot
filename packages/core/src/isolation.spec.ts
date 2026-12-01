@@ -195,15 +195,6 @@ const cases: [string, () => Promise<unknown>][] = [
       ).toMatchObject({ outcome: 'created' }),
   ],
   [
-    "VacancyIntakeService.intakeMany — A's company and title are no duplicate for B",
-    async () =>
-      expect(
-        await intake.intakeMany(b, [
-          { applyUrl: 'https://example.com/b/repost', company: 'ACME', title: 'Frontend Dev' },
-        ]),
-      ).toMatchObject({ items: [{ outcome: 'created' }] }),
-  ],
-  [
     "VacancyIntakeService.saveTexts — A's row is skipped",
     async () =>
       expect(

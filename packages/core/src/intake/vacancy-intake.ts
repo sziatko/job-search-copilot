@@ -1,6 +1,6 @@
 /** One posting to take in. Raw — the service normalizes, and refuses an entry whose url is
- * not http(s) or whose company or title is blank. Matched by url, else by name
- * (`identity.ts`). The text comes later, by id (`saveTexts`). */
+ * not http(s) or whose company or title is blank. Matched by url only. The text comes
+ * later, by id (`saveTexts`). */
 export interface VacancyIntakeInput {
   applyUrl: string;
   company: string;
@@ -9,12 +9,13 @@ export interface VacancyIntakeInput {
   source?: string | null;
 }
 
-/** What intake did with one entry. `needsText`: the vacancy has no posting text after the
- * call. `matchedBy: 'name'` on a duplicate is the trace of a possible false match: another
- * posting with the same company and title. */
-export type IntakeResult =
-  | { outcome: 'created'; id: number; needsText: boolean }
-  | { outcome: 'duplicate'; id: number; matchedBy: 'url' | 'name'; needsText: boolean };
+/** What intake did with one entry: `duplicate` when a vacancy has its url already.
+ * `needsText`: the vacancy has no posting text after the call. */
+export interface IntakeResult {
+  outcome: 'created' | 'duplicate';
+  id: number;
+  needsText: boolean;
+}
 
 /** One entry's result in a batch, with its url as sent, so the caller finds it in its list. */
 export type IntakeItemResult = IntakeResult & { applyUrl: string };

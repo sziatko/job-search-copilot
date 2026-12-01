@@ -96,8 +96,8 @@ The statuses — triage (`TRIAGE_STATUSES` in `status.ts`), then the pipeline
   a domain with a site rule keeps the param that *is* the vacancy id — Indeed is stored as
   `<locale>.indeed.com/viewjob?jk=…`, locale and all. The raw listing URL is not kept.
   → [ADR-0023](decisions/0023-canonical-applyurl.md)
-- **`companyKey` / `titleKey`** — intake's second match, and `record()` /
-  `updateStatusByVacancy`'s lookup: `normalizeCompanyKey` / `normalizeTitleKey`
+- **`companyKey` / `titleKey`** — `record()` / `updateStatusByVacancy`'s lookup by
+  name (intake matches by url only): `normalizeCompanyKey` / `normalizeTitleKey`
   (`identity.ts` — lowercase, punctuation collapsed, company legal suffixes stripped).
   Written on every create (intake, `save()` — `matchKeys`); `null` only when
   the name normalizes to nothing (`—`), and such a row is matched by url only. Not
@@ -255,7 +255,7 @@ zone: its `id` is the vacancy's, and applying moves the vacancy's own `status`.
   an edit does not reorder.
 - **Record** (`record`, one transaction): link by `vacancyId` (web), or (MCP) to
   the vacancy with the passed `applyUrl`, else a unique `(companyKey, titleKey)` match —
-  intake's match, an unknown url falling through to the name; zero matches →
+  an unknown url falling through to the name; zero matches →
   `VacancyNotFoundError`, nothing written — it **never creates** a vacancy (placeholders
   created before stay); more than one → `AmbiguousVacancyMatchError`. Every vacancy is a candidate, the `NEW` and
   `FILTERED_OUT` ones included. A vacancy already in the pipeline →
@@ -325,11 +325,12 @@ How a posting enters `Vacancy` before any analysis — `VacancyIntakeService`
 - An entry needs an http(s) `applyUrl`, a `company` and a `title`; `source` is optional.
   Without the three it is an `InvalidIntakeEntryError`, in a batch naming the entry's
   index and writing nothing.
-- Match by `applyUrl` (normalized), else by `(companyKey, titleKey)`, the oldest row.
+- Match by `applyUrl` (normalized) only: a match by name would take another posting with
+  the same company and title for this one. A role reposted under a new link is a second
+  vacancy.
 - A miss creates the vacancy in `NEW` (`firstStatus`), with `source`, without text:
   `outcome: 'created'`. A hit is left untouched — never a status, a source, a text or an
-  analysis: `outcome: 'duplicate'`, `matchedBy: 'url' | 'name'` (by name it may be another
-  posting with the same company and title). Both answer the `id` and `needsText` (no
+  analysis: `outcome: 'duplicate'`. Both answer the `id` and `needsText` (no
   text after the call). A batch answers one result per entry, in order, in one
   transaction, so a posting twice is a duplicate of itself the second time.
 - `tags` go on the vacancies the call created only: who brought a posting tags it.
