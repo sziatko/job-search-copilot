@@ -16,13 +16,17 @@ export const STATUS_LABELS = {
   ...APPLICATION_STATUS_LABELS,
 } satisfies Record<VacancyStatus, string>;
 
+/** The toast after a row write, naming the row — a write answers 204, so the title and
+ * company come from the caller. Called from a mutation's success, never next to
+ * `mutate()`: that would announce success before the server answered. */
+export function toastDone(message: string, { title, company }: { title: string; company: string }) {
+  toast.success(message, { description: `${title} — ${company}` });
+}
+
 /** The toast after a status move — one wording for /vacancies, /applications and the
- * vacancy page. Called from a mutation's success, never next to `mutate()`. */
-export function toastMoved(
-  status: VacancyStatus,
-  { title, company }: { title: string; company: string },
-) {
-  toast.success(`Moved to ${STATUS_LABELS[status]}`, { description: `${title} — ${company}` });
+ * vacancy page. */
+export function toastMoved(status: VacancyStatus, row: { title: string; company: string }) {
+  toastDone(`Moved to ${STATUS_LABELS[status]}`, row);
 }
 
 /** The Status column's tags — a pipeline row shows its real stage. `tone` is `Tag`'s;

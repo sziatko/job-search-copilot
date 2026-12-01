@@ -23,12 +23,14 @@ import { ApiKeyGuard, CallerSource, CurrentUserId } from '../auth/api-key.guard'
 import { ParseIdPipe } from '../common/row-id';
 import { TagVacanciesDto } from '../tags/dto/tag-vacancies.dto';
 import { AddCommentDto } from './dto/add-comment.dto';
+import { ApplyDto } from './dto/apply.dto';
 import { BatchIdsQueryDto } from './dto/batch-ids.dto';
 import { IntakeVacanciesDto } from './dto/intake-vacancies.dto';
 import { ListVacanciesQueryDto } from './dto/list-vacancies.dto';
 import { MarkUnavailableDto } from './dto/mark-unavailable.dto';
 import { SaveTextsDto } from './dto/save-texts.dto';
 import { SubmitAnalysesDto } from './dto/submit-analysis.dto';
+import { UpdateApplicationDto } from './dto/update-application.dto';
 import { UpdateVacancyStatusDto } from './dto/update-vacancy-status.dto';
 
 /** A session or an API key (ADR-0039). */
@@ -134,6 +136,22 @@ export class VacanciesController {
     return vacancy;
   }
 
+  /**
+   * Edits what was entered when applying — the apply dialog re-opened → 204. A field left
+   * out is untouched, a blank salary clears; a non-blank `comment` is added, USER, or AGENT
+   * from an API key. An unknown id → 404.
+   */
+  @Patch(':id')
+  @HttpCode(204)
+  async updateApplication(
+    @CurrentUserId() userId: string,
+    @Param('id', new ParseIdPipe()) id: number,
+    @Body() dto: UpdateApplicationDto,
+    @CallerSource() source: CommentSource,
+  ) {
+    await this.applications.update(userId, id, dto, source);
+  }
+
   /** Any status, triage or pipeline → 204; the caller refetches what it shows. */
   @Patch(':id/status')
   @HttpCode(204)
@@ -156,5 +174,20 @@ export class VacanciesController {
     @CallerSource() source: CommentSource,
   ) {
     await this.applications.addComment(userId, id, dto.body, source);
+  }
+
+  /**
+   * The user applied → 204: APPLIED (then `status`, if given) with the dialog's fields, in
+   * one transaction. Already in the pipeline → 422, an unknown id → 404.
+   */
+  @Post(':id/apply')
+  @HttpCode(204)
+  async apply(
+    @CurrentUserId() userId: string,
+    @Param('id', new ParseIdPipe()) id: number,
+    @Body() dto: ApplyDto,
+    @CallerSource() source: CommentSource,
+  ) {
+    await this.applications.record(userId, { vacancyId: id, ...dto }, source);
   }
 }

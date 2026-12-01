@@ -1,8 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { toast } from 'sonner';
-import { listApplicationsPage, updateApplication } from '@/lib/applications/api';
+import { listApplicationsPage } from '@/lib/applications/api';
 import {
   type ApplicationListItem,
   type ApplicationStatus,
@@ -16,8 +15,8 @@ import { writeVacancyTags } from '@/lib/tags/api';
 import { withTagWrite } from '@/lib/tags/types';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
-import { updateVacancyStatus } from '@/lib/vacancies/api';
-import { toastMoved } from '@/lib/vacancies/constants';
+import { updateApplication, updateVacancyStatus } from '@/lib/vacancies/api';
+import { toastDone, toastMoved } from '@/lib/vacancies/constants';
 
 /** The row's title and company ride along for the toast: the write answers 204. */
 interface StatusChange {
@@ -25,6 +24,13 @@ interface StatusChange {
   title: string;
   company: string;
   status: ApplicationStatus;
+}
+
+interface Edit {
+  id: number;
+  title: string;
+  company: string;
+  input: UpdateApplicationInput;
 }
 
 export function useApplications() {
@@ -91,10 +97,9 @@ export function useApplications() {
     onSuccess: (_, change) => toastMoved(change.status, change),
   });
 
-  const editMutation = useMutation(
-    rowMutation({
-      mutationFn: ({ id, input }: { id: number; input: UpdateApplicationInput }) =>
-        updateApplication(id, input),
+  const editMutation = useMutation({
+    ...rowMutation({
+      mutationFn: ({ id, input }: Edit) => updateApplication(id, input),
       // As on the server: absent is untouched, blank clears, and a non-blank comment
       // is appended.
       patch: (item, { input }) => {
@@ -123,7 +128,8 @@ export function useApplications() {
       },
       invalidates: staleAfter.edit,
     }),
-  );
+    onSuccess: (_, edit) => toastDone('Application updated', edit),
+  });
 
   // A row write too, so it disables the row's controls: two optimistic writes to one row
   // could undo each other on a rollback.
@@ -152,15 +158,9 @@ export function useApplications() {
       const item = items.find((i) => i.id === id);
       if (item) statusMutation.mutate({ id, title: item.title, company: item.company, status });
     },
-    editApplication: (id: number, input: UpdateApplicationInput) =>
-      editMutation.mutate(
-        { id, input },
-        {
-          onSuccess: (item) =>
-            toast.success('Application updated', {
-              description: `${item.title} — ${item.company}`,
-            }),
-        },
-      ),
+    editApplication: (id: number, input: UpdateApplicationInput) => {
+      const item = items.find((i) => i.id === id);
+      if (item) editMutation.mutate({ id, title: item.title, company: item.company, input });
+    },
   };
 }

@@ -1,6 +1,5 @@
 import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { recordApplication } from '@/lib/applications/api';
 import type { ApplicationStatus, ApplyDetails } from '@/lib/applications/types';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import { writeVacancyTags } from '@/lib/tags/api';
@@ -9,9 +8,10 @@ import {
   addComment,
   getVacancy,
   listVacanciesPage,
+  recordApplication,
   updateVacancyStatus,
 } from '@/lib/vacancies/api';
-import { toastMoved } from '@/lib/vacancies/constants';
+import { toastDone, toastMoved } from '@/lib/vacancies/constants';
 import type { RowAction } from '@/lib/vacancies/types';
 
 /**
@@ -64,6 +64,9 @@ export function useVacancyPage(id: number) {
   const moved = (status: RowAction | ApplicationStatus) => () => {
     if (vacancy.data) toastMoved(status, vacancy.data);
   };
+  const applied = () => {
+    if (vacancy.data) toastDone('Application submitted!', vacancy.data);
+  };
 
   return {
     vacancy,
@@ -80,17 +83,7 @@ export function useVacancyPage(id: number) {
         onSuccess: moved(status),
       }),
     apply: (details: ApplyDetails) =>
-      statusWrite.mutate(
-        () =>
-          recordApplication({
-            vacancyId: id,
-            salaryInApplication: details.salary || undefined,
-            usedTailoredResume: details.usedTailoredResume,
-            sentCoverLetter: details.sentCoverLetter,
-            comment: details.comment || undefined,
-          }),
-        { onSuccess: () => toast.success('Application submitted!') },
-      ),
+      statusWrite.mutate(() => recordApplication(id, details), { onSuccess: applied }),
     addComment: (body: string, onDone: () => void) =>
       commentWrite.mutate(body, {
         onSuccess: () => {

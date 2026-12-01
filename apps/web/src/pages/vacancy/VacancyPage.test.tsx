@@ -383,7 +383,7 @@ describe('VacancyPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'OK' }));
 
     await waitFor(() => expect(rows[0].status).toBe('APPLIED'));
-    expect(writes).toEqual(['POST /api/v1/applications']);
+    expect(writes).toEqual(['POST /api/v1/vacancies/1/apply']);
     expect(await screen.findByRole('option', { name: 'Action needed' })).toBeInTheDocument();
   });
 
@@ -435,6 +435,7 @@ describe('VacancyPage', () => {
   });
 
   it('applies through the apply dialog, which records the application', async () => {
+    const success = vi.spyOn(toast, 'success');
     const rows = [fakeVacancy({ id: 1, status: 'NOT_REVIEWED' })];
     const writes = recordWrites();
     renderAt('/vacancies/1', rows);
@@ -443,7 +444,10 @@ describe('VacancyPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'OK' }));
 
     await waitFor(() => expect(rows[0].status).toBe('APPLIED'));
-    expect(writes).toEqual(['POST /api/v1/applications']);
+    expect(writes).toEqual(['POST /api/v1/vacancies/1/apply']);
+    expect(success).toHaveBeenCalledWith('Application submitted!', {
+      description: 'Backend Engineer — Acme',
+    });
     // Now in the pipeline: the select offers the pipeline's statuses.
     expect(await screen.findByRole('option', { name: 'Action needed' })).toBeInTheDocument();
   });

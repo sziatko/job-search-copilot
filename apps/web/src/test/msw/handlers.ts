@@ -69,11 +69,6 @@ function isTimedOut(row: FakeVacancy) {
   );
 }
 
-/** A row as an `/applications` item — every response the web parses as one. */
-function asApplication(row: FakeVacancy) {
-  return { ...row, timedOut: isTimedOut(row) };
-}
-
 /** Core's `companyGroupKey` equality (ADR-0032), cut down to case: core's tests own the
  * rule, these only need one company to be one company. */
 function sameCompany(a: string, b: string) {
@@ -313,19 +308,18 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       addComment(row, body.comment);
       return new HttpResponse(null, { status: 204 });
     }),
-    // POST /applications — applying on the /vacancies page. Moves the row to APPLIED
-    // and sets what the dialog wrote, like the real server does in one transaction.
-    http.post(`${API_URL}/applications`, async ({ request }) => {
+    // Applying: moves the row to APPLIED and sets what the dialog wrote, like the real
+    // server does in one transaction.
+    http.post(`${API_URL}/vacancies/:id/apply`, async ({ params, request }) => {
       const body = (await request.json()) as {
-        vacancyId: number;
         salaryInApplication?: string;
         usedTailoredResume?: boolean;
         sentCoverLetter?: boolean;
         comment?: string;
       };
-      const row = find(body.vacancyId);
+      const row = find(params.id);
       if (!row) {
-        return HttpResponse.json({ message: 'Vacancy not found' }, { status: 422 });
+        return HttpResponse.json({ message: 'Vacancy not found' }, { status: 404 });
       }
       if (isPipelineStatus(row.status)) {
         return HttpResponse.json(
@@ -338,11 +332,23 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       row.usedTailoredResume = body.usedTailoredResume ?? false;
       row.sentCoverLetter = body.sentCoverLetter ?? false;
       addComment(row, body.comment);
-      return HttpResponse.json({
-        application: asApplication(row),
-        resolution: 'linked-by-id',
-        vacancyCreated: false,
-      });
+      return new HttpResponse(null, { status: 204 });
+    }),
+    // Same rule as ApplicationService.update: absent is untouched, blank clears, and a
+    // non-blank comment is appended as a USER one.
+    http.patch(`${API_URL}/vacancies/:id`, async ({ params, request }) => {
+      const row = find(params.id);
+      if (!row) {
+        return new HttpResponse(null, { status: 404 });
+      }
+      const body = (await request.json()) as UpdateApplicationInput;
+      const text = (value: string | null | undefined, current: string | null) =>
+        value === undefined ? current : value?.trim() || null;
+      row.salaryInApplication = text(body.salaryInApplication, row.salaryInApplication);
+      row.usedTailoredResume = body.usedTailoredResume ?? row.usedTailoredResume;
+      row.sentCoverLetter = body.sentCoverLetter ?? row.sentCoverLetter;
+      addComment(row, body.comment);
+      return new HttpResponse(null, { status: 204 });
     }),
     http.get(`${API_URL}/applications`, ({ request }) => {
       // The pipeline rows, filtered, sorted and cursor-paged like the real endpoint —
@@ -376,30 +382,16 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
         ? sorted.slice(sorted.findIndex((row) => row.id === Number(cursor)) + 1)
         : sorted;
       const matching = after.filter(matches);
-      const page = matching
-        .slice(0, limit)
-        .map((row) => ({ ...asApplication(row), companyMatchCount: companyMatchCount(rows, row) }));
+      const page = matching.slice(0, limit).map((row) => ({
+        ...row,
+        timedOut: isTimedOut(row),
+        companyMatchCount: companyMatchCount(rows, row),
+      }));
       return HttpResponse.json({
         items: page,
         total: sorted.filter(matches).length,
         nextCursor: matching.length > limit ? (page.at(-1)?.id ?? null) : null,
       });
-    }),
-    // Same rule as ApplicationService.update: absent is untouched, blank clears, and a
-    // non-blank comment is appended as a USER one.
-    http.patch(`${API_URL}/applications/:id`, async ({ params, request }) => {
-      const row = find(params.id);
-      if (!row) {
-        return new HttpResponse(null, { status: 404 });
-      }
-      const body = (await request.json()) as UpdateApplicationInput;
-      const text = (value: string | null | undefined, current: string | null) =>
-        value === undefined ? current : value?.trim() || null;
-      row.salaryInApplication = text(body.salaryInApplication, row.salaryInApplication);
-      row.usedTailoredResume = body.usedTailoredResume ?? row.usedTailoredResume;
-      row.sentCoverLetter = body.sentCoverLetter ?? row.sentCoverLetter;
-      addComment(row, body.comment);
-      return HttpResponse.json(asApplication(row));
     }),
   ];
 }

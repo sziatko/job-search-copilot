@@ -141,14 +141,14 @@ describe('Auth (e2e)', () => {
         204,
       ],
       [
-        'POST /applications',
-        (id, comment) => ['post', '/api/v1/applications', { vacancyId: id, comment }],
-        201,
+        'POST /vacancies/:id/apply',
+        (id, comment) => ['post', `/api/v1/vacancies/${id}/apply`, { comment }],
+        204,
       ],
       [
-        'PATCH /applications/:id',
-        (id, comment) => ['patch', `/api/v1/applications/${id}`, { comment }],
-        200,
+        'PATCH /vacancies/:id',
+        (id, comment) => ['patch', `/api/v1/vacancies/${id}`, { comment }],
+        204,
       ],
       [
         'POST /vacancies/:id/comments',

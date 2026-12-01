@@ -4,11 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // The web's own schemas, imported as they are (the `@` alias in vitest.config.mts) —
 // what its api.ts files parse each response with.
-import {
-  applicationListItemSchema,
-  applicationPageSchema,
-  recordApplicationResponseSchema,
-} from '@/lib/applications/types';
+import { applicationPageSchema } from '@/lib/applications/types';
 import { statsSchema } from '@/lib/stats/types';
 import { tagListSchema, tagRefSchema, tagToneSchema } from '@/lib/tags/types';
 import { vacancyDetailSchema, vacancyPageSchema } from '@/lib/vacancies/types';
@@ -137,16 +133,11 @@ describe('Web↔API contract (e2e)', () => {
 
   it('the applications endpoints and /stats: their schemas', async () => {
     // An analysed one in APPLIED, an unanalysed one set straight past it (no appliedAt).
-    const recorded = await api
-      .post('/api/v1/applications')
-      .send({ vacancyId: full, salaryInApplication: '100 PLN/h', comment: 'Sent.' })
-      .expect(201);
-    recordApplicationResponseSchema.parse(recorded.body);
-    const past = await api
-      .post('/api/v1/applications')
-      .send({ vacancyId: bare, status: 'INTERVIEW' })
-      .expect(201);
-    recordApplicationResponseSchema.parse(past.body);
+    await api
+      .post(`/api/v1/vacancies/${full}/apply`)
+      .send({ salaryInApplication: '100 PLN/h', comment: 'Sent.' })
+      .expect(204);
+    await api.post(`/api/v1/vacancies/${bare}/apply`).send({ status: 'INTERVIEW' }).expect(204);
     // One timed out, so `state=timedOut` has a row.
     await prisma.vacancy.update({
       where: { id: bare },
@@ -164,17 +155,6 @@ describe('Web↔API contract (e2e)', () => {
       const res = await api.get(`/api/v1/applications?limit=100&${query}`).expect(200);
       parsesPage(applicationPageSchema, res.body);
     }
-
-    const edited = await api
-      .patch(`/api/v1/applications/${full}`)
-      .send({
-        salaryInApplication: null,
-        usedTailoredResume: true,
-        sentCoverLetter: true,
-        comment: 'Edited.',
-      })
-      .expect(200);
-    expect(applicationListItemSchema.parse(edited.body).sentCoverLetter).toBe(true);
 
     const stats = await api.get('/api/v1/stats').expect(200);
     expect(statsSchema.parse(stats.body).recent.length).toBeGreaterThan(0);

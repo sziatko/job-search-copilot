@@ -47,7 +47,8 @@ function serve(rows: FakeVacancy[], stats: Stats = fakeStats()) {
 function onePage(...items: (FakeVacancy & { timedOut?: boolean })[]) {
   return http.get('http://localhost:3000/api/v1/applications', () =>
     HttpResponse.json({
-      items: items.map((item) => ({ timedOut: false, ...item })),
+      // The two fields the list derives (the fake derives them, `FakeVacancy` has none).
+      items: items.map((item) => ({ timedOut: false, companyMatchCount: 1, ...item })),
       total: items.length,
       nextCursor: null,
     }),
@@ -628,7 +629,7 @@ describe('ApplicationsPage / useApplications', () => {
       serve([application({ id: 1 })]);
       // A later use() is prepended, so this refusal shadows the fake's own handler.
       mswServer.use(
-        http.patch('http://localhost:3000/api/v1/applications/:id', () =>
+        http.patch('http://localhost:3000/api/v1/vacancies/:id', () =>
           HttpResponse.json({ message: 'Application 1 not found' }, { status: 404 }),
         ),
       );

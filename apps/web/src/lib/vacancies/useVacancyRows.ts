@@ -1,15 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { toast } from 'sonner';
-import { recordApplication } from '@/lib/applications/api';
 import { type ApplyDetails, isPipelineStatus } from '@/lib/applications/types';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import { writeVacancyTags } from '@/lib/tags/api';
 import { type TagRef, withTagWrite } from '@/lib/tags/types';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
-import { updateVacancyStatus, type VacancyPage } from './api';
-import { toastMoved } from './constants';
+import { recordApplication, updateVacancyStatus, type VacancyPage } from './api';
+import { toastDone, toastMoved } from './constants';
 import { type RowAction, VACANCY_ACTION, type VacancyListItem } from './types';
 
 interface PendingVacancy {
@@ -107,26 +105,20 @@ export function useVacancyRows(
   // does not call updateVacancyStatus.
   const applyMutation = useMutation({
     ...rowMutation({
-      mutationFn: ({ id, details }: { id: number; details: ApplyDetails }) =>
-        recordApplication({
-          vacancyId: id,
-          salaryInApplication: details.salary || undefined,
-          usedTailoredResume: details.usedTailoredResume,
-          sentCoverLetter: details.sentCoverLetter,
-          comment: details.comment || undefined,
-        }),
+      mutationFn: ({ id, details }: PendingVacancy & { details: ApplyDetails }) =>
+        recordApplication(id, details),
       patch: (item) => ({ ...item, status: VACANCY_ACTION.APPLIED }),
       invalidates: staleAfter.statusWrite,
     }),
     // Here, not at the call site: the dialog unmounts the moment it is confirmed, so a
     // `toast.success` next to `mutate()` would announce success before the server
     // answered — even when the answer is a 422.
-    onSuccess: () => toast.success('Application submitted!'),
+    onSuccess: (_, applied) => toastDone('Application submitted!', applied),
   });
 
   function confirmApply(details: ApplyDetails) {
     if (!pendingApply) return;
-    applyMutation.mutate({ id: pendingApply.id, details });
+    applyMutation.mutate({ ...pendingApply, details });
     setPendingApply(null);
   }
 

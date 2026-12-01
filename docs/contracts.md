@@ -53,16 +53,15 @@ matching the filter, not the page size.
 | `GET /vacancies/batch?ids=1,2` | 1–10 vacancies, each as `GET /:id` | `200` the vacancies in `ids` order, `fullText` included; an unknown id → `404` naming it |
 | `PATCH /vacancies/:id/status` | Move to any status, triage or pipeline, an optional comment | `204` |
 | `POST /vacancies/:id/comments` | Add a comment (`{ body }`, not blank) to any vacancy, applied or not; no status moves | `204` |
+| `POST /vacancies/:id/apply` | The user applied: `APPLIED`, then `status` if given (a pipeline one), with `salaryInApplication`, `usedTailoredResume`, `sentCoverLetter`, `comment` ([ADR-0044](decisions/0044-writes-on-the-vacancy-answer-204.md)) | `204`; already in the pipeline → `422`; one transaction |
+| `PATCH /vacancies/:id` | Edit what applying wrote: salary (`null` or blank clears), CV, letter; a non-blank `comment` is added | `204` |
 | `POST /vacancies/unavailable` | Closed postings (1–100, `{ id, reason }`): a row still in the queue → `UNAVAILABLE`, `reason` a comment; any other skipped ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)) | `200 { moved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/tags` | Add and remove tags by name (1–10, `{ vacancyId, add?, remove? }`): a new name creates the tag, an unknown one in `remove` is ignored ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) | `204`; one transaction |
 | `GET /tags` | The user's tags, by name | `200 { id, name, tone, vacancyCount }[]` |
 | `POST /tags` | Create a tag: `name`, optional `tone` | `201 { id, name, tone }` |
 | `PATCH /tags/:id` | Rename, change the tone | `200 { id, name, tone }` |
 | `DELETE /tags/:id` | Delete, off its vacancies too | `204` |
-| `POST /applications` | Record an application on a vacancy by id | `201` + `Location`, `{ application, resolution, vacancyCreated }` |
-| `GET /applications` | The pipeline: `status`, `state` (`active` \| `timedOut`), `search`, `sameCompanyAs` | items with `appliedAt`, `timedOut`, `tags`, `comments`, `companyMatchCount` |
-| `GET /applications/:id` | One application | `404` if not in the pipeline |
-| `PATCH /applications/:id` | Edit salary / CV / letter, append a comment | the application |
+| `GET /applications` | The pipeline, read-only: `status`, `state` (`active` \| `timedOut`), `search`, `sameCompanyAs` | items with `appliedAt`, `timedOut`, `tags`, `comments`, `companyMatchCount` |
 | `GET /stats` | The dashboard's counts | the fields: [ADR-0031](decisions/0031-stats-endpoint.md) |
 
 **Errors.** A `DomainError` is `{ statusCode, error: "<ErrorName>", message }`, `422`
@@ -87,15 +86,14 @@ query that finds nothing (`getById`) answers `null` and the controller sends Nes
 >   workflows (outside the repo) and `apps/api/test/vacancies.e2e.spec.ts`.
 > - A path, the prefix or the version → `apps/web/src/lib/api.ts` (`API_BASE`), the
 >   features' `api.ts`, the MSW handlers, the api e2e specs.
-> - `POST /applications`' envelope → `recordApplicationResponseSchema` in
->   `apps/web/src/lib/applications/types.ts`, `useVacancyRows.ts`.
+> - A write under `/vacancies` answering a body again → its web caller would parse it;
+>   today they take a toast's title and company from the mutation's variables
+>   ([ADR-0044](decisions/0044-writes-on-the-vacancy-answer-204.md)).
 > - A status code → the api e2e assertions, [ADR-0005](decisions/0005-analyze-once.md).
 > - A list-item field → the core type and select, **and** the web schema, by hand
 >   ([ADR-0012](decisions/0012-web-hand-written-contract.md)). The field reaches MCP
 >   too. A *derived* field (`companyMatchCount`, `hasAnalysis`, `hasText`) is derived
->   by the list endpoint only; the MSW fake derives them as core does. Until
->   `PATCH /applications/:id` answers `204`, `applicationListItemSchema` keeps
->   `companyMatchCount` `.optional()`: that response carries none.
+>   by the list endpoint only; the MSW fake derives them as core does.
 > - `/health`'s path → the `api` healthcheck in `docker-compose.yml`.
 > - What `total` means → every table's count and the MCP list tools.
 > - A field the DTO does not declare is stripped (`whitelist`): a new query param needs

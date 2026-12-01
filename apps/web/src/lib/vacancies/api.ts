@@ -1,4 +1,5 @@
 import { API_BASE, apiFetch, type CursorPage, errorMessage, parseResponse } from '@/lib/api';
+import type { ApplyDetails, UpdateApplicationInput } from '@/lib/applications/types';
 import {
   type Recommendation,
   type VacancyDetail,
@@ -82,5 +83,37 @@ export async function addComment(id: number, body: string): Promise<void> {
   });
   if (!res.ok) {
     throw await errorMessage(res, `Failed to add the comment: HTTP ${res.status}`);
+  }
+}
+
+/** The user applied: APPLIED with the dialog's fields, a blank one left out; 204, the
+ * caller refetches. */
+export async function recordApplication(id: number, details: ApplyDetails): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/vacancies/${id}/apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      salaryInApplication: details.salary || undefined,
+      usedTailoredResume: details.usedTailoredResume,
+      sentCoverLetter: details.sentCoverLetter,
+      comment: details.comment || undefined,
+    }),
+  });
+  if (!res.ok) {
+    // The server's own words where it has them: a refusal like "already has an
+    // application" is the whole answer, and the row shows this line.
+    throw await errorMessage(res, `Failed to record application: HTTP ${res.status}`);
+  }
+}
+
+/** The apply dialog's fields, edited; 204, the caller refetches. */
+export async function updateApplication(id: number, input: UpdateApplicationInput): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/vacancies/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw await errorMessage(res, `Edit application failed: HTTP ${res.status}`);
   }
 }

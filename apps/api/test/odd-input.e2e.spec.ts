@@ -27,8 +27,8 @@ const ENTRY = {
 const ID_ROUTES = [
   ['get', '/api/v1/vacancies/:id', undefined],
   ['patch', '/api/v1/vacancies/:id/status', { status: 'SAVED_FOR_LATER' }],
-  ['get', '/api/v1/applications/:id', undefined],
-  ['patch', '/api/v1/applications/:id', {}],
+  ['patch', '/api/v1/vacancies/:id', {}],
+  ['post', '/api/v1/vacancies/:id/apply', {}],
   ['patch', '/api/v1/tags/:id', { name: 'Renamed' }],
   ['delete', '/api/v1/tags/:id', undefined],
 ] as const;
@@ -89,11 +89,6 @@ describe('Odd input on REST (e2e)', () => {
         'id in POST /vacancies/unavailable',
         (id) => api.post('/api/v1/vacancies/unavailable').send({ items: [{ id, reason: 'Gone' }] }),
         200,
-      ],
-      [
-        'vacancyId in POST /applications',
-        (vacancyId) => api.post('/api/v1/applications').send({ vacancyId }),
-        404,
       ],
       [
         'ids in GET /vacancies/batch',

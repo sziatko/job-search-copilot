@@ -74,31 +74,17 @@ export const applicationListItemSchema = z.object({
   matchScore: z.number().nullable(),
   tags: z.array(tagRefSchema),
   /** How many vacancies (core's SAME_COMPANY_STATUSES) share this row's company —
-   * derived by the list endpoint only, so optional: the PATCH / POST responses parse through this schema
-   * too and carry none (the /vacancies schema's trap, ADR-0025). */
-  companyMatchCount: z.number().optional(),
+   * derived by the list endpoint (ADR-0025), the only response this schema parses. */
+  companyMatchCount: z.number(),
 });
 export type ApplicationListItem = z.infer<typeof applicationListItemSchema>;
 
 export const applicationPageSchema = cursorPageSchema(applicationListItemSchema);
 
-export const recordApplicationResponseSchema = z.object({
-  application: applicationListItemSchema,
-});
-export type RecordApplicationResponse = z.infer<typeof recordApplicationResponseSchema>;
-
-/** PATCH /applications/:id. Absent = untouched; null or blank clears. A non-blank
+/** PATCH /vacancies/:id. Absent = untouched; null or blank clears. A non-blank
  * `comment` is added as a new USER comment. */
 export interface UpdateApplicationInput {
   salaryInApplication?: string | null;
-  usedTailoredResume?: boolean;
-  sentCoverLetter?: boolean;
-  comment?: string;
-}
-
-export interface RecordApplicationInput {
-  vacancyId: number;
-  salaryInApplication?: string;
   usedTailoredResume?: boolean;
   sentCoverLetter?: boolean;
   comment?: string;

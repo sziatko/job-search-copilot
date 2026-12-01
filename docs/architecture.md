@@ -146,7 +146,7 @@ apps/web  useVacancyRows()  (TanStack Query)
 **User records an application**:
 
 ```
-apps/web  ApplyDialog "mark as applied"  →  POST /api/v1/applications { vacancyId, ... }
+apps/web  ApplyDialog "mark as applied"  →  POST /api/v1/vacancies/:id/apply { salaryInApplication?, ... }
 apps/mcp  record_application { company, title, ... }
   → ApplicationService.record()   (packages/core, one transaction)
       → resolve the vacancy: link by id / by applyUrl / to a unique (company,title)
@@ -155,7 +155,7 @@ apps/mcp  record_application { company, title, ... }
       → writeStatus(APPLIED), then writeStatus(status) if recorded further along
         (each a StatusChange row + the status / statusChangedAt cache)
       → set salary / tailored-CV and cover-letter flags; add the comment as a USER Comment
-  → returns { application, resolution, vacancyCreated }   (the vacancy, as /applications reads it)
+  → REST answers 204 (the web refetches); MCP gets { application, resolution, vacancyCreated }
 ```
 
 Both transports call the same core service methods; there is no business logic in

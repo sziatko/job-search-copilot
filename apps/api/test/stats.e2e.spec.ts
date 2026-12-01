@@ -36,7 +36,7 @@ describe('Stats (e2e)', () => {
       .expect(200);
     const created = await analysedVacancy(api.userId, { applyUrl: 'https://acme.com/jobs/1' });
     const id = created.id;
-    await api.post('/api/v1/applications').send({ vacancyId: id }).expect(201);
+    await api.post(`/api/v1/vacancies/${id}/apply`).send({}).expect(204);
     for (const status of ['ACTION_NEEDED', 'REJECTED']) {
       await api.patch(`/api/v1/vacancies/${id}/status`).send({ status }).expect(204);
     }

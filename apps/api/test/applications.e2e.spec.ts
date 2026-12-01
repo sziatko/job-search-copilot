@@ -40,56 +40,77 @@ describe('Applications (e2e)', () => {
     await prisma.$disconnect();
   });
 
-  describe('POST /api/v1/applications', () => {
-    it('records an application (201 + Location) on the vacancy, and moves it to APPLIED', async () => {
+  /** Applies through the vacancy's route → its id; the 204 carries no body. */
+  async function apply(vacancyId: number, extra: Record<string, unknown> = {}): Promise<number> {
+    await api.post(`/api/v1/vacancies/${vacancyId}/apply`).send(extra).expect(204);
+    return vacancyId;
+  }
+
+  /** The pipeline row, read the way the web reads it: the list, found by id. */
+  async function readApplication(id: number) {
+    const { body } = await api.get(`/api/v1/applications?search=${id}`).expect(200);
+    expect(body.items).toHaveLength(1);
+    return body.items[0];
+  }
+
+  describe('POST /api/v1/vacancies/:id/apply', () => {
+    it('204, no body; the vacancy is APPLIED with what the dialog wrote', async () => {
       const vacancyId = await seedVacancy();
 
       const res = await api
-        .post('/api/v1/applications')
+        .post(`/api/v1/vacancies/${vacancyId}/apply`)
         .send({
-          vacancyId,
           salaryInApplication: '150 PLN/h',
           usedTailoredResume: true,
           sentCoverLetter: true,
           comment: 'Adapted CV.',
         })
-        .expect(201);
+        .expect(204);
+      expect(res.text).toBe('');
 
-      expect(res.body.resolution).toBe('linked-by-id');
-      expect(res.body.vacancyCreated).toBe(false);
-      expect(res.body.application.company).toBe('Acme');
-      expect(res.body.application.matchScore).toBe(80);
-      expect(res.body.application.salaryInApplication).toBe('150 PLN/h');
-      expect(res.body.application.sentCoverLetter).toBe(true);
-      expect(res.body.application.id).toBe(vacancyId);
-      expect(res.body.application.appliedAt).toBe(res.body.application.statusChangedAt);
-      expect(notes(res.body.application)).toEqual([ANALYZED, ['USER', 'Adapted CV.']]);
-      expect(res.headers.location).toBe(`/api/v1/applications/${res.body.application.id}`);
+      const application = await readApplication(vacancyId);
+      expect(application).toMatchObject({
+        id: vacancyId,
+        status: 'APPLIED',
+        company: 'Acme',
+        matchScore: 80,
+        salaryInApplication: '150 PLN/h',
+        usedTailoredResume: true,
+        sentCoverLetter: true,
+      });
+      expect(application.appliedAt).toBe(application.statusChangedAt);
+      expect(notes(application)).toEqual([ANALYZED, ['USER', 'Adapted CV.']]);
+    });
 
-      const vacancy = await api.get(`/api/v1/vacancies/${vacancyId}`).expect(200);
-      expect(vacancy.body.status).toBe('APPLIED');
+    it('moves on to `status` when given', async () => {
+      const vacancyId = await apply(await seedVacancy(), { status: 'REJECTED' });
+      expect((await readApplication(vacancyId)).status).toBe('REJECTED');
     });
 
     it('422s for a vacancy already in the pipeline', async () => {
-      const vacancyId = await seedVacancy();
-      await api.post('/api/v1/applications').send({ vacancyId }).expect(201);
-      await api.post('/api/v1/applications').send({ vacancyId }).expect(422);
+      const vacancyId = await apply(await seedVacancy());
+      await api.post(`/api/v1/vacancies/${vacancyId}/apply`).send({}).expect(422);
     });
 
     it('404s for an unknown vacancy id', async () => {
-      await api.post('/api/v1/applications').send({ vacancyId: 999_999 }).expect(404);
-    });
-
-    it('400s for a missing vacancyId', async () => {
-      await api.post('/api/v1/applications').send({}).expect(400);
+      await api.post('/api/v1/vacancies/999999/apply').send({}).expect(404);
     });
 
     it('400s for a status outside the pipeline', async () => {
       const vacancyId = await seedVacancy();
       for (const status of ['MAYBE', 'DECLINED']) {
-        await api.post('/api/v1/applications').send({ vacancyId, status }).expect(400);
+        await api.post(`/api/v1/vacancies/${vacancyId}/apply`).send({ status }).expect(400);
       }
     });
+  });
+
+  it.each([
+    ['post', '/api/v1/applications'],
+    ['get', '/api/v1/applications/1'],
+    ['patch', '/api/v1/applications/1'],
+    ['patch', '/api/v1/applications/1/status'],
+  ] as const)('%s %s is gone: /applications is read-only', async (method, path) => {
+    await api[method](path).send({}).expect(404);
   });
 
   describe('GET /api/v1/applications', () => {
@@ -97,8 +118,8 @@ describe('Applications (e2e)', () => {
       const a = await seedVacancy({ applyUrl: 'https://example.com/a', company: 'Acme' });
       const b = await seedVacancy({ applyUrl: 'https://example.com/b', company: 'Beta Corp' });
       await seedVacancy({ applyUrl: 'https://example.com/c', company: 'Not Applied' });
-      await api.post('/api/v1/applications').send({ vacancyId: a });
-      await api.post('/api/v1/applications').send({ vacancyId: b, status: 'REJECTED' });
+      await apply(a);
+      await apply(b, { status: 'REJECTED' });
 
       const all = await api.get('/api/v1/applications').expect(200);
       expect(all.body.total).toBe(2);
@@ -118,7 +139,7 @@ describe('Applications (e2e)', () => {
     it('carries the derived companyMatchCount, counted over every vacancy', async () => {
       const a = await seedVacancy({ company: 'Acme' });
       await seedVacancy({ company: 'Acme Polska' }); // not applied to — still counted
-      await api.post('/api/v1/applications').send({ vacancyId: a });
+      await apply(a);
 
       const res = await api.get('/api/v1/applications').expect(200);
       expect(res.body.items[0].companyMatchCount).toBe(2);
@@ -129,7 +150,7 @@ describe('Applications (e2e)', () => {
       const b = await seedVacancy({ company: 'Acme Polska' });
       const c = await seedVacancy({ company: 'Beta Corp' });
       for (const vacancyId of [a, b, c]) {
-        await api.post('/api/v1/applications').send({ vacancyId });
+        await apply(vacancyId);
       }
 
       const res = await api.get('/api/v1/applications?sameCompanyAs=acme%20polska').expect(200);
@@ -139,8 +160,8 @@ describe('Applications (e2e)', () => {
     it('filters by ?state=, flags timedOut, and pages by ?cursor=', async () => {
       const a = await seedVacancy({ applyUrl: 'https://example.com/a', company: 'Acme' });
       const b = await seedVacancy({ applyUrl: 'https://example.com/b', company: 'Beta Corp' });
-      await api.post('/api/v1/applications').send({ vacancyId: a });
-      await api.post('/api/v1/applications').send({ vacancyId: b });
+      await apply(a);
+      await apply(b);
       await prisma.vacancy.update({
         where: { id: a },
         data: { statusChangedAt: new Date(Date.now() - 40 * 86_400_000) },
@@ -167,41 +188,30 @@ describe('Applications (e2e)', () => {
     });
   });
 
-  describe('GET /api/v1/applications/:id', () => {
-    it('404s for an unknown id, and for a vacancy not in the pipeline', async () => {
-      await api.get('/api/v1/applications/999999').expect(404);
-      const vacancyId = await seedVacancy();
-      await api.get(`/api/v1/applications/${vacancyId}`).expect(404);
-    });
-  });
-
   // The pipeline moves through the one status route (phase 10); /applications reads it.
   describe('PATCH /api/v1/vacancies/:id/status on an application', () => {
     it('moves it; the applied date stays the journal APPLIED row', async () => {
-      const vacancyId = await seedVacancy();
-      const created = await api.post('/api/v1/applications').send({ vacancyId });
-      const id = created.body.application.id;
+      const id = await apply(await seedVacancy());
+      const applied = await readApplication(id);
       await api.patch(`/api/v1/vacancies/${id}/status`).send({ status: 'INTERVIEW' }).expect(204);
-      const { body } = await api.get(`/api/v1/applications/${id}`).expect(200);
+      const body = await readApplication(id);
       expect(body.status).toBe('INTERVIEW');
       expect(new Date(body.statusChangedAt).getTime()).toBeGreaterThanOrEqual(
-        new Date(created.body.application.statusChangedAt).getTime(),
+        new Date(applied.statusChangedAt).getTime(),
       );
-      expect(body.appliedAt).toBe(created.body.application.appliedAt);
+      expect(body.appliedAt).toBe(applied.appliedAt);
       expect(notes(body)).toEqual([ANALYZED]);
     });
 
     it('turns each comment into a dated USER comment, oldest first', async () => {
-      const vacancyId = await seedVacancy();
-      const created = await api.post('/api/v1/applications').send({ vacancyId });
-      const id = created.body.application.id;
+      const id = await apply(await seedVacancy());
       const move = (body: object) =>
         api.patch(`/api/v1/vacancies/${id}/status`).send(body).expect(204);
 
       await move({ status: 'ACTION_NEEDED', comment: 'Recruiter called.' });
       await move({ status: 'INTERVIEW', comment: 'Interview on 20.09.' });
       await move({ status: 'OFFER' });
-      const { body } = await api.get(`/api/v1/applications/${id}`).expect(200);
+      const body = await readApplication(id);
       expect(notes(body)).toEqual([
         ANALYZED,
         ['USER', 'Recruiter called.'],
@@ -210,70 +220,53 @@ describe('Applications (e2e)', () => {
       expect(typeof body.comments[1].createdAt).toBe('string');
     });
 
-    it('PATCH /applications/:id/status is gone', async () => {
-      const vacancyId = await seedVacancy();
-      await api.post('/api/v1/applications').send({ vacancyId }).expect(201);
-      await api
-        .patch(`/api/v1/applications/${vacancyId}/status`)
-        .send({ status: 'INTERVIEW' })
-        .expect(404);
-    });
-
     // Not statuses: the enum refuses them.
     it.each(['MAYBE', 'REPLIED', 'RECRUITER_SCREEN'])('400s for the status %s', async (status) => {
-      const vacancyId = await seedVacancy();
-      await api.post('/api/v1/applications').send({ vacancyId }).expect(201);
+      const vacancyId = await apply(await seedVacancy());
       await api.patch(`/api/v1/vacancies/${vacancyId}/status`).send({ status }).expect(400);
     });
   });
 
-  async function recordOne(extra: Record<string, unknown> = {}): Promise<number> {
-    const vacancyId = await seedVacancy();
-    const res = await api
-      .post('/api/v1/applications')
-      .send({ vacancyId, ...extra })
-      .expect(201);
-    return res.body.application.id as number;
-  }
-
-  describe('PATCH /api/v1/applications/:id', () => {
-    it('edits the given fields, leaves the rest, and adds the comment', async () => {
-      const id = await recordOne({ salaryInApplication: '100 PLN/h', comment: 'Old' });
+  describe('PATCH /api/v1/vacancies/:id', () => {
+    it('204; edits the given fields, leaves the rest, and adds the comment', async () => {
+      const id = await apply(await seedVacancy(), {
+        salaryInApplication: '100 PLN/h',
+        comment: 'Old',
+      });
 
       const res = await api
-        .patch(`/api/v1/applications/${id}`)
+        .patch(`/api/v1/vacancies/${id}`)
         .send({ usedTailoredResume: true, sentCoverLetter: true, comment: 'New', status: 'OFFER' })
-        .expect(200);
-      expect(res.body).toMatchObject({
+        .expect(204);
+      expect(res.text).toBe('');
+      const body = await readApplication(id);
+      expect(body).toMatchObject({
         salaryInApplication: '100 PLN/h',
         usedTailoredResume: true,
         sentCoverLetter: true,
         // not a field of this DTO — stripped by whitelist, so the status stays
         status: 'APPLIED',
       });
-      expect(notes(res.body)).toEqual([ANALYZED, ['USER', 'Old'], ['USER', 'New']]);
+      expect(notes(body)).toEqual([ANALYZED, ['USER', 'Old'], ['USER', 'New']]);
     });
 
     it('400s on a flag sent as null: it has no empty value to clear to', async () => {
-      const id = await recordOne();
-      await api.patch(`/api/v1/applications/${id}`).send({ usedTailoredResume: null }).expect(400);
-      await api.patch(`/api/v1/applications/${id}`).send({ sentCoverLetter: null }).expect(400);
+      const id = await apply(await seedVacancy());
+      await api.patch(`/api/v1/vacancies/${id}`).send({ usedTailoredResume: null }).expect(400);
+      await api.patch(`/api/v1/vacancies/${id}`).send({ sentCoverLetter: null }).expect(400);
     });
 
     it('clears a field sent as null', async () => {
-      const id = await recordOne({ salaryInApplication: '100 PLN/h' });
-      const res = await api
-        .patch(`/api/v1/applications/${id}`)
-        .send({ salaryInApplication: null })
-        .expect(200);
-      expect(res.body.salaryInApplication).toBeNull();
+      const id = await apply(await seedVacancy(), { salaryInApplication: '100 PLN/h' });
+      await api.patch(`/api/v1/vacancies/${id}`).send({ salaryInApplication: null }).expect(204);
+      expect((await readApplication(id)).salaryInApplication).toBeNull();
     });
 
     it('404s for an unknown id; 400s on a bad field', async () => {
-      await api.patch('/api/v1/applications/999999').send({ comment: 'x' }).expect(404);
-      const id = await recordOne();
-      await api.patch(`/api/v1/applications/${id}`).send({ usedTailoredResume: 'yes' }).expect(400);
-      await api.patch(`/api/v1/applications/${id}`).send({ sentCoverLetter: 'yes' }).expect(400);
+      await api.patch('/api/v1/vacancies/999999').send({ comment: 'x' }).expect(404);
+      const id = await apply(await seedVacancy());
+      await api.patch(`/api/v1/vacancies/${id}`).send({ usedTailoredResume: 'yes' }).expect(400);
+      await api.patch(`/api/v1/vacancies/${id}`).send({ sentCoverLetter: 'yes' }).expect(400);
     });
   });
 });

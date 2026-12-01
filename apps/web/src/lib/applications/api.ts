@@ -1,16 +1,11 @@
-import { API_BASE, apiFetch, type CursorPage, errorMessage, parseResponse } from '@/lib/api';
+import { API_BASE, apiFetch, type CursorPage, parseResponse } from '@/lib/api';
 import {
   type ApplicationListItem,
   type ApplicationStatusFilter,
-  applicationListItemSchema,
   applicationPageSchema,
-  type RecordApplicationInput,
-  type RecordApplicationResponse,
-  recordApplicationResponseSchema,
   STATUS_FILTER_ACTIVE,
   STATUS_FILTER_ALL,
   STATUS_FILTER_TIMEOUT,
-  type UpdateApplicationInput,
 } from './types';
 
 export type ApplicationPage = CursorPage<ApplicationListItem>;
@@ -46,35 +41,4 @@ export async function listApplicationsPage(
     throw new Error(`Failed to load applications: HTTP ${res.status}`);
   }
   return parseResponse(applicationPageSchema, await res.json(), 'Load applications');
-}
-
-export async function recordApplication(
-  input: RecordApplicationInput,
-): Promise<RecordApplicationResponse> {
-  const res = await apiFetch(`${API_BASE}/applications`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) {
-    // The server's own words where it has them: a refusal like "already has an
-    // application" is the whole answer, and the row shows this line.
-    throw await errorMessage(res, `Failed to record application: HTTP ${res.status}`);
-  }
-  return parseResponse(recordApplicationResponseSchema, await res.json(), 'Record application');
-}
-
-export async function updateApplication(
-  id: number,
-  input: UpdateApplicationInput,
-): Promise<ApplicationListItem> {
-  const res = await apiFetch(`${API_BASE}/applications/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) {
-    throw await errorMessage(res, `Edit application failed: HTTP ${res.status}`);
-  }
-  return parseResponse(applicationListItemSchema, await res.json(), 'Edit application');
 }

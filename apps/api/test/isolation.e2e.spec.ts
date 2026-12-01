@@ -38,7 +38,7 @@ describe('Isolation between users (e2e)', () => {
 
   it("404s B on A's vacancy and application, the reads and the writes, and leaves A's row as it was", async () => {
     const vacancy = await analysedVacancy(a.userId, { applyUrl: 'https://example.com/jobs/1' });
-    await a.post('/api/v1/applications').send({ vacancyId: vacancy.id }).expect(201);
+    await a.post(`/api/v1/vacancies/${vacancy.id}/apply`).send({}).expect(204);
     const before = (await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body;
 
     await b.get(`/api/v1/vacancies/${vacancy.id}`).expect(404);
@@ -46,8 +46,7 @@ describe('Isolation between users (e2e)', () => {
       .patch(`/api/v1/vacancies/${vacancy.id}/status`)
       .send({ status: 'DECLINED' })
       .expect(404);
-    await b.get(`/api/v1/applications/${vacancy.id}`).expect(404);
-    await b.patch(`/api/v1/applications/${vacancy.id}`).send({ comment: 'Mine.' }).expect(404);
+    await b.patch(`/api/v1/vacancies/${vacancy.id}`).send({ comment: 'Mine.' }).expect(404);
     await b.post(`/api/v1/vacancies/${vacancy.id}/comments`).send({ body: 'Mine.' }).expect(404);
 
     expect((await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body).toEqual(before);
@@ -73,7 +72,7 @@ describe('Isolation between users (e2e)', () => {
       .send({ items: [{ id, reason: 'Gone.' }] })
       .expect(200);
     expect(unavailable).toEqual({ moved: [], skipped: [id] });
-    await b.post('/api/v1/applications').send({ vacancyId: id }).expect(404);
+    await b.post(`/api/v1/vacancies/${id}/apply`).send({}).expect(404);
 
     const { body: row } = await a.get(`/api/v1/vacancies/${id}`).expect(200);
     expect(row).toMatchObject({ status: 'NEW', matchScore: null, comments: [] });
