@@ -908,7 +908,8 @@ describe('VacanciesPage / useVacancies', () => {
     expect(screen.getByText('Mark as applied')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Salary / rate'), '90 PLN/h');
-    await user.click(screen.getByLabelText('Used a tailored resume'));
+    // Checked by default: most applications go with a tailored resume.
+    expect(screen.getByLabelText('Used a tailored resume')).toBeChecked();
     await user.click(screen.getByLabelText('Sent a cover letter'));
     await user.type(screen.getByLabelText('Comment'), 'Adapted CV.');
     await user.click(screen.getByRole('button', { name: 'OK' }));
