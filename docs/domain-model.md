@@ -403,6 +403,6 @@ Added by hand in `--create-only` migrations — see
   > schema → `prisma migrate` wants to drop the extension and the GIN index;
   > company search falls back to a full scan.
 - **`fullText` stays on the row** (not a 1:1 side table): Postgres TOASTs large
-  `TEXT` out-of-line, and every read path except `getById` projects it out
+  `TEXT` out-of-line, and every read path except `getById` / `getMany` projects it out
   (`LIST_SELECT`), so queries that don't need it already don't pay for it. A side
   table would duplicate what TOAST does for free.

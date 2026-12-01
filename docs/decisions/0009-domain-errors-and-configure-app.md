@@ -19,7 +19,8 @@ suite that wires its own pipes drifts from production.
 - **MCP** — a tool catches a `DomainError` and returns an `isError` result; anything
   else re-throws.
 - **Not found** — a query (`getById`) answers `null` and the caller decides; a command
-  (a status move, an edit, a comment) throws `VacancyNotFoundError`.
+  (a status move, an edit, a comment) throws `VacancyNotFoundError`, and so does a batch
+  read that needs every id (`getMany`), naming the missing ones.
 - **`configureApp(app, config)`** (`apps/api/src/setup-app.ts`) is the one place that
   wires CORS, the prefix and versioning, the `ValidationPipe`, the filter, Swagger and
   the shutdown hooks. The entrypoint and the e2e `createTestApp()` both call it.

@@ -73,7 +73,7 @@ unless `STATUS_OF` in `domain-exception.filter.ts` says otherwise:
 `InvalidTagsError` (a blank or too long name, a vacancy over its limit of tags; more names
 in one request than that limit is already a `400`). A
 query that finds nothing (`getById`) answers `null` and the controller sends Nest's
-`404`; a command throws `VacancyNotFoundError`
+`404`; a command, and the batch read (`getMany`), throw `VacancyNotFoundError`
 ([ADR-0009](decisions/0009-domain-errors-and-configure-app.md)).
 
 **CORS** — one exact origin, `WEB_ORIGIN`, with credentials; it is also Better Auth's

@@ -552,7 +552,7 @@ describe('VacancyService', () => {
   });
 
   describe('getMany', () => {
-    it('returns each as getById does, fullText included, in ids order', async () => {
+    it('returns each as getById does, fullText included, in ids order, a repeat twice', async () => {
       const { vacancy } = await service.save(userId, input());
       const queuedId = await queued(1);
       const rows = await service.getMany(userId, [queuedId, vacancy.id]);
@@ -561,6 +561,7 @@ describe('VacancyService', () => {
         await service.getById(userId, vacancy.id),
       ]);
       expect(rows[1].fullText).toBe(FULL_TEXT);
+      expect(await service.getMany(userId, [queuedId, queuedId])).toHaveLength(2);
     });
 
     it("throws VacancyNotFoundError naming every unknown or another user's id", async () => {
