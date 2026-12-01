@@ -302,7 +302,17 @@ first.
 
 ### Dead code and unused exports
 
-Nothing finds them: Biome sees one file at a time. knip in CI, across the workspaces.
+Nothing finds them: Biome sees one file at a time. knip in CI, across the workspaces: a
+step in `verify`, so a `code` PR's `gate` fails on it. Not a fourth review, since a yes/no
+check costs no tokens in CI. One manual run in phase 10 found ten names exported but used
+only in their own file. What blocks it:
+
+- `knip@latest` crashed locally on Windows (an oxc-parser `ArrayBuffer` allocation);
+  `knip@5` ran. Try latest on CI's Linux first, before pinning anything.
+- False positives without a `knip.json`: the `e2e` entry points (run with `-c e2e`) and
+  the `.claude` submodule.
+- It sees no unused class members in `core`: a package other workspaces import counts
+  its whole API as used. A dead service method stays a grep, or a review finding.
 
 ### Migrations are not linted
 
