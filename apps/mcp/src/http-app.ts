@@ -9,7 +9,7 @@ import express from 'express';
 import { errors, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import { createServer } from './server';
 
-export interface HttpAppConfig {
+interface HttpAppConfig {
   /** MCP_PUBLIC_URL — this server's URL as clients call it: the tokens' `aud` (ADR-0035). */
   mcpUrl: string;
   /** The authorization server's issuer, `${BETTER_AUTH_URL}/api/auth`: the tokens' `iss`. */

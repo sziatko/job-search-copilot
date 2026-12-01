@@ -10,7 +10,7 @@ import {
 import { IsNestedItems } from '../../common/is-nested-items';
 import { IsRowId } from '../../common/row-id';
 
-export class MarkUnavailableItemDto {
+class MarkUnavailableItemDto {
   @IsRowId()
   id!: number;
 

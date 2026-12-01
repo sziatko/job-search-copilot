@@ -16,7 +16,7 @@ import { IsRowId } from '../../common/row-id';
 import { IsTagNames } from '../../tags/dto/tag-vacancies.dto';
 
 /** One analysis in `POST /vacancies/analysis`. */
-export class SubmitAnalysisItemDto {
+class SubmitAnalysisItemDto {
   @IsRowId()
   id!: number;
 

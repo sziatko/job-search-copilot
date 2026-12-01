@@ -4,7 +4,7 @@ import { AnalysedNotNewError, SameStatusError } from './errors';
 
 /** The statuses before the pipeline: the analysis queue (NEW), the user's triage, and
  * FILTERED_OUT. A repeat of one carries no event, so writeStatus refuses it (ADR-0029). */
-export const TRIAGE_STATUSES = [
+const TRIAGE_STATUSES = [
   'NEW',
   'NOT_REVIEWED',
   'SAVED_FOR_LATER',

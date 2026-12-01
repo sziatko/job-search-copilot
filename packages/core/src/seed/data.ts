@@ -11,12 +11,12 @@ import type { Recommendation, TagTone, VacancyStatus } from '@prisma/client';
  * `ApplicationService.record`, a later pipeline move through its `updateStatus` (`note`
  * an AGENT comment), a triage move through `VacancyService.updateStatus` (`note` a USER
  * comment). */
-export interface SeedMove {
+interface SeedMove {
   to: VacancyStatus;
   note?: string;
 }
 
-export interface SeedTag {
+interface SeedTag {
   name: string;
   tone: TagTone;
 }
