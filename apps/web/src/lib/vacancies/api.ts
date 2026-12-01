@@ -1,11 +1,11 @@
 import { API_BASE, apiFetch, type CursorPage, errorMessage, parseResponse } from '@/lib/api';
+import type { ApplyDetails, UpdateApplicationInput } from '@/lib/applications/types';
 import {
   type Recommendation,
   type VacancyDetail,
   type VacancyListItem,
   type VacancyStatus,
   vacancyDetailSchema,
-  vacancyListItemSchema,
   vacancyPageSchema,
 } from './types';
 
@@ -47,12 +47,13 @@ export async function listVacanciesPage(
   return parseResponse(vacancyPageSchema, await res.json(), 'Load vacancies');
 }
 
-/** `comment`, when given, lands as a USER comment with the move. */
+/** Any status, triage or pipeline. `comment`, when given, lands as a USER comment with
+ * the move; 204, the caller refetches. */
 export async function updateVacancyStatus(
   id: number,
   status: VacancyStatus,
   comment?: string,
-): Promise<VacancyListItem> {
+): Promise<void> {
   const res = await apiFetch(`${API_BASE}/vacancies/${id}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -61,9 +62,6 @@ export async function updateVacancyStatus(
   if (!res.ok) {
     throw new Error(`Failed to update vacancy ${id}: HTTP ${res.status}`);
   }
-  // The PATCH endpoint returns the full record (including fullText); the schema
-  // keeps only the list-item fields the UI uses and validates their shape.
-  return parseResponse(vacancyListItemSchema, await res.json(), 'Update vacancy');
 }
 
 /** One vacancy, whole; null for an id the server does not know. */
@@ -76,18 +74,46 @@ export async function getVacancy(id: number): Promise<VacancyDetail | null> {
   return parseResponse(vacancyDetailSchema, await res.json(), 'Load vacancy');
 }
 
-/**
- * Adds a USER comment through `PATCH /applications/:id` — core's `update` takes any
- * vacancy, applied or not. The body is not parsed: it is the application shape, whose
- * schema refuses a triage status, and the caller refetches the vacancy anyway.
- */
-export async function addComment(id: number, comment: string): Promise<void> {
-  const res = await apiFetch(`${API_BASE}/applications/${id}`, {
-    method: 'PATCH',
+/** Adds a USER comment to any vacancy, applied or not; 204, the caller refetches. */
+export async function addComment(id: number, body: string): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/vacancies/${id}/comments`, {
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ comment }),
+    body: JSON.stringify({ body }),
   });
   if (!res.ok) {
     throw await errorMessage(res, `Failed to add the comment: HTTP ${res.status}`);
+  }
+}
+
+/** The user applied: APPLIED with the dialog's fields, a blank one left out; 204, the
+ * caller refetches. */
+export async function recordApplication(id: number, details: ApplyDetails): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/vacancies/${id}/apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      salaryInApplication: details.salary || undefined,
+      usedTailoredResume: details.usedTailoredResume,
+      sentCoverLetter: details.sentCoverLetter,
+      comment: details.comment || undefined,
+    }),
+  });
+  if (!res.ok) {
+    // The server's own words where it has them: a refusal like "already has an
+    // application" is the whole answer, and the row shows this line.
+    throw await errorMessage(res, `Failed to record application: HTTP ${res.status}`);
+  }
+}
+
+/** The apply dialog's fields, edited; 204, the caller refetches. */
+export async function updateApplication(id: number, input: UpdateApplicationInput): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/vacancies/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw await errorMessage(res, `Edit application failed: HTTP ${res.status}`);
   }
 }

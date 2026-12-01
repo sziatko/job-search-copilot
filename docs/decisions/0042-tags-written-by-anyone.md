@@ -39,7 +39,8 @@ tag and another user's vacancy cannot exist at the database level.
 ## Consequences
 - Invariant 3 is not touched: a tag is neither `status` nor `recommendation`, and writing one
   moves neither, nor the status log.
-- Existing vacancies are not tagged by anything; `Vacancy.source` and intake do not change.
+- Existing vacancies are not tagged by anything; `Vacancy.source` does not change. Intake
+  takes `tags` too, put on the vacancies it created only (who brought them).
 - A new machine name is `GREY`, and a tag the user renamed comes back under its old name
   if a machine repeats it. The way round is the skill's rule: take names from `list_tags`.
 - Rename, tone and delete are not in MCP: an LLM does not rebuild the user's tags.
@@ -59,7 +60,7 @@ tag and another user's vacancy cannot exist at the database level.
 - `normalizeTagKey`'s output is stored as `nameKey`: changing it leaves every stored key in
   the old shape and needs a backfill.
 - A read that lists a vacancy shows `tags` through `VACANCY_TAGS`; a `select` without it drops
-  the chips, the status-change response included (the row is replaced by the answer).
+  the chips.
 - `forUser`'s `OWNED` table is what scopes `Tag` and `VacancyTag`: a new operation on them
   goes there first.
 

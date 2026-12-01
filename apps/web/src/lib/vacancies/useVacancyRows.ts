@@ -1,25 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { toast } from 'sonner';
-import { recordApplication } from '@/lib/applications/api';
 import { type ApplyDetails, isPipelineStatus } from '@/lib/applications/types';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import { writeVacancyTags } from '@/lib/tags/api';
 import { type TagRef, withTagWrite } from '@/lib/tags/types';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
-import { updateVacancyStatus, type VacancyPage } from './api';
-import { toastMoved } from './constants';
-import { type RowAction, VACANCY_ACTION, type VacancyListItem } from './types';
+import { recordApplication, updateVacancyStatus, type VacancyPage } from './api';
+import { toastDone, toastMoved } from './constants';
+import { type RowAction, type RowRef, VACANCY_ACTION, type VacancyListItem } from './types';
 
-interface PendingVacancy {
-  id: number;
-  company: string;
-  title: string;
-}
-
-interface ActionChange {
-  id: number;
+interface ActionChange extends RowRef {
   status: RowAction;
   comment?: string;
 }
@@ -52,9 +43,9 @@ export function useVacancyRows(
   const loading = query.isPending;
   const loadError = query.error ? query.error.message : null;
 
-  const [pendingDecline, setPendingDecline] = useState<PendingVacancy | null>(null);
-  const [pendingSave, setPendingSave] = useState<PendingVacancy | null>(null);
-  const [pendingApply, setPendingApply] = useState<PendingVacancy | null>(null);
+  const [pendingDecline, setPendingDecline] = useState<RowRef | null>(null);
+  const [pendingSave, setPendingSave] = useState<RowRef | null>(null);
+  const [pendingApply, setPendingApply] = useState<RowRef | null>(null);
   const [pendingTag, setPendingTag] = useState<VacancyListItem | null>(null);
 
   const actionMutation = useMutation({
@@ -64,7 +55,7 @@ export function useVacancyRows(
       patch: (item, { status }) => ({ ...item, status }),
       invalidates: staleAfter.statusWrite,
     }),
-    onSuccess: (item) => toastMoved(item.status, item),
+    onSuccess: (_, change) => toastMoved(change.status, change),
   });
 
   function requestActionChange(id: number, status: RowAction) {
@@ -87,18 +78,18 @@ export function useVacancyRows(
       setPendingApply({ id, company: item.company, title: item.title });
       return;
     }
-    actionMutation.mutate({ id, status });
+    actionMutation.mutate({ id, company: item.company, title: item.title, status });
   }
 
   function confirmDecline() {
     if (!pendingDecline) return;
-    actionMutation.mutate({ id: pendingDecline.id, status: VACANCY_ACTION.DECLINED });
+    actionMutation.mutate({ ...pendingDecline, status: VACANCY_ACTION.DECLINED });
     setPendingDecline(null);
   }
 
   function confirmSave(comment: string | undefined) {
     if (!pendingSave) return;
-    actionMutation.mutate({ id: pendingSave.id, status: VACANCY_ACTION.SAVED_FOR_LATER, comment });
+    actionMutation.mutate({ ...pendingSave, status: VACANCY_ACTION.SAVED_FOR_LATER, comment });
     setPendingSave(null);
   }
 
@@ -107,26 +98,20 @@ export function useVacancyRows(
   // does not call updateVacancyStatus.
   const applyMutation = useMutation({
     ...rowMutation({
-      mutationFn: ({ id, details }: { id: number; details: ApplyDetails }) =>
-        recordApplication({
-          vacancyId: id,
-          salaryInApplication: details.salary || undefined,
-          usedTailoredResume: details.usedTailoredResume,
-          sentCoverLetter: details.sentCoverLetter,
-          comment: details.comment || undefined,
-        }),
+      mutationFn: ({ id, details }: RowRef & { details: ApplyDetails }) =>
+        recordApplication(id, details),
       patch: (item) => ({ ...item, status: VACANCY_ACTION.APPLIED }),
       invalidates: staleAfter.statusWrite,
     }),
     // Here, not at the call site: the dialog unmounts the moment it is confirmed, so a
     // `toast.success` next to `mutate()` would announce success before the server
     // answered — even when the answer is a 422.
-    onSuccess: () => toast.success('Application submitted!'),
+    onSuccess: (_, applied) => toastDone('Application submitted!', applied),
   });
 
   function confirmApply(details: ApplyDetails) {
     if (!pendingApply) return;
-    applyMutation.mutate({ id: pendingApply.id, details });
+    applyMutation.mutate({ ...pendingApply, details });
     setPendingApply(null);
   }
 

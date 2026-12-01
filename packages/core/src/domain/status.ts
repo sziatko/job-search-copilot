@@ -4,7 +4,7 @@ import { AnalysedNotNewError, SameStatusError } from './errors';
 
 /** The statuses before the pipeline: the analysis queue (NEW), the user's triage, and
  * FILTERED_OUT. A repeat of one carries no event, so writeStatus refuses it (ADR-0029). */
-export const TRIAGE_STATUSES = [
+const TRIAGE_STATUSES = [
   'NEW',
   'NOT_REVIEWED',
   'SAVED_FOR_LATER',
@@ -80,8 +80,8 @@ export function commentOn(
 
 /** A new vacancy's journal: NEW (the column's default), dated `at` along with
  * `statusChangedAt` — every path, so every journal starts with the date the vacancy came
- * in (ADR-0033). Explicit, not `now()`: `record` takes `at` before it creates a
- * placeholder, and its APPLIED dated `at` must not sort before this row. */
+ * in (ADR-0033). Explicit, not `now()`: a caller that journals more moves in the same
+ * transaction dates them `at` too, and none may sort before this row. */
 export function firstStatus(at: Date) {
   return {
     statusChangedAt: at,

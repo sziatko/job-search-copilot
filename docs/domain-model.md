@@ -21,7 +21,7 @@ Source of truth: [`packages/core/prisma/schema.prisma`](../packages/core/prisma/
 | **journal** | `StatusChange`, one row per status move, of which `status` on the vacancy is the cache — [`StatusChange`](#statuschange). |
 | **event** | A pipeline status written again, such as a second interview round: journaled, while a triage repeat is refused — [`StatusChange`](#statuschange). |
 | **timeout** | An open pipeline status with no move for 30 days, derived and never stored — [`StatusChange`](#statuschange). |
-| **placeholder** | A vacancy `record_application` created because no match existed: no posting text, no analysis — [Applications](#applications-the-pipeline-view). |
+| **placeholder** | A vacancy `record_application` created, before ADR-0045, because no match existed: no posting text, no analysis — [Applications](#applications-the-pipeline-view). |
 | **comment source** | Who wrote a note on a vacancy: `ANALYZER`, `USER` or `AGENT` (an agent acting for the user) — [`Comment`](#comment). |
 | **context** | The statuses one web page lists (`STATUS_CONTEXT`), which `ALL` in its filter means rather than the whole table — [the statuses](#two-independent-axes-recommendation-vs-status). |
 | **tag** | A free mark on a vacancy, a name and a tone, written by the user or a machine, outside both axes — [`Tag`](#tag). |
@@ -53,7 +53,7 @@ pipeline.
 | `comments` | `Comment[]` | Every note on the vacancy: [`Comment`](#comment). |
 | `status` | `VacancyStatus` enum, default `NEW` | **The user's call**, a cache of the latest [`StatusChange`](#statuschange). |
 | `statusChangedAt` | `DateTime @default(now())` | The latest `StatusChange`'s date: the last move. |
-| `salaryInApplication` | `String?` | Free text ("150 PLN/h"), entered when applying. |
+| `salaryInApplication` | `String?` | Free text ("90 PLN/h"), entered when applying. |
 | `usedTailoredResume` | `Boolean @default(false)` | Entered when applying. |
 | `sentCoverLetter` | `Boolean @default(false)` | Entered when applying. |
 | `statusChanges` | `StatusChange[]` | The journal — see below. |
@@ -96,16 +96,16 @@ The statuses — triage (`TRIAGE_STATUSES` in `status.ts`), then the pipeline
   a domain with a site rule keeps the param that *is* the vacancy id — Indeed is stored as
   `<locale>.indeed.com/viewjob?jk=…`, locale and all. The raw listing URL is not kept.
   → [ADR-0023](decisions/0023-canonical-applyurl.md)
-- **`companyKey` / `titleKey`** — intake's second match, and `record()` /
-  `updateStatusByVacancy`'s lookup: `normalizeCompanyKey` / `normalizeTitleKey`
+- **`companyKey` / `titleKey`** — `record()` / `updateStatusByVacancy`'s lookup by
+  name (intake matches by url only): `normalizeCompanyKey` / `normalizeTitleKey`
   (`identity.ts` — lowercase, punctuation collapsed, company legal suffixes stripped).
-  Written on every create (intake, `save()`, `record()` — `matchKeys`); `null` only when
+  Written on every create (intake, `save()` — `matchKeys`); `null` only when
   the name normalizes to nothing (`—`), and such a row is matched by url only. Not
   `companyGroupKey()` — ADR-0032's company identity, which also drops places and notes, and
   is not stored (`identity.ts` says why the two differ).
 - **`source`** — free text, so a new source needs no migration; `null` on rows from
-  `save()` and `record()`.
-- **`fullText`** — `null` on intake without text and on a placeholder. Text too short to be
+  `save()` and on placeholders.
+- **`fullText`** — `null` after intake until `saveTexts` writes it, and on a placeholder. Text too short to be
   a posting is stored as `null` on every path (`posting-text.ts`). A list item carries
   `hasText` (`fullText !== null`, derived) and `list({ hasText })` filters on it. It can be
   large, and is kept on the row, not a side table:
@@ -158,7 +158,8 @@ FILTERED_OUT ◀── analysis SKIP, or the user   (its page: any /vacancies ac
 ```
 
 `NEW`'s only exits: an analysis (by the rule), or the user's `FILTERED_OUT`. A
-placeholder (`record()`) is journaled `NEW` → `APPLIED` without passing `NOT_REVIEWED`.
+vacancy applied to before its analysis (and a placeholder) is journaled `NEW` → `APPLIED`
+without passing `NOT_REVIEWED`.
 
 Each page has its own statuses, its **context** (`STATUS_CONTEXT` in the web's
 `vacancies/types.ts`), and `ALL` in a page's status filter means them, never the whole
@@ -249,19 +250,19 @@ scope, the pipeline, is the page's context).
 `ApplicationService` is `/applications`' view of the same rows, not a second status
 zone: its `id` is the vacancy's, and applying moves the vacancy's own `status`.
 
-- **`list` / `getById`** see only the pipeline. `list` orders by
+- **`list`** sees only the pipeline. `list` orders by
   `statusChangedAt desc, id desc` — a fresh application tops the list; a comment or
   an edit does not reorder.
-- **Record-or-link** (`record`, one transaction): link by `vacancyId` (web), or (MCP) to
+- **Record** (`record`, one transaction): link by `vacancyId` (web), or (MCP) to
   the vacancy with the passed `applyUrl`, else a unique `(companyKey, titleKey)` match —
-  intake's match, an unknown url falling through to the name; zero matches → **create** a
-  placeholder `Vacancy` (`fullText` `null`, no analysis and no `ANALYZER` comment — the
-  analyzer may score it later); more than one → `AmbiguousVacancyMatchError`. Every vacancy is a candidate, the `NEW` and
+  an unknown url falling through to the name; zero matches →
+  `VacancyNotFoundError`, nothing written — it **never creates** a vacancy (placeholders
+  created before stay); more than one → `AmbiguousVacancyMatchError`. Every vacancy is a candidate, the `NEW` and
   `FILTERED_OUT` ones included. A vacancy already in the pipeline →
   `AlreadyAppliedError`; one set back to triage can be applied to again. Then
   `writeStatus(APPLIED)` — and `writeStatus(status)` when the caller records it further
   along, so the applied date is journaled either way — and salary / CV / letter / comment.
-  [ADR-0019](decisions/0019-record-or-create-vacancy.md).
+  [ADR-0045](decisions/0045-record-finds-never-creates.md).
 - **`updateStatus` / `updateStatusByVacancy`** move a vacancy to any status (the MCP
   `update_vacancy_status`). `updateStatus` takes any vacancy by id;
   `updateStatusByVacancy` matches `(companyKey, titleKey)`, as `record` does, **among the
@@ -272,7 +273,7 @@ zone: its `id` is the vacancy's, and applying moves the vacancy's own `status`.
   `tracker://` key still matches) — how an email's posting link finds its application.
 - **`update`** edits salary / CV / letter and appends a comment in the caller's source.
 - **`addComment`** appends a dated comment to any vacancy, no status move (the MCP
-  `add_comment`).
+  `add_comment`, `POST /vacancies/:id/comments`).
 
 > **What this constrains — breaks if you change it**
 > - Adding a field `/applications` needs → `APPLICATION_SELECT` + `flatten()` in
@@ -321,13 +322,21 @@ Why: [ADR-0042](decisions/0042-tags-written-by-anyone.md).
 How a posting enters `Vacancy` before any analysis — `VacancyIntakeService`
 (`vacancy-intake.service.ts`), [ADR-0033](decisions/0033-unscored-vacancies-in-one-table.md).
 
-- An entry needs an http(s) `url`, a `company` and a `title`; `source` and `fullText`
-  are optional. Without the three it is skipped (batch) or an
-  `InvalidIntakeEntryError` (one).
-- Match by `applyUrl` (normalized), else by `(companyKey, titleKey)`, the oldest row.
-- A miss creates the vacancy in `NEW` (`firstStatus`), with `source` and `fullText` when
-  given. A hit only gets the text it lacked — never a status, a source or an analysis.
-- It reports `{ new }`, nothing else.
+- An entry needs an http(s) `applyUrl`, a `company` and a `title`; `source` is optional.
+  Without the three it is an `InvalidIntakeEntryError`, in a batch naming the entry's
+  index and writing nothing.
+- Match by `applyUrl` (normalized) only: a match by name would take another posting with
+  the same company and title for this one. A role reposted under a new link is a second
+  vacancy.
+- A miss creates the vacancy in `NEW` (`firstStatus`), with `source`, without text:
+  `outcome: 'created'`. A hit is left untouched — never a status, a source, a text or an
+  analysis: `outcome: 'duplicate'`. Both answer the `id` and `needsText` (no
+  text after the call). A batch answers one result per entry, in order, in one
+  transaction, so a posting twice is a duplicate of itself the second time.
+- `tags` go on the vacancies the call created only: who brought a posting tags it.
+- The text comes after, by id: `saveTexts` (`POST /vacancies/text`), up to
+  `POSTING_TEXTS_MAX`. A text under `MIN_TEXT_LENGTH` (a captcha page), a row that has
+  text, an unknown or another user's id is skipped; no status moves.
 
 ## Analyze-once
 
@@ -337,8 +346,7 @@ once". `save()` and `submitAnalysis()` write it through `writeAnalysis`
 (`WHERE recommendation IS NULL`, which takes the row lock — a concurrent analysis waits,
 then finds the row analysed), then from `NEW` the rule's status through `writeStatus`,
 then the analysis and its `ANALYZER` comment. Any status but `NEW` is left as it is (a
-pipeline placeholder). There is no other writer: `record()` creates its placeholder
-unanalysed.
+vacancy applied to before its analysis). There is no other writer.
 
 - `save()`: *find by the user's `applyUrl`* — none → create it in `NEW` and write the analysis
   (`created: true`); found without an analysis (intake took it in) → attach this one,
@@ -395,6 +403,6 @@ Added by hand in `--create-only` migrations — see
   > schema → `prisma migrate` wants to drop the extension and the GIN index;
   > company search falls back to a full scan.
 - **`fullText` stays on the row** (not a 1:1 side table): Postgres TOASTs large
-  `TEXT` out-of-line, and every read path except `getById` projects it out
+  `TEXT` out-of-line, and every read path except `getById` / `getMany` projects it out
   (`LIST_SELECT`), so queries that don't need it already don't pay for it. A side
   table would duplicate what TOAST does for free.

@@ -102,19 +102,23 @@ export const vacancyListItemSchema = z.object({
   status: vacancyStatusSchema,
   tags: z.array(tagRefSchema),
   /** How many vacancies share this row's company. Derived by the list endpoint
-   * (ADR-0025), so it is **optional**: this schema also parses the PATCH
-   * .../status response, which returns a plain record with no derived field —
-   * requiring it here would fail every action change with "unexpected format". */
-  companyMatchCount: z.number().optional(),
-  /** Whether the vacancy has an analysis (`recommendation` set) — also derived, so
-   * optional for the same reason. Read it as "can a score be shown": `false`
-   * and `undefined` both mean no, so consumers must not treat `undefined` as analysed. */
-  hasAnalysis: z.boolean().optional(),
-  /** Whether the vacancy has posting text — derived too, so optional for the same reason;
-   * the PATCH response carries `fullText` itself. */
-  hasText: z.boolean().optional(),
+   * (ADR-0025). */
+  companyMatchCount: z.number(),
+  /** Whether the vacancy has an analysis (`recommendation` set) — also derived. Read it
+   * as "can a score be shown". */
+  hasAnalysis: z.boolean(),
+  /** Whether the vacancy has posting text — derived too. */
+  hasText: z.boolean(),
 });
 export type VacancyListItem = z.infer<typeof vacancyListItemSchema>;
+
+/** A row a write is about. Its title and company ride along for the toast: the write
+ * answers 204. */
+export interface RowRef {
+  id: number;
+  title: string;
+  company: string;
+}
 
 export const vacancyPageSchema = cursorPageSchema(vacancyListItemSchema);
 

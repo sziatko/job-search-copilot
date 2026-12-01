@@ -68,10 +68,9 @@ compared, or a `Company` entity the vacancies point to (bigger: intake, the MCP 
 
 ### Catch duplicates intake misses
 
-Many lately. Intake matches only by url, then by `(companyKey, titleKey)`
-(`vacancy-intake.service.ts`), so a posting with a new url and a slightly different
-title (`Senior Frontend Developer` / `Senior Front-End Engineer (React)`) or company
-(`Acme` / `Acme Polska`) comes in again. First look at a few real ones to see which kind
+Many lately. Intake matches by url only (ADR-0033), so a posting with a new url comes in
+again: the same role reposted, or with a slightly different title (`Senior Frontend
+Developer` / `Senior Front-End Engineer (React)`) or company (`Acme` / `Acme Polska`). First look at a few real ones to see which kind
 dominates. The idea: a fuzzy match is never discarded automatically — a separate posting
 would vanish without a trace — so the analyzer catches them: an MCP tool
 (`find_similar_vacancies`) returns candidates with the same `companyGroupKey` and a
@@ -83,8 +82,8 @@ scores the posting as usual and marks it with a tag "duplicate of #id", the comm
 the other one's status (applied, rejected, not yet acted on); the user skips it. Open: when
 the other one is already applied to, is a `SKIP` from the analyzer fine after all?
 Optional, if exact copies dominate: a hash of the normalised `fullText` in an indexed
-column, which intake can treat as a sure duplicate — only when the text arrives, and
-intake often has none. [Merging](#merge-duplicate-vacancies) covers a duplicate found
+column, which `saveTexts` can treat as a sure duplicate — intake has no text, it arrives
+after, by id. [Merging](#merge-duplicate-vacancies) covers a duplicate found
 after both were acted on.
 
 ### Merge duplicate vacancies
@@ -211,15 +210,22 @@ A `core` edit needs a rebuild and an app restart. Candidates: tsconfig `paths` �
 with an swc / tsx runner, or TS project references.
 [ADR-0003](decisions/0003-core-consumed-as-dist.md).
 
-### npm majors
+### npm updates
 
 Nothing reminds of a new major: `dependabot.yml` watches only GitHub Actions and Docker,
 and Dependabot opens npm PRs only for security fixes. Either `npm` in `dependabot.yml`
 (weekly, grouped, majors in their own PR) or an `npm outdated` pass now and then.
 
+First, one PR, no migration: `npm audit fix` — `cross-spawn` 7.0.6 is **critical**
+(command injection on Windows when spawning a batch file; via `prisma`'s `@prisma/dev`
+and the MCP SDK; prod is Linux, dev is Windows) — and `npm update` for the patches and
+minors behind on 2026-12-01: Biome, TanStack Query and Virtual, `better-auth`,
+`@nestjs/*`, `vite`, `vitest`, `jose`, the `@types`. Bumping Biome may surface new lint
+findings.
+
 Behind, one migration per PR: `typescript` 7, `msw` 3, `jsdom` 31,
 `@testing-library/jest-dom` 8, `dotenv` 18, `unplugin-swc` 2; `prisma` 8 once it is
-stable (`latest` is an RC).
+stable (`latest` is an RC). TypeScript 7 is the big one — every workspace.
 
 ### Node 26
 
@@ -234,8 +240,9 @@ Moving touches every `*.tools.ts`, `server.ts`, `http-app.ts` and the tests.
 
 ### `record_application` by name meets old filtered-out rows
 
-Every vacancy is a record-or-link candidate, the never-analysed `FILTERED_OUT` ones
-included, so `AmbiguousVacancyMatchError` fires more often than it should. Nothing is
+Every vacancy is a candidate for `record`, the never-analysed `FILTERED_OUT` ones
+included, and a role reposted under a new link is two rows with one name (intake matches
+by url only), so `AmbiguousVacancyMatchError` fires more often than it should. Nothing is
 lost — the error lists the ids, the agent retries with `vacancyId` — but it costs a
 round-trip. Fix: among several matches, prefer analysed rows, or rows not
 `FILTERED_OUT`.
@@ -259,12 +266,6 @@ cause found; the api `hookTimeout` is raised to 30 s meanwhile.
 Every project turns per-file isolation off for a speed-up measured once (the root
 `vitest.config.mts` says how much), at the price of state leaking between files —
 re-measure, and drop it if the gain is small or it turns out to cause the stalls above.
-
-### One status write, one comment route
-
-`VacancyService.updateStatus` and `ApplicationService.updateStatus` are two routes into
-the same `writeStatus`, and a comment on any vacancy, applied to or not, is posted
-through `PATCH /applications/:id` (`addComment` in `apps/web/src/lib/vacancies/api.ts`).
 
 ### Keyset paging in `VacancyService.list`
 
@@ -301,7 +302,17 @@ first.
 
 ### Dead code and unused exports
 
-Nothing finds them: Biome sees one file at a time. knip in CI, across the workspaces.
+Nothing finds them: Biome sees one file at a time. knip in CI, across the workspaces: a
+step in `verify`, so a `code` PR's `gate` fails on it. Not a fourth review, since a yes/no
+check costs no tokens in CI. One manual run in phase 10 found ten names exported but used
+only in their own file. What blocks it:
+
+- `knip@latest` crashed locally on Windows (an oxc-parser `ArrayBuffer` allocation);
+  `knip@5` ran. Try latest on CI's Linux first, before pinning anything.
+- False positives without a `knip.json`: the `e2e` entry points (run with `-c e2e`) and
+  the `.claude` submodule.
+- It sees no unused class members in `core`: a package other workspaces import counts
+  its whole API as used. A dead service method stays a grep, or a review finding.
 
 ### Migrations are not linted
 
@@ -312,3 +323,19 @@ on `packages/core/prisma/migrations` in CI.
 
 Off in every tsconfig, so `arr[i]` and `record[key]` type as never `undefined`. Turning
 it on flags every index read at once; one workspace at a time.
+
+### `estimationComment`
+
+The analysis's text is sent as `estimationComment` and stored as the `ANALYZER` comment;
+the name says neither. A rename reaches REST, MCP, the skills and n8n at once.
+
+### One status code for "already done"
+
+Applying twice is `AlreadyAppliedError` → 422; analysing twice is `AlreadyAnalysedError`
+→ 409 (`apps/api/src/common/domain-exception.filter.ts`). A caller handles the same case
+two ways.
+
+### List limits differ
+
+`GET /vacancies` takes `limit` up to 100, `GET /applications` up to 500 (their DTOs, and
+MCP's `pagination` the same), with different defaults in core.

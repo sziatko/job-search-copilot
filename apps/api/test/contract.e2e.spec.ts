@@ -4,20 +4,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // The web's own schemas, imported as they are (the `@` alias in vitest.config.mts) —
 // what its api.ts files parse each response with.
-import {
-  applicationListItemSchema,
-  applicationPageSchema,
-  recordApplicationResponseSchema,
-} from '@/lib/applications/types';
+import { applicationPageSchema } from '@/lib/applications/types';
 import { statsSchema } from '@/lib/stats/types';
 import { tagListSchema, tagRefSchema, tagToneSchema } from '@/lib/tags/types';
-import {
-  vacancyDetailSchema,
-  vacancyListItemSchema,
-  vacancyPageSchema,
-} from '@/lib/vacancies/types';
+import { vacancyDetailSchema, vacancyPageSchema } from '@/lib/vacancies/types';
 import {
   type Api,
+  analysedVacancy,
   createTestApp,
   deleteTestUsers,
   deleteTestVacancies,
@@ -48,14 +41,14 @@ describe('Web↔API contract (e2e)', () => {
   }
 
   async function intake(url: string, company: string, fullText?: string): Promise<number> {
-    await new VacancyIntakeService(prisma).intake(api.userId, {
-      url,
+    const intake = new VacancyIntakeService(prisma);
+    const { id } = await intake.intake(api.userId, {
+      applyUrl: url,
       company,
       title: 'Frontend Engineer',
-      fullText,
     });
-    return (await prisma.vacancy.findFirstOrThrow({ where: { userId: api.userId, applyUrl: url } }))
-      .id;
+    if (fullText) await intake.saveTexts(api.userId, [{ id, fullText }]);
+    return id;
   }
 
   beforeAll(async () => {
@@ -66,19 +59,12 @@ describe('Web↔API contract (e2e)', () => {
   beforeEach(async () => {
     bare = await intake('https://example.com/jobs/bare', 'Acme');
     textOnly = await intake('https://example.com/jobs/text', 'Acme Polska', 'Posting. '.repeat(30));
-    const res = await api
-      .post('/api/v1/vacancies')
-      .send({
+    full = (
+      await analysedVacancy(api.userId, {
         company: 'Beta Corp',
-        title: 'Backend Engineer',
         applyUrl: 'https://example.com/jobs/full',
-        fullText: 'Full vacancy text.',
-        matchScore: 80,
-        recommendation: 'APPLY',
-        estimationComment: 'Strong match.',
       })
-      .expect(201);
-    full = res.body.id;
+    ).id;
   });
 
   afterEach(deleteTestVacancies);
@@ -111,42 +97,11 @@ describe('Web↔API contract (e2e)', () => {
     await api
       .patch(`/api/v1/vacancies/${full}/status`)
       .send({ status: 'SAVED_FOR_LATER', comment: 'Later.' })
-      .expect(200);
+      .expect(204);
     for (const id of [bare, textOnly, full]) {
       const res = await api.get(`/api/v1/vacancies/${id}`).expect(200);
       vacancyDetailSchema.parse(res.body);
     }
-  });
-
-  it('PATCH /vacancies/:id/status: vacancyListItemSchema', async () => {
-    for (const [id, status] of [
-      [full, 'SAVED_FOR_LATER'],
-      [bare, 'FILTERED_OUT'],
-      [textOnly, 'FILTERED_OUT'],
-    ] as const) {
-      const res = await api
-        .patch(`/api/v1/vacancies/${id}/status`)
-        .send({ status, comment: 'A note.' })
-        .expect(200);
-      vacancyListItemSchema.parse(res.body);
-    }
-  });
-
-  // Review focus 7: the row is replaced by this answer, so without `tags` it loses its chips.
-  it('PATCH /vacancies/:id/status: carries the tags', async () => {
-    await api
-      .post('/api/v1/vacancies/tags')
-      .send({ items: [{ vacancyId: full, add: ['Remote'] }] })
-      .expect(204);
-
-    const res = await api
-      .patch(`/api/v1/vacancies/${full}/status`)
-      .send({ status: 'SAVED_FOR_LATER' })
-      .expect(200);
-
-    expect(vacancyListItemSchema.parse(res.body).tags).toEqual([
-      { id: expect.any(Number), name: 'Remote', tone: 'GREY' },
-    ]);
   });
 
   it('the web knows every tag colour the database has', () => {
@@ -178,16 +133,11 @@ describe('Web↔API contract (e2e)', () => {
 
   it('the applications endpoints and /stats: their schemas', async () => {
     // An analysed one in APPLIED, an unanalysed one set straight past it (no appliedAt).
-    const recorded = await api
-      .post('/api/v1/applications')
-      .send({ vacancyId: full, salaryInApplication: '100 PLN/h', comment: 'Sent.' })
-      .expect(201);
-    recordApplicationResponseSchema.parse(recorded.body);
-    const past = await api
-      .post('/api/v1/applications')
-      .send({ vacancyId: bare, status: 'INTERVIEW' })
-      .expect(201);
-    recordApplicationResponseSchema.parse(past.body);
+    await api
+      .post(`/api/v1/vacancies/${full}/apply`)
+      .send({ salaryInApplication: '100 PLN/h', comment: 'Sent.' })
+      .expect(204);
+    await api.post(`/api/v1/vacancies/${bare}/apply`).send({ status: 'INTERVIEW' }).expect(204);
     // One timed out, so `state=timedOut` has a row.
     await prisma.vacancy.update({
       where: { id: bare },
@@ -205,22 +155,6 @@ describe('Web↔API contract (e2e)', () => {
       const res = await api.get(`/api/v1/applications?limit=100&${query}`).expect(200);
       parsesPage(applicationPageSchema, res.body);
     }
-
-    const moved = await api
-      .patch(`/api/v1/applications/${full}/status`)
-      .send({ status: 'AWAITING' })
-      .expect(200);
-    applicationListItemSchema.parse(moved.body);
-    const edited = await api
-      .patch(`/api/v1/applications/${full}`)
-      .send({
-        salaryInApplication: null,
-        usedTailoredResume: true,
-        sentCoverLetter: true,
-        comment: 'Edited.',
-      })
-      .expect(200);
-    expect(applicationListItemSchema.parse(edited.body).sentCoverLetter).toBe(true);
 
     const stats = await api.get('/api/v1/stats').expect(200);
     expect(statsSchema.parse(stats.body).recent.length).toBeGreaterThan(0);

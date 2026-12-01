@@ -19,7 +19,7 @@ The field-level detail lives in one place each, not here:
 Everything is under `/api/v1` except `/health`, Better Auth's `/api/auth/*` and the
 OAuth metadata at `/.well-known/oauth-authorization-server/api/auth` ([ADR-0008](decisions/0008-api-prefix-and-versioning.md)).
 `ValidationPipe({ whitelist: true, transform: true })` strips unknown fields and
-coerces types. JSON bodies up to 5 MB (intake carries posting text); no form bodies.
+coerces types. JSON bodies up to 5 MB (`/vacancies/text` carries up to ten posting texts); no form bodies.
 Free strings are capped by `MAX_LENGTH` (core), the same caps as MCP's inputs. A NUL character
 in a body or query string, and a row id past Int4, are a `400`. One exception: a `vacancyId` past
 Int4 in `POST /vacancies/tags` is a `404`, like any vacancy you do not have.
@@ -45,24 +45,23 @@ matching the filter, not the page size.
 | --- | --- | --- |
 | `GET /health` | DB ping | `200 { status: 'ok', db: 'up' }`, else `503` |
 | `GET /.well-known/oauth-authorization-server/api/auth` | The OAuth server's metadata (RFC 8414), for MCP clients | `200` the metadata |
-| `POST /vacancies` | Save an analysed vacancy, optional `tags` (names) | `201` + `Location` when created; `200` when the `applyUrl` exists — the analysis attached if the row had none, else untouched ([ADR-0005](decisions/0005-analyze-once.md)) |
-| `POST /vacancies/intake` | Take postings in, unanalysed (1–100) | `200 { new: string[] }` — the urls created, as sent; one transaction |
-| `POST /vacancies/:id/analysis` | Analyse a vacancy that has none, optional `tags` (names); a bad one rejects the analysis | `200` the vacancy; from `NEW` the status moves by the rule |
-| `POST /vacancies/analysis` | The same for 1–10, one transaction | `200` the vacancies, in input order |
+| `POST /vacancies/intake` | Take postings in, unanalysed (1–100 `{ applyUrl, company, title, source? }`), optional `tags` (names) put on the ones created only | `200 { items }`, one per entry in order: `{ applyUrl, outcome: 'created' \| 'duplicate', id, needsText }` (a duplicate: a vacancy has its url), `applyUrl` as sent; the same posting twice in one call answers its id twice, so dedupe before `/text`; one transaction |
+| `POST /vacancies/text` | Posting texts by id (1–10 `{ id, fullText }`, ids unique): never overwrites, moves no status; a text under 200 characters, a row with text, an unknown or another user's id is skipped | `200 { saved: id[], skipped: id[] }`; one transaction |
+| `POST /vacancies/analysis` | Analyse vacancies that have none (1–10 `{ id, matchScore, recommendation, estimationComment, tags? }`), `tags` names; a bad name rejects all ([ADR-0005](decisions/0005-analyze-once.md)) | `200` the vacancies, in input order; from `NEW` each status moves by the rule; one analysed already → `409`, none written; one transaction |
 | `GET /vacancies` | List: filters `recommendation`, `status` (a list), `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`; `sort` `newest` \| `recommended` | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
 | `GET /vacancies/:id` | One vacancy | with `tags`, `comments`, `estimationComment`, `timeline` |
-| `PATCH /vacancies/:id/status` | Move to any status, an optional comment | `200` as `GET /:id` |
+| `GET /vacancies/batch?ids=1,2` | 1–10 vacancies, each as `GET /:id` | `200` the vacancies in `ids` order, `fullText` included; an unknown id → `404` naming it |
+| `PATCH /vacancies/:id/status` | Move to any status, triage or pipeline, an optional comment | `204` |
+| `POST /vacancies/:id/comments` | Add a comment (`{ body }`, not blank) to any vacancy, applied or not; no status moves | `204` |
+| `POST /vacancies/:id/apply` | The user applied: `APPLIED`, then `status` if given (a pipeline one), with `salaryInApplication`, `usedTailoredResume`, `sentCoverLetter`, `comment` ([ADR-0044](decisions/0044-writes-on-the-vacancy-answer-204.md)) | `204`; already in the pipeline → `422`; one transaction |
+| `PATCH /vacancies/:id` | Edit what applying wrote: salary (`null` or blank clears), CV, letter; a non-blank `comment` is added | `204` |
 | `POST /vacancies/unavailable` | Closed postings (1–100, `{ id, reason }`): a row still in the queue → `UNAVAILABLE`, `reason` a comment; any other skipped ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)) | `200 { moved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/tags` | Add and remove tags by name (1–10, `{ vacancyId, add?, remove? }`): a new name creates the tag, an unknown one in `remove` is ignored ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) | `204`; one transaction |
 | `GET /tags` | The user's tags, by name | `200 { id, name, tone, vacancyCount }[]` |
 | `POST /tags` | Create a tag: `name`, optional `tone` | `201 { id, name, tone }` |
 | `PATCH /tags/:id` | Rename, change the tone | `200 { id, name, tone }` |
 | `DELETE /tags/:id` | Delete, off its vacancies too | `204` |
-| `POST /applications` | Record an application on a vacancy by id | `201` + `Location`, `{ application, resolution, vacancyCreated }` |
-| `GET /applications` | The pipeline: `status`, `state` (`active` \| `timedOut`), `search`, `sameCompanyAs` | items with `appliedAt`, `timedOut`, `tags`, `comments`, `companyMatchCount` |
-| `GET /applications/:id` | One application | `404` if not in the pipeline |
-| `PATCH /applications/:id/status` | Move to any status, an optional comment | the application |
-| `PATCH /applications/:id` | Edit salary / CV / letter, append a comment | the application |
+| `GET /applications` | The pipeline, read-only: `status`, `state` (`active` \| `timedOut`), `search`, `sameCompanyAs` | items with `appliedAt`, `timedOut`, `tags`, `comments`, `companyMatchCount` |
 | `GET /stats` | The dashboard's counts | the fields: [ADR-0031](decisions/0031-stats-endpoint.md) |
 
 **Errors.** A `DomainError` is `{ statusCode, error: "<ErrorName>", message }`, `422`
@@ -74,26 +73,27 @@ unless `STATUS_OF` in `domain-exception.filter.ts` says otherwise:
 `InvalidTagsError` (a blank or too long name, a vacancy over its limit of tags; more names
 in one request than that limit is already a `400`). A
 query that finds nothing (`getById`) answers `null` and the controller sends Nest's
-`404`; a command throws `VacancyNotFoundError`
+`404`; a command, and the batch read (`getMany`), throw `VacancyNotFoundError`
 ([ADR-0009](decisions/0009-domain-errors-and-configure-app.md)).
 
 **CORS** — one exact origin, `WEB_ORIGIN`, with credentials; it is also Better Auth's
 `trustedOrigins`.
 
 > **What this constrains — breaks if you change it**
-> - `POST /vacancies/intake`'s or `POST /vacancies/unavailable`'s body or result, or
+> - `POST /vacancies/intake`'s, `POST /vacancies/text`'s, `GET /vacancies/batch`'s,
+>   `POST /vacancies/analysis`'s or `POST /vacancies/unavailable`'s body or result, or
 >   the `Bearer jsc_…` header → the n8n
 >   workflows (outside the repo) and `apps/api/test/vacancies.e2e.spec.ts`.
 > - A path, the prefix or the version → `apps/web/src/lib/api.ts` (`API_BASE`), the
 >   features' `api.ts`, the MSW handlers, the api e2e specs.
-> - `POST /applications`' envelope → `recordApplicationResponseSchema` in
->   `apps/web/src/lib/applications/types.ts`, `useVacancyRows.ts`.
+> - A write under `/vacancies` answering a body again → its web caller would parse it;
+>   today they take a toast's title and company from the mutation's variables
+>   ([ADR-0044](decisions/0044-writes-on-the-vacancy-answer-204.md)).
 > - A status code → the api e2e assertions, [ADR-0005](decisions/0005-analyze-once.md).
 > - A list-item field → the core type and select, **and** the web schema, by hand
 >   ([ADR-0012](decisions/0012-web-hand-written-contract.md)). The field reaches MCP
->   too. A *derived* field (`companyMatchCount`, `hasAnalysis`, `hasText`) is
->   `.optional()` on the web, because the same schema parses the `PATCH …/status`
->   response, which carries none; the MSW fake derives them as core does.
+>   too. A *derived* field (`companyMatchCount`, `hasAnalysis`, `hasText`) is derived
+>   by the list endpoint only; the MSW fake derives them as core does.
 > - `/health`'s path → the `api` healthcheck in `docker-compose.yml`.
 > - What `total` means → every table's count and the MCP list tools.
 > - A field the DTO does not declare is stripped (`whitelist`): a new query param needs
@@ -106,17 +106,18 @@ each feature owns its `*.tools.ts`, and a `*.schemas.ts` where its inputs are sh
 (intake's sit in its tools file). Inputs are zod schemas; outputs
 are `JSON.stringify(result, null, 2)` in one text block; a `DomainError` is
 `{ isError: true }` with its message. The write tools answer with a short confirmation
-— `success` and the row's `id`, `company`, `title`; intake's `{ new }`; `tag_vacancies`'
+— `success` and the row's `id`, `company`, `title`; intake's result per entry, as REST's;
+`tag_vacancies`'
 `{ success: true }` — never the text just sent.
 
 | Group | Tools |
 | --- | --- |
 | Save analysed | `save_vacancy`, `save_vacancies_batch` (not transactional), both with optional `tags` (names) |
-| Intake | `intake_vacancy`, `intake_vacancies_batch` (no posting text over MCP) |
+| Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as a duplicate is analysed already or waits in the queue. No text write over MCP outside `save_vacancy` |
 | The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names); a bad one rejects the analysis |
 | Read | `get_vacancy`, `list_vacancies`, `list_applications` (`cursor` paging, as REST), each row with `tags` |
 | Tags | `list_tags`, `tag_vacancies` (1–10, `{ vacancyId, add?, remove? }`, one transaction). Rename, tone and delete are not in MCP ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) |
-| Applications | `record_application`, `record_applications_batch` (one transaction), `update_application`, `update_vacancy_status`, `add_comment` |
+| Applications | `record_application`, `record_applications_batch` (one transaction): find the vacancy, never create one — no match is "not found" ([ADR-0045](decisions/0045-record-finds-never-creates.md)); `update_application`, `update_vacancy_status`, `add_comment` |
 
 Rules that span tools go to the client as the server's `instructions`
 (`SERVER_INSTRUCTIONS` in [`server.ts`](../apps/mcp/src/server.ts)). Claude Desktop

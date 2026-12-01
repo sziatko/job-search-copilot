@@ -13,12 +13,16 @@ export const API_URL = 'http://localhost:3000/api/v1';
 /** The Postgres enum's order, which `sort=recommended` sorts by — unanalysed last. */
 const RECOMMENDATION_RANK = { APPLY: 0, APPLY_WITH_CAVEATS: 1, SKIP: 2, null: 3 } as const;
 
+/** What the list endpoint derives per row, so the fake does too (`vacanciesResolver`),
+ * never a fixture. */
+type DerivedField = 'companyMatchCount' | 'hasAnalysis' | 'hasText';
+
 /**
  * One row of the fake's single table, like the real `Vacancy`: what /vacancies lists
  * and what /applications lists are two views of the same rows, so applying on one
  * page is what the other page reads.
  */
-export type FakeVacancy = VacancyListItem &
+export type FakeVacancy = Omit<VacancyListItem, DerivedField> &
   Pick<
     ApplicationListItem,
     | 'statusChangedAt'
@@ -63,11 +67,6 @@ function isTimedOut(row: FakeVacancy) {
     row.status !== 'OFFER' &&
     Date.parse(row.statusChangedAt) < Date.now() - 30 * 86_400_000
   );
-}
-
-/** A row as an `/applications` item — every response the web parses as one. */
-function asApplication(row: FakeVacancy) {
-  return { ...row, timedOut: isTimedOut(row) };
 }
 
 /** Core's `companyGroupKey` equality (ADR-0032), cut down to case: core's tests own the
@@ -181,7 +180,7 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
       companyMatchCount: companyMatchCount(rows, row),
       // Derived the same way the endpoint derives it rather than
       // hand-set per fixture: a fixture is unanalysed by having no recommendation,
-      // which is what `ApplicationService` writes for a placeholder.
+      // as a vacancy applied to before its analysis has.
       hasAnalysis: row.recommendation !== null,
       // `fullText` undefined = the test does not care, as in `asDetail`.
       hasText: row.fullText !== null,
@@ -291,6 +290,14 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       const row = find(params.id);
       return row ? HttpResponse.json(asDetail(row)) : new HttpResponse(null, { status: 404 });
     }),
+    http.post(`${API_URL}/vacancies/:id/comments`, async ({ params, request }) => {
+      const row = find(params.id);
+      if (!row) {
+        return new HttpResponse(null, { status: 404 });
+      }
+      addComment(row, ((await request.json()) as { body: string }).body);
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.patch(`${API_URL}/vacancies/:id/status`, async ({ params, request }) => {
       const row = find(params.id);
       if (!row) {
@@ -299,21 +306,20 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       const body = (await request.json()) as { status: VacancyStatus; comment?: string };
       moveTo(row, body.status);
       addComment(row, body.comment);
-      return HttpResponse.json(row);
+      return new HttpResponse(null, { status: 204 });
     }),
-    // POST /applications — applying on the /vacancies page. Moves the row to APPLIED
-    // and sets what the dialog wrote, like the real server does in one transaction.
-    http.post(`${API_URL}/applications`, async ({ request }) => {
+    // Applying: moves the row to APPLIED and sets what the dialog wrote, like the real
+    // server does in one transaction.
+    http.post(`${API_URL}/vacancies/:id/apply`, async ({ params, request }) => {
       const body = (await request.json()) as {
-        vacancyId: number;
         salaryInApplication?: string;
         usedTailoredResume?: boolean;
         sentCoverLetter?: boolean;
         comment?: string;
       };
-      const row = find(body.vacancyId);
+      const row = find(params.id);
       if (!row) {
-        return HttpResponse.json({ message: 'Vacancy not found' }, { status: 422 });
+        return HttpResponse.json({ message: 'Vacancy not found' }, { status: 404 });
       }
       if (isPipelineStatus(row.status)) {
         return HttpResponse.json(
@@ -326,11 +332,23 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       row.usedTailoredResume = body.usedTailoredResume ?? false;
       row.sentCoverLetter = body.sentCoverLetter ?? false;
       addComment(row, body.comment);
-      return HttpResponse.json({
-        application: asApplication(row),
-        resolution: 'linked-by-id',
-        vacancyCreated: false,
-      });
+      return new HttpResponse(null, { status: 204 });
+    }),
+    // Same rule as ApplicationService.update: absent is untouched, blank clears, and a
+    // non-blank comment is appended as a USER one.
+    http.patch(`${API_URL}/vacancies/:id`, async ({ params, request }) => {
+      const row = find(params.id);
+      if (!row) {
+        return new HttpResponse(null, { status: 404 });
+      }
+      const body = (await request.json()) as UpdateApplicationInput;
+      const text = (value: string | null | undefined, current: string | null) =>
+        value === undefined ? current : value?.trim() || null;
+      row.salaryInApplication = text(body.salaryInApplication, row.salaryInApplication);
+      row.usedTailoredResume = body.usedTailoredResume ?? row.usedTailoredResume;
+      row.sentCoverLetter = body.sentCoverLetter ?? row.sentCoverLetter;
+      addComment(row, body.comment);
+      return new HttpResponse(null, { status: 204 });
     }),
     http.get(`${API_URL}/applications`, ({ request }) => {
       // The pipeline rows, filtered, sorted and cursor-paged like the real endpoint —
@@ -364,40 +382,16 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
         ? sorted.slice(sorted.findIndex((row) => row.id === Number(cursor)) + 1)
         : sorted;
       const matching = after.filter(matches);
-      const page = matching
-        .slice(0, limit)
-        .map((row) => ({ ...asApplication(row), companyMatchCount: companyMatchCount(rows, row) }));
+      const page = matching.slice(0, limit).map((row) => ({
+        ...row,
+        timedOut: isTimedOut(row),
+        companyMatchCount: companyMatchCount(rows, row),
+      }));
       return HttpResponse.json({
         items: page,
         total: sorted.filter(matches).length,
         nextCursor: matching.length > limit ? (page.at(-1)?.id ?? null) : null,
       });
-    }),
-    http.patch(`${API_URL}/applications/:id/status`, async ({ params, request }) => {
-      const row = find(params.id);
-      if (!row) {
-        return new HttpResponse(null, { status: 404 });
-      }
-      const body = (await request.json()) as { status: VacancyStatus; comment?: string };
-      moveTo(row, body.status);
-      addComment(row, body.comment);
-      return HttpResponse.json(asApplication(row));
-    }),
-    // Same rule as ApplicationService.update: absent is untouched, blank clears, and a
-    // non-blank comment is appended as a USER one.
-    http.patch(`${API_URL}/applications/:id`, async ({ params, request }) => {
-      const row = find(params.id);
-      if (!row) {
-        return new HttpResponse(null, { status: 404 });
-      }
-      const body = (await request.json()) as UpdateApplicationInput;
-      const text = (value: string | null | undefined, current: string | null) =>
-        value === undefined ? current : value?.trim() || null;
-      row.salaryInApplication = text(body.salaryInApplication, row.salaryInApplication);
-      row.usedTailoredResume = body.usedTailoredResume ?? row.usedTailoredResume;
-      row.sentCoverLetter = body.sentCoverLetter ?? row.sentCoverLetter;
-      addComment(row, body.comment);
-      return HttpResponse.json(asApplication(row));
     }),
   ];
 }

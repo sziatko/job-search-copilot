@@ -657,7 +657,7 @@ describe('VacanciesPage / useVacancies', () => {
     await waitFor(() => expect(bodies).toEqual([{ status: 'SAVED_FOR_LATER' }]));
     // The row is gone from view, so the toast names it.
     expect(success).toHaveBeenCalledWith('Moved to Saved for later', {
-      description: expect.stringMatching(/ — Acme$/),
+      description: 'Backend Engineer — Acme',
     });
   });
 
@@ -824,7 +824,7 @@ describe('VacanciesPage / useVacancies', () => {
       http.patch('http://localhost:3000/api/v1/vacancies/:id/status', async () => {
         await delay(300);
         items[0].status = 'SAVED_FOR_LATER';
-        return HttpResponse.json(items[0]);
+        return new HttpResponse(null, { status: 204 });
       }),
     );
     renderVacancies();
@@ -865,7 +865,7 @@ describe('VacanciesPage / useVacancies', () => {
     await user.click(screen.getByRole('button', { name: 'Yes, decline' }));
     await waitFor(() => expect(screen.queryByText('Acme')).not.toBeInTheDocument());
     expect(success).toHaveBeenCalledWith('Moved to Declined', {
-      description: expect.stringMatching(/ — Acme$/),
+      description: 'Backend Engineer — Acme',
     });
   });
 
@@ -889,18 +889,14 @@ describe('VacanciesPage / useVacancies', () => {
 
     let recorded: unknown;
     mswServer.use(
-      http.post('http://localhost:3000/api/v1/applications', async ({ request }) => {
-        recorded = await request.json();
+      http.post('http://localhost:3000/api/v1/vacancies/:id/apply', async ({ request }) => {
+        recorded = { path: new URL(request.url).pathname, body: await request.json() };
         // The real POST moves the vacancy to APPLIED in the same transaction, so the
         // fake has to as well or the refetch after the mutation puts the row straight
         // back.
         const now = new Date().toISOString();
         Object.assign(items[0], { status: 'APPLIED', statusChangedAt: now, appliedAt: now });
-        return HttpResponse.json({
-          application: { ...items[0], timedOut: false },
-          resolution: 'linked-by-id',
-          vacancyCreated: false,
-        });
+        return new HttpResponse(null, { status: 204 });
       }),
     );
 
@@ -911,25 +907,31 @@ describe('VacanciesPage / useVacancies', () => {
     await user.click(rowOf('Acme').getByRole('button', { name: 'Apply' }));
     expect(screen.getByText('Mark as applied')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Salary / rate'), '150 PLN/h');
-    await user.click(screen.getByLabelText('Used a tailored resume'));
+    await user.type(screen.getByLabelText('Salary / rate'), '90 PLN/h');
+    // Checked by default: most applications go with a tailored resume.
+    expect(screen.getByLabelText('Used a tailored resume')).toBeChecked();
     await user.click(screen.getByLabelText('Sent a cover letter'));
     await user.type(screen.getByLabelText('Comment'), 'Adapted CV.');
     await user.click(screen.getByRole('button', { name: 'OK' }));
 
     await waitFor(() =>
-      expect(recorded).toMatchObject({
-        vacancyId: 1,
-        salaryInApplication: '150 PLN/h',
-        usedTailoredResume: true,
-        sentCoverLetter: true,
-        comment: 'Adapted CV.',
+      expect(recorded).toEqual({
+        path: '/api/v1/vacancies/1/apply',
+        body: {
+          salaryInApplication: '90 PLN/h',
+          usedTailoredResume: true,
+          sentCoverLetter: true,
+          comment: 'Adapted CV.',
+        },
       }),
     );
     await waitFor(() => expect(screen.queryByText('Acme')).not.toBeInTheDocument());
-    // The other half: a successful apply still says so. Against the spy, because
-    // the Toaster lives in main.tsx, outside the route tree.
-    expect(success).toHaveBeenCalledWith('Application submitted!');
+    // The other half: a successful apply still says so, naming the row — the 204 has no
+    // body to take it from. Against the spy, because the Toaster lives in main.tsx,
+    // outside the route tree.
+    expect(success).toHaveBeenCalledWith('Application submitted!', {
+      description: 'Backend Engineer — Acme',
+    });
   });
 
   it('reports a failed apply as a failure, quoting the server', async () => {
@@ -940,7 +942,7 @@ describe('VacanciesPage / useVacancies', () => {
     try {
       mswServer.use(...buildHandlers([vacancy({ id: 1, company: 'Acme' })]));
       mswServer.use(
-        http.post('http://localhost:3000/api/v1/applications', () =>
+        http.post('http://localhost:3000/api/v1/vacancies/:id/apply', () =>
           // The API's own body shape for a refusal (apps/api's DomainExceptionFilter).
           HttpResponse.json(
             {
@@ -963,7 +965,7 @@ describe('VacanciesPage / useVacancies', () => {
       await screen.findByText('Already recorded.');
       // …and the row is back where it was, not optimistically applied.
       expect(rowOf('Acme').getByText('Not reviewed')).toBeInTheDocument();
-      expect(success).not.toHaveBeenCalledWith('Application submitted!');
+      expect(success).not.toHaveBeenCalledWith('Application submitted!', expect.anything());
     } finally {
       success.mockRestore();
     }
@@ -1289,7 +1291,7 @@ describe('VacanciesPage / useVacancies', () => {
     });
 
     it('shows — instead of a score for a vacancy with no usable applyURL', async () => {
-      // A placeholder `record()` created: no posting, no analysis.
+      // A placeholder `record()` created before ADR-0045: no posting, no analysis.
       mswServer.use(
         ...buildHandlers([
           vacancy({ id: 1, company: 'Acme' }),

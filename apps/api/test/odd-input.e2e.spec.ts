@@ -17,16 +17,19 @@ const LAST_INT4 = 2147483647;
 const PAST_INT4 = 2147483648;
 
 const ANALYSIS = { matchScore: 80, recommendation: 'APPLY', estimationComment: 'Strong match.' };
-const ENTRY = { url: 'https://example.com/jobs/odd', company: 'Acme', title: 'Backend Engineer' };
+const ENTRY = {
+  applyUrl: 'https://example.com/jobs/odd',
+  company: 'Acme',
+  title: 'Backend Engineer',
+};
 
 /** Every route with an id on its path, with a body that passes on its own. */
 const ID_ROUTES = [
   ['get', '/api/v1/vacancies/:id', undefined],
-  ['post', '/api/v1/vacancies/:id/analysis', ANALYSIS],
   ['patch', '/api/v1/vacancies/:id/status', { status: 'SAVED_FOR_LATER' }],
-  ['get', '/api/v1/applications/:id', undefined],
-  ['patch', '/api/v1/applications/:id/status', { status: 'SAVED_FOR_LATER' }],
-  ['patch', '/api/v1/applications/:id', {}],
+  ['patch', '/api/v1/vacancies/:id', {}],
+  ['post', '/api/v1/vacancies/:id/apply', {}],
+  ['post', '/api/v1/vacancies/:id/comments', { body: 'A note.' }],
   ['patch', '/api/v1/tags/:id', { name: 'Renamed' }],
   ['delete', '/api/v1/tags/:id', undefined],
 ] as const;
@@ -80,7 +83,7 @@ describe('Odd input on REST (e2e)', () => {
     const fields: [string, (id: number) => request.Test, number][] = [
       [
         'id in POST /vacancies/analysis',
-        (id) => api.post('/api/v1/vacancies/analysis').send({ analyses: [{ ...ANALYSIS, id }] }),
+        (id) => api.post('/api/v1/vacancies/analysis').send({ items: [{ ...ANALYSIS, id }] }),
         404,
       ],
       [
@@ -89,8 +92,8 @@ describe('Odd input on REST (e2e)', () => {
         200,
       ],
       [
-        'vacancyId in POST /applications',
-        (vacancyId) => api.post('/api/v1/applications').send({ vacancyId }),
+        'ids in GET /vacancies/batch',
+        (id) => api.get('/api/v1/vacancies/batch').query({ ids: id }),
         404,
       ],
       ['cursor in GET /vacancies', (cursor) => api.get('/api/v1/vacancies').query({ cursor }), 200],
@@ -115,7 +118,7 @@ describe('Odd input on REST (e2e)', () => {
       [
         'company in an intake entry',
         () =>
-          api.post('/api/v1/vacancies/intake').send({ entries: [{ ...ENTRY, company: 'Ac\0me' }] }),
+          api.post('/api/v1/vacancies/intake').send({ items: [{ ...ENTRY, company: 'Ac\0me' }] }),
       ],
       ['the name of a new tag', () => api.post('/api/v1/tags').send({ name: 'Remote\0' })],
       [
@@ -132,9 +135,10 @@ describe('Odd input on REST (e2e)', () => {
 
   describe('an array where an item belongs', () => {
     it.each<[string, string, object]>([
-      ['analyses', '/api/v1/vacancies/analysis', { analyses: [[{ ...ANALYSIS, id: 1 }]] }],
+      ['analysis', '/api/v1/vacancies/analysis', { items: [[{ ...ANALYSIS, id: 1 }]] }],
       ['unavailable', '/api/v1/vacancies/unavailable', { items: [[{ id: 1, reason: 'Gone' }]] }],
-      ['intake', '/api/v1/vacancies/intake', { entries: [[ENTRY]] }],
+      ['intake', '/api/v1/vacancies/intake', { items: [[ENTRY]] }],
+      ['text', '/api/v1/vacancies/text', { items: [[{ id: 1, fullText: 'Text' }]] }],
       ['tags', '/api/v1/vacancies/tags', { items: [[{ vacancyId: 1, add: ['Remote'] }]] }],
     ])('%s is a 400', async (_, path, body) => {
       await api.post(path).send(body).expect(400);
@@ -147,7 +151,7 @@ describe('Odd input on REST (e2e)', () => {
       const company = 'Acme \\u0000 GmbH, Kraków';
       await api
         .post('/api/v1/vacancies/intake')
-        .send({ entries: [{ ...ENTRY, company }] })
+        .send({ items: [{ ...ENTRY, company }] })
         .expect(200);
 
       const { body } = await api.get('/api/v1/vacancies').query({ search: 'Kraków' }).expect(200);
@@ -178,16 +182,18 @@ describe('Odd input on REST (e2e)', () => {
       ] as const) {
         await caller
           .post('/api/v1/vacancies/intake')
-          .send({ entries: [ENTRY] })
+          .send({ items: [ENTRY] })
           .expect(200);
         const { body: list } = await caller.get('/api/v1/vacancies').expect(200);
         // One row each: both took the same url in, each sees their own.
         expect(list.items).toHaveLength(1);
 
-        const { body } = await caller
-          .patch(`/api/v1/vacancies/${list.items[0].id}/status`)
+        const id = list.items[0].id;
+        await caller
+          .patch(`/api/v1/vacancies/${id}/status`)
           .send({ status: 'SAVED_FOR_LATER', comment: 'Later.' })
-          .expect(200);
+          .expect(204);
+        const { body } = await caller.get(`/api/v1/vacancies/${id}`).expect(200);
         expect(body.comments.at(-1)).toMatchObject({ body: 'Later.', source });
       }
     });

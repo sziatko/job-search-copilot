@@ -23,12 +23,13 @@ describe('Auth (e2e)', () => {
   const createKey = () => createApiKey(app);
 
   async function queued(userId: string, url: string): Promise<number> {
-    await new VacancyIntakeService(prisma).intake(userId, {
-      url,
-      company: 'Queued Co',
-      title: url,
-    });
-    return (await prisma.vacancy.findFirstOrThrow({ where: { userId, applyUrl: url } })).id;
+    return (
+      await new VacancyIntakeService(prisma).intake(userId, {
+        applyUrl: url,
+        company: 'Queued Co',
+        title: url,
+      })
+    ).id;
   }
 
   beforeAll(async () => {
@@ -66,15 +67,26 @@ describe('Auth (e2e)', () => {
         async () => [
           'post',
           '/api/v1/vacancies/intake',
-          { entries: [{ url: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }] },
+          { items: [{ applyUrl: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }] },
         ],
       ],
       [
-        'POST /vacancies/:id/analysis',
+        'POST /vacancies/text',
         async (userId) => [
           'post',
-          `/api/v1/vacancies/${await queued(userId, 'https://acme.com/q/1')}/analysis`,
-          analysis,
+          '/api/v1/vacancies/text',
+          {
+            items: [
+              { id: await queued(userId, 'https://acme.com/q/t'), fullText: 'x'.repeat(200) },
+            ],
+          },
+        ],
+      ],
+      [
+        'GET /vacancies/batch',
+        async (userId) => [
+          'get',
+          `/api/v1/vacancies/batch?ids=${await queued(userId, 'https://acme.com/q/1')}`,
         ],
       ],
       [
@@ -82,7 +94,7 @@ describe('Auth (e2e)', () => {
         async (userId) => [
           'post',
           '/api/v1/vacancies/analysis',
-          { analyses: [{ id: await queued(userId, 'https://acme.com/q/2'), ...analysis }] },
+          { items: [{ id: await queued(userId, 'https://acme.com/q/2'), ...analysis }] },
         ],
       ],
       [
@@ -112,33 +124,60 @@ describe('Auth (e2e)', () => {
       },
     );
 
-    /** [route, (a queued vacancy's id) → [method, path, body]] — each writes a comment. */
-    const commenting: [string, (id: number) => ['post' | 'patch', string, object]][] = [
+    /** [route, (a queued vacancy's id, the comment) → [method, path, body], its status] —
+     * each writes a comment. */
+    const commenting: [
+      string,
+      (id: number, text: string) => ['post' | 'patch', string, object],
+      number,
+    ][] = [
       [
         'PATCH /vacancies/:id/status',
-        (id) => ['patch', `/api/v1/vacancies/${id}/status`, { status: 'SAVED_FOR_LATER' }],
+        (id, comment) => [
+          'patch',
+          `/api/v1/vacancies/${id}/status`,
+          { status: 'SAVED_FOR_LATER', comment },
+        ],
+        204,
       ],
       [
-        'PATCH /applications/:id/status',
-        (id) => ['patch', `/api/v1/applications/${id}/status`, { status: 'INTERVIEW' }],
+        'POST /vacancies/:id/apply',
+        (id, comment) => ['post', `/api/v1/vacancies/${id}/apply`, { comment }],
+        204,
       ],
-      ['POST /applications', (id) => ['post', '/api/v1/applications', { vacancyId: id }]],
-      ['PATCH /applications/:id', (id) => ['patch', `/api/v1/applications/${id}`, {}]],
+      [
+        'PATCH /vacancies/:id',
+        (id, comment) => ['patch', `/api/v1/vacancies/${id}`, { comment }],
+        204,
+      ],
+      [
+        'POST /vacancies/:id/comments',
+        (id, body) => ['post', `/api/v1/vacancies/${id}/comments`, { body }],
+        204,
+      ],
     ];
 
-    it.each(commenting)('%s: writes the comment as AGENT', async (route, setup) => {
-      const { key, userId } = await createKey();
-      const slug = route.replace(/\W+/g, '-').toLowerCase();
-      const [method, path, body] = setup(await queued(userId, `https://acme.com/c/${slug}`));
-      const res = await request(app.getHttpServer())
-        [method](path)
-        .set('Authorization', `Bearer ${key}`)
-        .send({ ...body, comment: 'From n8n.' })
-        .expect(method === 'post' ? 201 : 200);
-      // POST /applications answers an envelope, the rest the row.
-      const row = res.body.application ?? res.body;
-      expect(row.comments.at(-1)).toMatchObject({ body: 'From n8n.', source: 'AGENT' });
-    });
+    it.each(commenting)(
+      '%s: 401 with no key; with one, writes the comment as AGENT',
+      async (route, setup, status) => {
+        const { key, userId } = await createKey();
+        const slug = route.replace(/\W+/g, '-').toLowerCase();
+        const id = await queued(userId, `https://acme.com/c/${slug}`);
+        const [method, path, body] = setup(id, 'From n8n.');
+        const server = app.getHttpServer();
+        await request(server)[method](path).send(body).expect(401);
+        await request(server)
+          [method](path)
+          .set('Authorization', `Bearer ${key}`)
+          .send(body)
+          .expect(status);
+        const { body: row } = await request(server)
+          .get(`/api/v1/vacancies/${id}`)
+          .set('Authorization', `Bearer ${key}`)
+          .expect(200);
+        expect(row.comments.at(-1)).toMatchObject({ body: 'From n8n.', source: 'AGENT' });
+      },
+    );
 
     it('answers 429 once the key is over its rate limit', async () => {
       const { key, id } = await createKey();
@@ -152,10 +191,14 @@ describe('Auth (e2e)', () => {
     it("leaves a session's comment USER", async () => {
       const { cookie, userId } = await signIn(app);
       const id = await queued(userId, 'https://acme.com/q/session');
-      const { body } = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .patch(`/api/v1/vacancies/${id}/status`)
         .set('Cookie', cookie)
         .send({ status: 'SAVED_FOR_LATER', comment: 'Later.' })
+        .expect(204);
+      const { body } = await request(app.getHttpServer())
+        .get(`/api/v1/vacancies/${id}`)
+        .set('Cookie', cookie)
         .expect(200);
       expect(body.comments.at(-1)).toMatchObject({ body: 'Later.', source: 'USER' });
     });
@@ -164,7 +207,7 @@ describe('Auth (e2e)', () => {
       await request(app.getHttpServer())
         .post('/api/v1/vacancies/intake')
         .set('Cookie', (await signIn(app)).cookie)
-        .send({ entries: [{ url: 'https://acme.com/jobs/2', company: 'Acme', title: 'Dev' }] })
+        .send({ items: [{ applyUrl: 'https://acme.com/jobs/2', company: 'Acme', title: 'Dev' }] })
         .expect(200);
     });
   });

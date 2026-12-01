@@ -43,8 +43,8 @@ misses spellings where neither contains the other (`Acme Polska` / `Acme Poland`
 ## What this constrains — breaks if you change it
 - **The count and `sameCompanyAs` must use the same rule and statuses** — the button's
   number is what the modal lists.
-- **`normalizeCompanyKey` is the stored `Vacancy.companyKey`**, intake's and
-  `record()`'s match by name. Changing it to suit this rule needs a backfill and makes
+- **`normalizeCompanyKey` is the stored `Vacancy.companyKey`**, `record()`'s match by
+  name. Changing it to suit this rule needs a backfill and makes
   the posting match coarser (`identity.ts` says why the keys differ). Change
   `companyGroupKey` instead.
 - **The web's MSW fake** mirrors the rule only as lowercased equality; core's tests own

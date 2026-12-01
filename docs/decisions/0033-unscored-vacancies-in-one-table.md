@@ -13,10 +13,10 @@ the other when the analysis lands.
 ## Decision
 **One table.** `Vacancy.fullText`, `matchScore` and `recommendation` are nullable; both
 analysis fields `null` = not analysed yet. `companyKey` / `titleKey`
-(`normalizeCompanyKey` / `normalizeTitleKey` in `identity.ts`) are the match by name —
-intake's, and `record()`'s ([ADR-0019](0019-record-or-create-vacancy.md)); `null` only
-when the name normalizes to nothing (`—`), and such a row is matched by url only.
-`source` records where intake found the posting.
+(`normalizeCompanyKey` / `normalizeTitleKey` in `identity.ts`) are `record()`'s match by
+name ([ADR-0045](0045-record-finds-never-creates.md)); `null` only when the name
+normalizes to nothing (`—`), and such a row is matched by url only. `source` records
+where intake found the posting.
 
 **Two triage statuses:**
 
@@ -37,8 +37,8 @@ neither (`Vacancy_analysis_both_or_neither`); an analysed row is never `NEW`
 (`Vacancy_new_is_unanalysed`). `writeStatus` refuses `NEW` on an analysed row first
 (`AnalysedNotNewError`), so a caller never meets the CHECK as a `500`.
 
-**Intake** (`VacancyIntakeService`) takes a posting in as `NEW`:
-[`domain-model.md` § Intake](../domain-model.md#intake).
+**Intake** (`VacancyIntakeService`) takes a posting in as `NEW`, a duplicate by url
+only: [`domain-model.md` § Intake](../domain-model.md#intake).
 
 ## Why this and not the alternatives
 - **A separate table for unscored postings** — two dedups that must agree, and a copy
@@ -50,6 +50,12 @@ neither (`Vacancy_analysis_both_or_neither`); an analysed row is never `NEW`
 - **`NOT NULL` analysis fields with placeholder values** (`0` / `APPLY`) — `APPLY` would
   sort unscored rows to the top of `sort=recommended`, and every reader would have to
   know the sentinel.
+- **Intake matching by name too** (company and title, after the url) — it took another
+  posting with the same company and title for a known one: the posting was lost, and a
+  collector sending the text by the answered id wrote it onto the other row, where it is
+  never overwritten. Matching by url only, a role reposted under a new link is a second
+  vacancy, analysed twice; catching those is the analyzer's
+  ([`backlog.md`](../backlog.md#catch-duplicates-intake-misses)).
 - **`DECLINED` for the analyzer's `SKIP`** — mixes "the analyzer said no" with "I said
   no", and the dashboard counts the latter.
 
@@ -57,8 +63,9 @@ neither (`Vacancy_analysis_both_or_neither`); an analysed row is never `NEW`
 - `hasAnalysis` is `recommendation !== null`.
 - `sort=recommended` puts the unanalysed last (`NULLS LAST` on `asc`); the paging cost
   is in [ADR-0030](0030-cursor-paging.md).
-- Filtered-out rows are record-or-link candidates too, so `record_application` by name
-  meets more ambiguous matches
+- Filtered-out rows and a role reposted under a new link (two rows, one name) are
+  candidates for `record` too, so `record_application` by name meets more ambiguous
+  matches
   ([`backlog.md`](../backlog.md#record_application-by-name-meets-old-filtered-out-rows)).
 - A change to the key functions leaves stored keys in the old shape, and needs a
   backfill. `npm run backfill:match-keys -w @job-search-copilot/core` fills only null
@@ -67,8 +74,10 @@ neither (`Vacancy_analysis_both_or_neither`); an analysed row is never `NEW`
 ## What this constrains — breaks if you change it
 - An analysis written while the row is `NEW`, or one field without the other → the
   CHECKs reject it. `save()` creates the row unanalysed, moves it out of `NEW`, then
-  writes the analysis; `record()` creates its placeholder with no analysis.
-- A vacancy created without `matchKeys` → neither intake nor `record()` finds it by name.
+  writes the analysis.
+- A vacancy created without `matchKeys` → `record()` does not find it by name.
+- A match by name back in intake → a different posting is lost, and its text lands on
+  another row; `vacancy-intake.service.spec.ts`' "a second vacancy" fails.
 - A status moved by the analysis from anything but `NEW` → the analyzer clobbers the
   user's progress.
 

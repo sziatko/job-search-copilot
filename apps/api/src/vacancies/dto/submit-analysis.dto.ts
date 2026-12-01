@@ -15,8 +15,11 @@ import { IsNestedItems } from '../../common/is-nested-items';
 import { IsRowId } from '../../common/row-id';
 import { IsTagNames } from '../../tags/dto/tag-vacancies.dto';
 
-/** `POST /vacancies/:id/analysis` — the id is the path's. */
-export class SubmitAnalysisDto {
+/** One analysis in `POST /vacancies/analysis`. */
+class SubmitAnalysisItemDto {
+  @IsRowId()
+  id!: number;
+
   @IsInt()
   @Min(0)
   @Max(100)
@@ -36,16 +39,11 @@ export class SubmitAnalysisDto {
   tags?: string[];
 }
 
-export class SubmitAnalysisItemDto extends SubmitAnalysisDto {
-  @IsRowId()
-  id!: number;
-}
-
 /** `POST /vacancies/analysis` — all or none, in one transaction. */
 export class SubmitAnalysesDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(ANALYSIS_BATCH_MAX)
   @IsNestedItems(() => SubmitAnalysisItemDto)
-  analyses!: SubmitAnalysisItemDto[];
+  items!: SubmitAnalysisItemDto[];
 }

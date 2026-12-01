@@ -26,7 +26,7 @@ export function IsTagNames() {
   );
 }
 
-export class TagVacanciesItemDto {
+class TagVacanciesItemDto {
   // The cap: `lockVacancies` casts to bigint, so a number past it would be a 500. Past Int4
   // and under this is simply not found.
   @IsInt()

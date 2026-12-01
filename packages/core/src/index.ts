@@ -9,10 +9,7 @@ export type {
   RecordApplicationByIdInput,
   RecordApplicationByVacancyInput,
   RecordApplicationInput,
-  RecordApplicationResult,
-  RecordManyApplicationsResult,
   UpdateApplicationInput,
-  VacancyResolution,
 } from './applications/application.types';
 export { APPLICATION_STATES } from './applications/application.types';
 export { verifyApiKey } from './auth/api-key';
@@ -41,6 +38,7 @@ export { parseRecommendation } from './domain/recommendation';
 export type { PipelineStatus } from './domain/status';
 export { PIPELINE_STATUSES } from './domain/status';
 export type { VacancyIntakeInput } from './intake/vacancy-intake';
+export { POSTING_TEXTS_MAX } from './intake/vacancy-intake';
 export { VacancyIntakeService } from './intake/vacancy-intake.service';
 export { SEED_VACANCIES } from './seed/data';
 export { resetToSeed } from './seed/reset-to-seed';

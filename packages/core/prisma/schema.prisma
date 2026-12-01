@@ -21,13 +21,13 @@ model Vacancy {
   title               String
   // Unique per user (`@@unique` below), not globally: two users may track one posting.
   applyUrl            String
-  // The posting's match by name, intake's and record()'s (ADR-0033, ADR-0019):
+  // The posting's match by name, record()'s and updateStatusByVacancy's (ADR-0045):
   // normalizeCompanyKey / normalizeTitleKey (identity.ts) — not `companyGroupKey()`,
   // ADR-0032's company identity. Null only when the name normalizes to nothing (`—`).
   companyKey          String?
   titleKey            String?
   // Where intake found it (`justjoin`, `linkedin`, …). Free text, so a new source
-  // needs no migration; null on rows from save_vacancy, record_application, the log.
+  // needs no migration; null on rows from save_vacancy, placeholders, the log.
   source              String?
   // Null = no posting text yet. Can be large. Kept on the row rather than a 1:1 side
   // table on purpose: Postgres TOASTs large TEXT out-of-line, and every read path

@@ -33,12 +33,17 @@ const intake = new VacancyIntakeService();
 /** A vacancy intake took in: NEW, unanalysed, no text. Returns its id. */
 async function queued(n: number): Promise<number> {
   const url = `https://example.com/queue/${n}`;
-  await intake.intake(userId, { url, company: 'Queued Co', title: `Dev ${n}` });
-  return (
-    await getPrisma().vacancy.findUniqueOrThrow({
-      where: { userId_applyUrl: { userId, applyUrl: url } },
-    })
-  ).id;
+  return (await intake.intake(userId, { applyUrl: url, company: 'Queued Co', title: `Dev ${n}` }))
+    .id;
+}
+
+/** Applied to before any analysis: intake took it in, then the user applied. Returns
+ * its id. */
+async function appliedUnanalysed(company: string): Promise<number> {
+  const applyUrl = `https://example.com/unanalysed/${encodeURIComponent(company)}`;
+  const { id } = await intake.intake(userId, { applyUrl, company, title: 'Imported Role' });
+  await new ApplicationService().record(userId, { vacancyId: id });
+  return id;
 }
 
 const analysis = { matchScore: 70, recommendation: 'APPLY', estimationComment: 'Good.' };
@@ -197,7 +202,7 @@ describe('VacancyService', () => {
 
     it('attaches the analysis to a row intake took in, and the text it lacked', async () => {
       await intake.intake(userId, {
-        url: 'https://example.com/jobs/1',
+        applyUrl: 'https://example.com/jobs/1',
         company: 'Acme',
         title: 'Dev',
       });
@@ -223,28 +228,23 @@ describe('VacancyService', () => {
 
     it('keeps the text a row intake took in already has', async () => {
       const fullText = 'From the source. '.padEnd(200, 'x');
-      await intake.intake(userId, {
-        url: 'https://example.com/jobs/1',
+      const { id } = await intake.intake(userId, {
+        applyUrl: 'https://example.com/jobs/1',
         company: 'Acme',
         title: 'Dev',
-        fullText,
       });
+      await intake.saveTexts(userId, [{ id, fullText }]);
       const { attached, vacancy } = await service.save(userId, input());
       expect(attached).toBe(true);
       expect(vacancy.fullText).toBe(fullText);
     });
 
-    it('stores a blank text as none, so intake can still fill it in', async () => {
+    it('stores a blank text as none, so saveTexts can still fill it in', async () => {
       const { vacancy } = await service.save(userId, input({ fullText: '' }));
       expect(vacancy.fullText).toBeNull();
       expect((await service.list(userId)).items[0].hasText).toBe(false);
 
-      await intake.intake(userId, {
-        url: 'https://example.com/jobs/1',
-        company: 'Acme',
-        title: 'Backend Engineer',
-        fullText: FULL_TEXT,
-      });
+      await intake.saveTexts(userId, [{ id: vacancy.id, fullText: FULL_TEXT }]);
       expect((await service.getById(userId, vacancy.id))?.fullText).toBe(FULL_TEXT);
     });
 
@@ -254,7 +254,7 @@ describe('VacancyService', () => {
       expect(created.vacancy.fullText).toBeNull();
 
       await intake.intake(userId, {
-        url: 'https://example.com/jobs/2',
+        applyUrl: 'https://example.com/jobs/2',
         company: 'Acme',
         title: 'Dev',
       });
@@ -464,14 +464,11 @@ describe('VacancyService', () => {
       expect(await getPrisma().comment.count({ where: { vacancy: { userId } } })).toBe(1);
     });
 
-    it('scores a pipeline placeholder and leaves its status alone', async () => {
-      const { application } = await new ApplicationService().record(userId, {
-        company: 'Placeholder Co',
-        title: 'Imported Role',
-      });
-      const vacancy = await service.submitAnalysis(userId, { id: application.id, ...analysis });
+    it('scores a vacancy applied to before its analysis and leaves its status alone', async () => {
+      const id = await appliedUnanalysed('Placeholder Co');
+      const vacancy = await service.submitAnalysis(userId, { id, ...analysis });
       expect(vacancy).toMatchObject({ status: 'APPLIED', recommendation: 'APPLY' });
-      expect(await journal(application.id)).toEqual(['NEW', 'APPLIED']);
+      expect(await journal(id)).toEqual(['NEW', 'APPLIED']);
     });
 
     it('refuses an unknown id', async () => {
@@ -531,11 +528,8 @@ describe('VacancyService', () => {
     });
 
     it('reads a missing analyzer comment as null', async () => {
-      const { application } = await new ApplicationService().record(userId, {
-        company: 'Placeholder Co',
-        title: 'Imported Role',
-      });
-      expect((await service.getById(userId, application.id))?.estimationComment).toBeNull();
+      const id = await appliedUnanalysed('Placeholder Co');
+      expect((await service.getById(userId, id))?.estimationComment).toBeNull();
     });
 
     it('carries the status journal as `timeline`, oldest first, a repeat included', async () => {
@@ -554,6 +548,34 @@ describe('VacancyService', () => {
       expect(found?.timeline.at(-1)?.createdAt).toEqual(found?.statusChangedAt);
       // The PATCH answers with the same shape.
       expect(updated?.timeline).toEqual(found?.timeline);
+    });
+  });
+
+  describe('getMany', () => {
+    it('returns each as getById does, fullText included, in ids order, a repeat twice', async () => {
+      const { vacancy } = await service.save(userId, input());
+      const queuedId = await queued(1);
+      const rows = await service.getMany(userId, [queuedId, vacancy.id]);
+      expect(rows).toEqual([
+        await service.getById(userId, queuedId),
+        await service.getById(userId, vacancy.id),
+      ]);
+      expect(rows[1].fullText).toBe(FULL_TEXT);
+      expect(await service.getMany(userId, [queuedId, queuedId])).toHaveLength(2);
+    });
+
+    it("throws VacancyNotFoundError naming every unknown or another user's id", async () => {
+      const mine = await queued(2);
+      const theirs = (
+        await intake.intake(await createUser(), {
+          applyUrl: 'https://example.com/queue/theirs',
+          company: 'Other Co',
+          title: 'Dev',
+        })
+      ).id;
+      await expect(service.getMany(userId, [mine, 999_999, theirs])).rejects.toThrow(
+        new VacancyNotFoundError(`Vacancy 999999, ${theirs} not found`),
+      );
     });
   });
 
@@ -593,13 +615,14 @@ describe('VacancyService', () => {
         0,
       );
 
-      // An unusable url is compared raw: a placeholder's synthetic key still matches.
-      const { application } = await new ApplicationService().record(userId, {
-        company: 'Placeholder Co',
-        title: 'Imported Role',
-      });
-      const found = await service.list(userId, { applyUrl: application.applyUrl });
-      expect(found.items.map((i) => i.id)).toEqual([application.id]);
+      // An unusable url is compared raw: a synthetic key still matches.
+      const { vacancy } = await service.save(
+        userId,
+        input({ company: 'Placeholder Co', applyUrl: 'javascript:alert(1)' }),
+      );
+      expect(vacancy.applyUrl).toMatch(/^tracker:\/\//);
+      const found = await service.list(userId, { applyUrl: vacancy.applyUrl });
+      expect(found.items.map((i) => i.id)).toEqual([vacancy.id]);
     });
 
     it('filters by any of several statuses', async () => {
@@ -717,9 +740,8 @@ describe('VacancyService', () => {
       });
 
       it('sorts the unanalysed last, and pages across them', async () => {
-        const applications = new ApplicationService();
         for (const company of ['Zeta', 'Eta']) {
-          await applications.record(userId, { company, title: 'Imported Role' });
+          await appliedUnanalysed(company);
         }
         const { items } = await service.list(userId, { sort: 'recommended' });
         expect(companies(items).slice(0, 5)).toEqual(RECOMMENDED);
@@ -880,21 +902,13 @@ describe('VacancyService', () => {
         expect(items.map((item) => item.hasAnalysis)).toEqual([true, true]);
       });
 
-      it('is false for a placeholder, whatever its other fields say', async () => {
-        // What `record()` creates (ADR-0019) — via the service that writes it,
-        // so the write and the derivation are tested against each other rather than
-        // against a literal this file happens to share.
-        const applications = new ApplicationService();
-        const { application, resolution } = await applications.record(userId, {
-          company: 'Placeholder Co',
-          title: 'Imported Role',
-        });
-        expect(resolution).toBe('created-vacancy');
+      it('is false for a vacancy applied to before its analysis', async () => {
+        const id = await appliedUnanalysed('Placeholder Co');
 
         const { items } = await service.list(userId, { company: 'Placeholder Co' });
 
         expect(items).toHaveLength(1);
-        expect(items[0].id).toBe(application.id);
+        expect(items[0].id).toBe(id);
         expect(items[0].hasAnalysis).toBe(false);
         expect(items[0].estimationComment).toBeNull();
       });

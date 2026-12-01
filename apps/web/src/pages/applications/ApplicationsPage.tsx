@@ -116,7 +116,7 @@ export function ApplicationsPage() {
           }}
           onCancel={() => setEditing(null)}
           onConfirm={({ salary, usedTailoredResume, sentCoverLetter, comment }) => {
-            editApplication(editing.id, {
+            editApplication(editing, {
               salaryInApplication: salary,
               usedTailoredResume,
               sentCoverLetter,

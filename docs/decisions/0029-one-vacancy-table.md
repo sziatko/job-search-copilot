@@ -62,4 +62,4 @@ many values is a 1:N table.
   analyzer's.
 
 ## Related
-[ADR-0019](0019-record-or-create-vacancy.md), [ADR-0033](0033-unscored-vacancies-in-one-table.md).
+[ADR-0045](0045-record-finds-never-creates.md), [ADR-0033](0033-unscored-vacancies-in-one-table.md).

@@ -1,9 +1,16 @@
 import 'reflect-metadata';
-import { getPrisma, MAX_LENGTH, VacancyIntakeService } from '@job-search-copilot/core';
+import {
+  ANALYSIS_BATCH_MAX,
+  getPrisma,
+  MAX_LENGTH,
+  POSTING_TEXTS_MAX,
+  VacancyIntakeService,
+} from '@job-search-copilot/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Api,
+  analysedVacancy,
   createTestApp,
   deleteTestUsers,
   deleteTestVacancies,
@@ -19,25 +26,15 @@ describe('Vacancies (e2e)', () => {
   let api: Api;
   const prisma = getPrisma();
 
-  const validPayload = {
-    company: 'Acme',
-    title: 'Backend Engineer',
-    applyUrl: 'https://example.com/jobs/1',
-    fullText: 'Full vacancy text goes here. '.padEnd(200, 'x'),
-    matchScore: 80,
-    recommendation: 'APPLY',
-    estimationComment: 'Strong match.',
-  };
-
   /** A vacancy intake took in (NEW, unanalysed, no text); returns its id. */
   async function queued(url: string): Promise<number> {
-    await new VacancyIntakeService(prisma).intake(api.userId, {
-      url,
-      company: 'Queued Co',
-      title: url,
-    });
-    return (await prisma.vacancy.findFirstOrThrow({ where: { userId: api.userId, applyUrl: url } }))
-      .id;
+    return (
+      await new VacancyIntakeService(prisma).intake(api.userId, {
+        applyUrl: url,
+        company: 'Queued Co',
+        title: url,
+      })
+    ).id;
   }
 
   beforeAll(async () => {
@@ -53,65 +50,21 @@ describe('Vacancies (e2e)', () => {
     await prisma.$disconnect();
   });
 
-  describe('POST /api/v1/vacancies', () => {
-    it('creates a vacancy (201 + Location)', async () => {
-      const res = await api.post('/api/v1/vacancies').send(validPayload).expect(201);
-      expect(res.body.recommendation).toBe('APPLY');
-      expect(res.body.status).toBe('NOT_REVIEWED');
-      expect(res.headers.location).toBe(`/api/v1/vacancies/${res.body.id}`);
-    });
-
-    it('returns 200 (not 201) when the applyUrl already exists, leaving it untouched', async () => {
-      const first = await api
-        .post('/api/v1/vacancies')
-        .send({ ...validPayload, matchScore: 60 })
-        .expect(201);
-
-      const second = await api
-        .post('/api/v1/vacancies')
-        .send({ ...validPayload, matchScore: 95 })
-        .expect(200);
-
-      expect(second.body.id).toBe(first.body.id);
-      expect(second.body.matchScore).toBe(60);
-      expect(second.headers.location).toBeUndefined();
-    });
-
-    it.each(['MAYBE', 'ПОДАВАТИСЯ', 'apply'])(
-      'rejects the recommendation %j with 400',
-      async (recommendation) => {
-        await api
-          .post('/api/v1/vacancies')
-          .send({ ...validPayload, recommendation })
-          .expect(400);
-      },
-    );
-
-    it('rejects a payload missing required fields with 400', async () => {
-      await api.post('/api/v1/vacancies').send({}).expect(400);
-    });
-
-    it('rejects an applyUrl that is not an http(s) link with 400', async () => {
-      for (const applyUrl of ['not a url', 'example.com/jobs/1', 'javascript:alert(1)']) {
-        await api
-          .post('/api/v1/vacancies')
-          .send({ ...validPayload, applyUrl })
-          .expect(400);
-      }
-      expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(0);
-    });
-
-    it('attaches the analysis to a row intake took in: 200, no Location', async () => {
-      const id = await queued(validPayload.applyUrl);
-      const res = await api.post('/api/v1/vacancies').send(validPayload).expect(200);
-      expect(res.body).toMatchObject({ id, recommendation: 'APPLY', status: 'NOT_REVIEWED' });
-      expect(res.headers.location).toBeUndefined();
-    });
+  it('has no POST /vacancies nor POST /vacancies/:id/analysis: 404', async () => {
+    const id = await queued('https://example.com/q/1');
+    const analysis = { matchScore: 30, recommendation: 'SKIP', estimationComment: 'Backend.' };
+    await api
+      .post('/api/v1/vacancies')
+      .send({ ...analysis, applyUrl: 'https://a.com/1' })
+      .expect(404);
+    await api.post(`/api/v1/vacancies/${id}/analysis`).send(analysis).expect(404);
+    expect((await prisma.vacancy.findUniqueOrThrow({ where: { id } })).recommendation).toBeNull();
   });
 
   describe('POST /api/v1/vacancies/intake', () => {
-    const intake = (entries: unknown[]) => api.post('/api/v1/vacancies/intake').send({ entries });
-    const entry = { url: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' };
+    const intake = (items: unknown[], tags?: string[]) =>
+      api.post('/api/v1/vacancies/intake').send({ tags, items });
+    const entry = { applyUrl: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' };
 
     it('refuses a company over MAX_LENGTH.name: 400, nothing taken in', async () => {
       await intake([{ ...entry, company: 'A'.repeat(MAX_LENGTH.name + 1) }]).expect(400);
@@ -124,21 +77,23 @@ describe('Vacancies (e2e)', () => {
         .post('/api/v1/vacancies/intake')
         .type('form')
         .send(
-          'entries[0][url]=https://acme.com/jobs/9&entries[0][company]=Acme&entries[0][title]=Dev',
+          'items[0][applyUrl]=https://acme.com/jobs/9&items[0][company]=Acme&items[0][title]=Dev',
         )
         .expect(400);
       expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(0);
     });
 
-    it('takes a new posting in as NEW (200, the url as sent); a repeat by url or by name is not new', async () => {
+    it('answers one result per entry in order: a duplicate by url only, the same name under a new link created', async () => {
       const raw = 'https://pl.linkedin.com/jobs/view/dev-at-acme-3900000001?trk=x';
-      const first = await intake([
-        { url: raw, company: 'Acme Sp. z o.o.', title: 'Senior Dev', source: 'linkedin' },
-      ]).expect(200);
-      expect(first.body).toEqual({ new: [raw] });
-      expect(
-        await prisma.vacancy.findFirstOrThrow({ where: { userId: api.userId } }),
-      ).toMatchObject({
+      const first = await intake(
+        [{ applyUrl: raw, company: 'Acme Sp. z o.o.', title: 'Senior Dev', source: 'linkedin' }],
+        ['Remote'],
+      ).expect(200);
+      const stored = await prisma.vacancy.findFirstOrThrow({ where: { userId: api.userId } });
+      expect(first.body).toEqual({
+        items: [{ applyUrl: raw, outcome: 'created', id: stored.id, needsText: true }],
+      });
+      expect(stored).toMatchObject({
         applyUrl: 'https://www.linkedin.com/jobs/view/3900000001',
         status: 'NEW',
         recommendation: null,
@@ -146,24 +101,31 @@ describe('Vacancies (e2e)', () => {
         fullText: null,
       });
 
-      const again = await intake([
-        { url: 'https://www.linkedin.com/jobs/view/3900000001/', company: 'X', title: 'Y' },
-        { url: 'https://acme.com/careers/42', company: 'Acme', title: 'Senior Dev!' },
-      ]).expect(200);
-      expect(again.body).toEqual({ new: [] });
-      expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(1);
-    });
-
-    it('fills the posting text on a second call, and nothing else', async () => {
-      const fullText = 'The posting. '.padEnd(200, 'x');
-      await intake([entry]).expect(200);
-      const res = await intake([{ ...entry, source: 'justjoin', fullText }]).expect(200);
-      expect(res.body).toEqual({ new: [] });
-      expect(
-        await prisma.vacancy.findFirstOrThrow({
-          where: { userId: api.userId, applyUrl: entry.url },
-        }),
-      ).toMatchObject({ fullText, source: null, status: 'NEW' });
+      const again = await intake(
+        [
+          { applyUrl: 'https://www.linkedin.com/jobs/view/3900000001/', company: 'X', title: 'Y' },
+          { applyUrl: 'https://acme.com/careers/42', company: 'Acme', title: 'Senior Dev!' },
+        ],
+        ['EU'],
+      ).expect(200);
+      expect(again.body.items).toEqual([
+        {
+          applyUrl: 'https://www.linkedin.com/jobs/view/3900000001/',
+          outcome: 'duplicate',
+          id: stored.id,
+          needsText: true,
+        },
+        {
+          applyUrl: 'https://acme.com/careers/42',
+          outcome: 'created',
+          id: expect.any(Number),
+          needsText: true,
+        },
+      ]);
+      expect(again.body.items[1].id).not.toBe(stored.id);
+      expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(2);
+      const { body } = await api.get(`/api/v1/vacancies/${stored.id}`).expect(200);
+      expect(body.tags.map((tag: { name: string }) => tag.name)).toEqual(['Remote']);
     });
 
     it('400s on a missing or blank company or title, a non-URL, an empty or oversized batch', async () => {
@@ -171,56 +133,72 @@ describe('Vacancies (e2e)', () => {
         { ...entry, company: undefined },
         { ...entry, title: undefined },
         { ...entry, title: '  ' },
-        { ...entry, url: undefined },
-        { ...entry, url: 'acme.com/jobs/1' },
-        { ...entry, url: 'javascript:alert(1)' },
-        { ...entry, url: 'ftp://acme.com/jobs/1' },
+        { ...entry, applyUrl: undefined },
+        { ...entry, applyUrl: 'acme.com/jobs/1' },
+        { ...entry, applyUrl: 'javascript:alert(1)' },
+        { ...entry, applyUrl: 'ftp://acme.com/jobs/1' },
       ]) {
         await intake([bad]).expect(400);
       }
       await intake([]).expect(400);
       await intake(
-        Array.from({ length: 101 }, (_, i) => ({ ...entry, url: `https://a.com/${i}` })),
+        Array.from({ length: 101 }, (_, i) => ({ ...entry, applyUrl: `https://a.com/${i}` })),
       ).expect(400);
+      await intake([entry], ['A'.repeat(MAX_LENGTH.tag + 1)]).expect(422);
       expect(await prisma.vacancy.count({ where: { userId: api.userId } })).toBe(0);
-    });
-
-    it('accepts a ~1 MB body', async () => {
-      const fullText = 'x'.repeat(100_000);
-      const entries = Array.from({ length: 10 }, (_, i) => ({
-        ...entry,
-        url: `https://acme.com/jobs/${i}`,
-        title: `Role ${i}`,
-        fullText,
-      }));
-      const res = await intake(entries).expect(200);
-      expect(res.body.new).toHaveLength(10);
     });
   });
 
-  describe('POST /api/v1/vacancies/:id/analysis', () => {
-    const analysis = { matchScore: 30, recommendation: 'SKIP', estimationComment: 'Backend.' };
+  describe('POST /api/v1/vacancies/text', () => {
+    const saveTexts = (items: unknown[]) => api.post('/api/v1/vacancies/text').send({ items });
+    const fullText = 'The posting. '.padEnd(200, 'x');
 
-    it('writes the analysis and moves NEW by the rule; a second one is a 409', async () => {
-      const id = await queued('https://example.com/q/1');
-      const res = await api.post(`/api/v1/vacancies/${id}/analysis`).send(analysis).expect(200);
-      expect(res.body).toMatchObject({ id, recommendation: 'SKIP', status: 'FILTERED_OUT' });
+    it('saves a text by id and skips the rest: 200 { saved, skipped }, no status moved', async () => {
+      const [empty, short] = [
+        await queued('https://acme.com/t/1'),
+        await queued('https://acme.com/t/2'),
+      ];
+      const res = await saveTexts([
+        { id: empty, fullText },
+        { id: short, fullText: 'Sign in.' },
+        { id: 2_000_000_000, fullText },
+      ]).expect(200);
 
-      const again = await api
-        .post(`/api/v1/vacancies/${id}/analysis`)
-        .send({ ...analysis, matchScore: 90, recommendation: 'APPLY' })
-        .expect(409);
-      expect(again.body).toMatchObject({ statusCode: 409, error: 'AlreadyAnalysedError' });
-      expect((await prisma.vacancy.findUniqueOrThrow({ where: { id } })).matchScore).toBe(30);
+      expect(res.body).toEqual({ saved: [empty], skipped: [short, 2_000_000_000] });
+      expect((await api.get(`/api/v1/vacancies/${empty}`).expect(200)).body).toMatchObject({
+        fullText,
+        status: 'NEW',
+      });
+      expect((await saveTexts([{ id: empty, fullText: `${fullText}!` }]).expect(200)).body).toEqual(
+        {
+          saved: [],
+          skipped: [empty],
+        },
+      );
     });
 
-    it('404s for an unknown id; 400s on a bad body', async () => {
-      await api.post('/api/v1/vacancies/999999/analysis').send(analysis).expect(404);
-      const id = await queued('https://example.com/q/1');
-      await api
-        .post(`/api/v1/vacancies/${id}/analysis`)
-        .send({ ...analysis, recommendation: 'MAYBE' })
-        .expect(400);
+    it('400s over POSTING_TEXTS_MAX items, on a repeated id, an empty batch or a bad id', async () => {
+      const id = await queued('https://acme.com/t/3');
+      await saveTexts(
+        Array.from({ length: POSTING_TEXTS_MAX + 1 }, (_, i) => ({ id: i + 1, fullText })),
+      ).expect(400);
+      await saveTexts([
+        { id, fullText },
+        { id, fullText },
+      ]).expect(400);
+      await saveTexts([]).expect(400);
+      await saveTexts([{ id: 'abc', fullText }]).expect(400);
+      await saveTexts([{ id, fullText: 'x'.repeat(MAX_LENGTH.fullText + 1) }]).expect(400);
+      expect((await prisma.vacancy.findUniqueOrThrow({ where: { id } })).fullText).toBeNull();
+    });
+
+    it('takes POSTING_TEXTS_MAX full texts in Cyrillic, two bytes a character, under the body limit', async () => {
+      const ids: number[] = [];
+      for (let i = 0; i < POSTING_TEXTS_MAX; i++) ids.push(await queued(`https://acme.com/c/${i}`));
+      const res = await saveTexts(
+        ids.map((id) => ({ id, fullText: 'ж'.repeat(MAX_LENGTH.fullText) })),
+      ).expect(200);
+      expect(res.body.saved).toEqual(ids);
     });
   });
 
@@ -258,49 +236,81 @@ describe('Vacancies (e2e)', () => {
 
   describe('POST /api/v1/vacancies/analysis', () => {
     const analysis = { matchScore: 80, recommendation: 'APPLY', estimationComment: 'Fits.' };
+    const post = (items: unknown[]) => api.post('/api/v1/vacancies/analysis').send({ items });
 
-    it('writes a batch, in order', async () => {
+    it('writes a batch, in order, moving NEW by the rule', async () => {
       const a = await queued('https://example.com/q/1');
       const b = await queued('https://example.com/q/2');
-      const res = await api
-        .post('/api/v1/vacancies/analysis')
-        .send({
-          analyses: [
-            { id: b, ...analysis },
-            { id: a, ...analysis },
-          ],
-        })
-        .expect(200);
-      expect(res.body.map((row: { id: number }) => row.id)).toEqual([b, a]);
+      const res = await post([
+        { id: b, ...analysis },
+        { id: a, ...analysis, matchScore: 30, recommendation: 'SKIP' },
+      ]).expect(200);
+      expect(res.body).toMatchObject([
+        { id: b, recommendation: 'APPLY', status: 'NOT_REVIEWED' },
+        { id: a, recommendation: 'SKIP', status: 'FILTERED_OUT' },
+      ]);
     });
 
     it('writes none of a batch with an analysed row in it: 409', async () => {
       const a = await queued('https://example.com/q/1');
       const b = await queued('https://example.com/q/2');
-      await api.post(`/api/v1/vacancies/${b}/analysis`).send(analysis).expect(200);
-      await api
-        .post('/api/v1/vacancies/analysis')
-        .send({
-          analyses: [
-            { id: a, ...analysis },
-            { id: b, ...analysis },
-          ],
-        })
-        .expect(409);
-      expect((await prisma.vacancy.findUniqueOrThrow({ where: { id: a } })).status).toBe('NEW');
+      await post([{ id: b, ...analysis }]).expect(200);
+      const res = await post([
+        { id: a, ...analysis },
+        { id: b, ...analysis, matchScore: 10 },
+      ]).expect(409);
+      expect(res.body).toMatchObject({ statusCode: 409, error: 'AlreadyAnalysedError' });
+      expect(await prisma.vacancy.findUniqueOrThrow({ where: { id: a } })).toMatchObject({
+        status: 'NEW',
+        recommendation: null,
+      });
+      expect((await prisma.vacancy.findUniqueOrThrow({ where: { id: b } })).matchScore).toBe(80);
     });
 
-    it('400s on an empty batch or more than 10', async () => {
-      const post = (analyses: unknown[]) =>
-        api.post('/api/v1/vacancies/analysis').send({ analyses });
+    it('404s for an unknown id; 400s on a bad body, an empty batch or more than 10', async () => {
+      await post([{ id: 999999, ...analysis }]).expect(404);
+      const id = await queued('https://example.com/q/1');
+      await post([{ id, ...analysis, recommendation: 'MAYBE' }]).expect(400);
+      await api
+        .post('/api/v1/vacancies/analysis')
+        .send({ analyses: [{ id, ...analysis }] })
+        .expect(400);
       await post([]).expect(400);
       await post(Array.from({ length: 11 }, (_, i) => ({ id: i + 1, ...analysis }))).expect(400);
     });
   });
 
+  describe('GET /api/v1/vacancies/batch', () => {
+    it('returns the rows in ids order, each as GET /:id does', async () => {
+      const a = await analysedVacancy(api.userId);
+      const b = await queued('https://example.com/q/1');
+      const res = await api.get(`/api/v1/vacancies/batch?ids=${b},${a.id}`).expect(200);
+      expect(res.body).toEqual([
+        (await api.get(`/api/v1/vacancies/${b}`)).body,
+        (await api.get(`/api/v1/vacancies/${a.id}`)).body,
+      ]);
+      expect(res.body[1].fullText).toBe(a.fullText);
+    });
+
+    it('404s naming the unknown ids', async () => {
+      const a = await analysedVacancy(api.userId);
+      const res = await api.get(`/api/v1/vacancies/batch?ids=999998,${a.id},999999`).expect(404);
+      expect(res.body.message).toBe('Vacancy 999998, 999999 not found');
+    });
+
+    it('400s with no ids, a bad id or over ANALYSIS_BATCH_MAX', async () => {
+      await api.get('/api/v1/vacancies/batch').expect(400);
+      await api.get('/api/v1/vacancies/batch?ids=').expect(400);
+      await api.get('/api/v1/vacancies/batch?ids=1,abc').expect(400);
+      await api.get('/api/v1/vacancies/batch?ids=0').expect(400);
+      const ids = Array.from({ length: ANALYSIS_BATCH_MAX + 1 }, (_, i) => i + 1).join(',');
+      await api.get(`/api/v1/vacancies/batch?ids=${ids}`).expect(400);
+    });
+  });
+
   describe('GET /api/v1/vacancies', () => {
     it('lists saved vacancies without fullText', async () => {
-      await api.post('/api/v1/vacancies').send(validPayload).expect(201);
+      await analysedVacancy(api.userId);
 
       const res = await api.get('/api/v1/vacancies').expect(200);
       expect(res.body.total).toBe(1);
@@ -308,7 +318,7 @@ describe('Vacancies (e2e)', () => {
     });
 
     it('filters by ?hasText=; each item carries hasText', async () => {
-      await api.post('/api/v1/vacancies').send(validPayload).expect(201);
+      await analysedVacancy(api.userId);
       const id = await queued('https://example.com/q/1');
 
       const without = await api.get('/api/v1/vacancies?hasText=false').expect(200);
@@ -319,16 +329,9 @@ describe('Vacancies (e2e)', () => {
     });
 
     it('filters by ?status=, any of a comma-separated list', async () => {
-      const a = await api
-        .post('/api/v1/vacancies')
-        .send({ ...validPayload, applyUrl: 'https://example.com/a' });
-      await api
-        .post('/api/v1/vacancies')
-        .send({ ...validPayload, applyUrl: 'https://example.com/b' });
-      await api
-        .patch(`/api/v1/vacancies/${a.body.id}/status`)
-        .send({ status: 'DECLINED' })
-        .expect(200);
+      const a = await analysedVacancy(api.userId, { applyUrl: 'https://example.com/a' });
+      await analysedVacancy(api.userId, { applyUrl: 'https://example.com/b' });
+      await api.patch(`/api/v1/vacancies/${a.id}/status`).send({ status: 'DECLINED' }).expect(204);
 
       const declined = await api.get('/api/v1/vacancies?status=DECLINED').expect(200);
       expect(declined.body.total).toBe(1);
@@ -347,16 +350,12 @@ describe('Vacancies (e2e)', () => {
         [2, 'APPLY', 60],
         [3, 'APPLY_WITH_CAVEATS', 70],
       ] as const) {
-        await api
-          .post('/api/v1/vacancies')
-          .send({
-            ...validPayload,
-            company: `Co ${n}`,
-            applyUrl: `https://example.com/p/${n}`,
-            recommendation,
-            matchScore,
-          })
-          .expect(201);
+        await analysedVacancy(api.userId, {
+          company: `Co ${n}`,
+          applyUrl: `https://example.com/p/${n}`,
+          recommendation,
+          matchScore,
+        });
       }
 
       const first = await api.get('/api/v1/vacancies?sort=recommended&limit=2').expect(200);
@@ -378,17 +377,13 @@ describe('Vacancies (e2e)', () => {
     });
 
     it('filters by ?search= on either the company or the title', async () => {
-      await api.post('/api/v1/vacancies').send(validPayload).expect(201);
-      await api
-        .post('/api/v1/vacancies')
-        .send({
-          ...validPayload,
-          company: 'Beta Corp',
-          title: 'Frontend Lead',
-          applyUrl: 'https://example.com/jobs/2',
-          recommendation: 'SKIP',
-        })
-        .expect(201);
+      await analysedVacancy(api.userId);
+      await analysedVacancy(api.userId, {
+        company: 'Beta Corp',
+        title: 'Frontend Lead',
+        applyUrl: 'https://example.com/jobs/2',
+        recommendation: 'SKIP',
+      });
 
       const byCompany = await api.get('/api/v1/vacancies?search=ACME').expect(200);
       expect(byCompany.body.total).toBe(1);
@@ -400,7 +395,7 @@ describe('Vacancies (e2e)', () => {
     });
 
     it('treats a LIKE metacharacter in ?search= as a literal', async () => {
-      await api.post('/api/v1/vacancies').send(validPayload).expect(201);
+      await analysedVacancy(api.userId);
 
       // Unescaped, `%` is a wildcard and this matches every row in the table.
       const res = await api
@@ -411,18 +406,18 @@ describe('Vacancies (e2e)', () => {
     });
 
     it('ANDs ?search= with the other query filters', async () => {
-      await api.post('/api/v1/vacancies').send(validPayload).expect(201);
+      await analysedVacancy(api.userId);
 
       const res = await api.get('/api/v1/vacancies?search=acme&recommendation=SKIP').expect(200);
       expect(res.body.total).toBe(0);
     });
 
     it('carries the derived companyMatchCount, counted across the whole table', async () => {
-      await api.post('/api/v1/vacancies').send(validPayload).expect(201);
-      await api
-        .post('/api/v1/vacancies')
-        .send({ ...validPayload, title: 'Data Engineer', applyUrl: 'https://example.com/jobs/3' })
-        .expect(201);
+      await analysedVacancy(api.userId);
+      await analysedVacancy(api.userId, {
+        title: 'Data Engineer',
+        applyUrl: 'https://example.com/jobs/3',
+      });
 
       // limit=1: the count still spans both Acme rows, so it is a property of the
       // row, not of the page it arrived on.
@@ -433,11 +428,11 @@ describe('Vacancies (e2e)', () => {
     });
 
     it('lists every spelling of a company with ?sameCompanyAs=', async () => {
-      await api.post('/api/v1/vacancies').send(validPayload).expect(201);
-      await api
-        .post('/api/v1/vacancies')
-        .send({ ...validPayload, company: 'Acme Polska', applyUrl: 'https://example.com/jobs/4' })
-        .expect(201);
+      await analysedVacancy(api.userId);
+      await analysedVacancy(api.userId, {
+        company: 'Acme Polska',
+        applyUrl: 'https://example.com/jobs/4',
+      });
 
       for (const name of ['Acme', 'Acme Polska']) {
         const res = await api
@@ -454,14 +449,40 @@ describe('Vacancies (e2e)', () => {
     });
 
     it('returns the full record, including fullText, for a known id', async () => {
-      const created = await api.post('/api/v1/vacancies').send(validPayload);
-      const res = await api.get(`/api/v1/vacancies/${created.body.id}`).expect(200);
-      expect(res.body.fullText).toBe(validPayload.fullText);
-      expect(res.body.estimationComment).toBe(validPayload.estimationComment);
+      const created = await analysedVacancy(api.userId);
+      const res = await api.get(`/api/v1/vacancies/${created.id}`).expect(200);
+      expect(res.body.fullText).toBe(created.fullText);
+      expect(res.body.estimationComment).toBe('Strong match.');
       expect(res.body.timeline).toEqual([
         { status: 'NEW', createdAt: res.body.statusChangedAt },
         { status: 'NOT_REVIEWED', createdAt: res.body.statusChangedAt },
       ]);
+    });
+  });
+
+  describe('POST /api/v1/vacancies/:id/comments', () => {
+    it('adds a USER comment to an unapplied vacancy: 204, no body, no status moved', async () => {
+      const id = await queued('https://acme.com/c/1');
+      const res = await api
+        .post(`/api/v1/vacancies/${id}/comments`)
+        .send({ body: 'Ask about the rate.' })
+        .expect(204);
+      expect(res.text).toBe('');
+      const { body } = await api.get(`/api/v1/vacancies/${id}`).expect(200);
+      expect(body.status).toBe('NEW');
+      expect(body.comments.at(-1)).toMatchObject({ body: 'Ask about the rate.', source: 'USER' });
+    });
+
+    it('422s on a blank body, 400s on a missing or oversized one, 404s on an unknown id', async () => {
+      const id = await queued('https://acme.com/c/2');
+      const post = (body: object, vacancyId = id) =>
+        api.post(`/api/v1/vacancies/${vacancyId}/comments`).send(body);
+      await post({ body: '   ' }).expect(422);
+      await post({}).expect(400);
+      await post({ body: 'x'.repeat(MAX_LENGTH.note + 1) }).expect(400);
+      await post({ body: 'Hi.' }, 999_999).expect(404);
+      const { body } = await api.get(`/api/v1/vacancies/${id}`).expect(200);
+      expect(body.comments).toEqual([]);
     });
   });
 
@@ -470,49 +491,49 @@ describe('Vacancies (e2e)', () => {
       await api.patch('/api/v1/vacancies/999999/status').send({ status: 'DECLINED' }).expect(404);
     });
 
-    it('updates the status for a known id', async () => {
-      const created = await api.post('/api/v1/vacancies').send(validPayload);
+    it('updates the status for a known id: 204, no body', async () => {
+      const created = await analysedVacancy(api.userId);
       const res = await api
-        .patch(`/api/v1/vacancies/${created.body.id}/status`)
+        .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'SAVED_FOR_LATER' })
-        .expect(200);
-      expect(res.body.status).toBe('SAVED_FOR_LATER');
-      // The web parses this response with its list-item schema, which reads it.
-      expect(res.body.estimationComment).toBe(validPayload.estimationComment);
+        .expect(204);
+      expect(res.text).toBe('');
+      const { body } = await api.get(`/api/v1/vacancies/${created.id}`).expect(200);
+      expect(body.status).toBe('SAVED_FOR_LATER');
     });
 
     it('adds the comment as a USER comment with the move', async () => {
-      const created = await api.post('/api/v1/vacancies').send(validPayload);
-      const res = await api
-        .patch(`/api/v1/vacancies/${created.body.id}/status`)
+      const created = await analysedVacancy(api.userId);
+      await api
+        .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'SAVED_FOR_LATER', comment: 'After the holidays.' })
-        .expect(200);
-      expect(res.body.status).toBe('SAVED_FOR_LATER');
-      expect(res.body.comments.at(-1)).toMatchObject({
+        .expect(204);
+      const { body } = await api.get(`/api/v1/vacancies/${created.id}`).expect(200);
+      expect(body.status).toBe('SAVED_FOR_LATER');
+      expect(body.comments.at(-1)).toMatchObject({
         source: 'USER',
         body: 'After the holidays.',
       });
       await api
-        .patch(`/api/v1/vacancies/${created.body.id}/status`)
+        .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'DECLINED', comment: 42 })
         .expect(400);
     });
 
     it('sets UNAVAILABLE, and filters by it', async () => {
-      const created = await api.post('/api/v1/vacancies').send(validPayload);
-      const res = await api
-        .patch(`/api/v1/vacancies/${created.body.id}/status`)
+      const created = await analysedVacancy(api.userId);
+      await api
+        .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'UNAVAILABLE' })
-        .expect(200);
-      expect(res.body.status).toBe('UNAVAILABLE');
+        .expect(204);
       const listed = await api.get('/api/v1/vacancies?status=UNAVAILABLE').expect(200);
       expect(listed.body.total).toBe(1);
     });
 
     it('refuses a repeated triage status with 422', async () => {
-      const created = await api.post('/api/v1/vacancies').send(validPayload);
+      const created = await analysedVacancy(api.userId);
       const res = await api
-        .patch(`/api/v1/vacancies/${created.body.id}/status`)
+        .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'NOT_REVIEWED' })
         .expect(422);
       expect(res.body.error).toBe('SameStatusError');
@@ -523,26 +544,24 @@ describe('Vacancies (e2e)', () => {
       await api
         .patch(`/api/v1/vacancies/${id}/status`)
         .send({ status: 'FILTERED_OUT' })
-        .expect(200);
-      const back = await api
-        .patch(`/api/v1/vacancies/${id}/status`)
-        .send({ status: 'NEW' })
-        .expect(200);
+        .expect(204);
+      await api.patch(`/api/v1/vacancies/${id}/status`).send({ status: 'NEW' }).expect(204);
+      const back = await api.get(`/api/v1/vacancies/${id}`).expect(200);
       expect(back.body.status).toBe('NEW');
 
       // Saved with an analysis: the CHECK would make it a 500, core refuses it first.
-      const created = await api.post('/api/v1/vacancies').send(validPayload);
+      const created = await analysedVacancy(api.userId);
       const res = await api
-        .patch(`/api/v1/vacancies/${created.body.id}/status`)
+        .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'NEW' })
         .expect(422);
       expect(res.body.error).toBe('AnalysedNotNewError');
     });
 
     it('rejects an invalid status with 400', async () => {
-      const created = await api.post('/api/v1/vacancies').send(validPayload);
+      const created = await analysedVacancy(api.userId);
       await api
-        .patch(`/api/v1/vacancies/${created.body.id}/status`)
+        .patch(`/api/v1/vacancies/${created.id}/status`)
         .send({ status: 'MAYBE' })
         .expect(400);
     });

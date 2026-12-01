@@ -47,7 +47,8 @@ function serve(rows: FakeVacancy[], stats: Stats = fakeStats()) {
 function onePage(...items: (FakeVacancy & { timedOut?: boolean })[]) {
   return http.get('http://localhost:3000/api/v1/applications', () =>
     HttpResponse.json({
-      items: items.map((item) => ({ timedOut: false, ...item })),
+      // The two fields the list derives (the fake derives them, `FakeVacancy` has none).
+      items: items.map((item) => ({ timedOut: false, companyMatchCount: 1, ...item })),
       total: items.length,
       nextCursor: null,
     }),
@@ -86,7 +87,10 @@ const statusFilter = () => screen.getByLabelText('Status');
 const rowSelect = () =>
   within(screen.getByRole('table')).getByRole('combobox', { name: /^Status/ });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  mswServer.events.removeAllListeners();
+});
 
 describe('ApplicationsPage / useApplications', () => {
   it("shows a row's tags, and no list on a row without any", async () => {
@@ -366,9 +370,15 @@ describe('ApplicationsPage / useApplications', () => {
     expect(await screen.findByText('Showing 130 of 130')).toBeInTheDocument();
   });
 
-  it('optimistically changes a status and keeps it on success, and says so', async () => {
+  // The move goes through the one status route, which answers 204: the toast's title
+  // and company come from the row, not from a response.
+  it('optimistically changes a status through /vacancies/:id/status, and says so', async () => {
     const success = vi.spyOn(toast, 'success');
-    serve([application({ id: 1, status: 'APPLIED' })]);
+    serve([application({ id: 1, company: 'Acme', title: 'Data Engineer', status: 'APPLIED' })]);
+    const writes: string[] = [];
+    mswServer.events.on('request:start', ({ request }) => {
+      if (request.method === 'PATCH') writes.push(new URL(request.url).pathname);
+    });
     renderApplications();
     await screen.findByText('Acme');
 
@@ -378,9 +388,10 @@ describe('ApplicationsPage / useApplications', () => {
     await waitFor(() => expect(rowSelect()).toHaveValue('INTERVIEW'));
     await waitFor(() =>
       expect(success).toHaveBeenCalledWith('Moved to Interview', {
-        description: expect.stringMatching(/ — Acme$/),
+        description: 'Data Engineer — Acme',
       }),
     );
+    expect(writes).toEqual(['/api/v1/vacancies/1/status']);
   });
 
   it('rolls the status back and shows a row error when the save fails', async () => {
@@ -388,7 +399,7 @@ describe('ApplicationsPage / useApplications', () => {
     mswServer.use(
       statsHandler(),
       onePage(application({ id: 1, status: 'APPLIED' })),
-      http.patch('http://localhost:3000/api/v1/applications/:id/status', () =>
+      http.patch('http://localhost:3000/api/v1/vacancies/:id/status', () =>
         HttpResponse.json(null, { status: 500 }),
       ),
     );
@@ -489,16 +500,9 @@ describe('ApplicationsPage / useApplications', () => {
         ...application({ id: 1, status: 'APPLIED', statusChangedAt: daysAgo(45) }),
         timedOut: true,
       }),
-      http.patch('http://localhost:3000/api/v1/applications/:id/status', async ({ params }) => {
+      http.patch('http://localhost:3000/api/v1/vacancies/:id/status', async () => {
         await delay(500);
-        return HttpResponse.json({
-          ...application({
-            id: Number(params.id),
-            status: 'INTERVIEW',
-            statusChangedAt: daysAgo(0),
-          }),
-          timedOut: false,
-        });
+        return new HttpResponse(null, { status: 204 });
       }),
     );
     const { client } = renderApplications();
@@ -522,9 +526,9 @@ describe('ApplicationsPage / useApplications', () => {
     mswServer.use(
       statsHandler(),
       onePage(application({ id: 1, status: 'REJECTED', statusChangedAt: daysAgo(3) })),
-      http.patch('http://localhost:3000/api/v1/applications/:id/status', async ({ params }) => {
+      http.patch('http://localhost:3000/api/v1/vacancies/:id/status', async () => {
         await delay(500);
-        return HttpResponse.json({ ...application({ id: Number(params.id) }), timedOut: false });
+        return new HttpResponse(null, { status: 204 });
       }),
     );
     const { client } = renderApplications();
@@ -625,7 +629,7 @@ describe('ApplicationsPage / useApplications', () => {
       serve([application({ id: 1 })]);
       // A later use() is prepended, so this refusal shadows the fake's own handler.
       mswServer.use(
-        http.patch('http://localhost:3000/api/v1/applications/:id', () =>
+        http.patch('http://localhost:3000/api/v1/vacancies/:id', () =>
           HttpResponse.json({ message: 'Application 1 not found' }, { status: 404 }),
         ),
       );

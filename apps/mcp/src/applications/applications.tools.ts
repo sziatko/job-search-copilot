@@ -29,13 +29,11 @@ export function registerApplicationTools(
         'table: first the vacancy with that `applyUrl` (raw is fine), else by name, ignoring ' +
         'case, punctuation and legal forms (`Acme` finds `Acme Sp. z o.o.`) — an unknown ' +
         'link (a company ATS link for a LinkedIn vacancy) still falls back to the name. A ' +
-        'unique match moves that vacancy to APPLIED; no match creates a minimal vacancy ' +
-        'row, also APPLIED — no posting text and no analysis: a score and verdict come ' +
-        'only through submit_analysis / save_vacancy. More than one match is an error ' +
-        'listing the candidate ids — retry with ' +
-        'the right one as `vacancyId`. A vacancy already in the pipeline (APPLIED … ' +
-        'REJECTED) is an error too. An `applyUrl` that matched nothing becomes the link ' +
-        'of the vacancy this call creates. `status` records it further along — APPLIED is ' +
+        'unique match moves that vacancy to APPLIED. This tool never creates a vacancy: no ' +
+        'match reports "not found" and writes nothing: take the posting in first ' +
+        '(intake_vacancy), or route that email to need-attention. More than one match is an error listing the candidate ids — ' +
+        'retry with the right one as `vacancyId`. A vacancy already in the pipeline ' +
+        '(APPLIED … REJECTED) is an error too. `status` records it further along — APPLIED is ' +
         "still journaled first, as the applied date. `comment` is the user's own note: it " +
         'is added to the vacancy as a USER comment. ' +
         'Returns { success: true, application: { id, company, title } } ' +
@@ -44,8 +42,8 @@ export function registerApplicationTools(
       inputSchema: RecordApplicationItemSchema.shape,
     },
     withDomainErrors(async (input) => {
-      const result = await applications.record(userId, toRecordInput(input));
-      return json({ success: true, application: ref(result.application) });
+      const application = await applications.record(userId, toRecordInput(input));
+      return json({ success: true, application: ref(application) });
     }),
   );
 
@@ -55,7 +53,7 @@ export function registerApplicationTools(
       title: 'Record multiple job applications in one call',
       description:
         'Batch form of record_application — same vacancyId or company/title rule ' +
-        'per item. All-or-nothing: run in one transaction, so a failing item (unknown ' +
+        'per item. All-or-nothing: run in one transaction, so a failing item (no ' +
         'match, ambiguous match, a vacancy already in the pipeline) rolls back the whole ' +
         'batch — safe to retry. Returns one entry per input, same order and same shape ' +
         `as record_application: { success: true, application: { id, company, title } }. ` +
@@ -63,8 +61,8 @@ export function registerApplicationTools(
       inputSchema: { applications: z.array(RecordApplicationItemSchema).min(1).max(BATCH_MAX) },
     },
     withDomainErrors(async ({ applications: items }) => {
-      const { results } = await applications.recordMany(userId, items.map(toRecordInput));
-      const compact = results.map((r) => ({ success: true, application: ref(r.application) }));
+      const results = await applications.recordMany(userId, items.map(toRecordInput));
+      const compact = results.map((r) => ({ success: true, application: ref(r) }));
       return json(compact);
     }),
   );

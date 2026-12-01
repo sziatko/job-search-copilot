@@ -124,7 +124,7 @@ function toAnalysis(input: Omit<SubmitAnalysisInput, 'id'>): Analysis {
  * takes the row lock, so a concurrent analysis of the same row waits for this one and
  * then finds it analysed. From NEW the rule's status follows, before the analysis — the
  * DB refuses an analysis on a NEW row and neither CHECK is deferrable. Any other status
- * (a pipeline placeholder) is left as it is. The tags go last: a rejected analysis never
+ * (a vacancy applied to before its analysis) is left as it is. The tags go last: a rejected analysis never
  * reaches them, and a rejected tag rolls the analysis back.
  */
 async function writeAnalysis(
@@ -338,6 +338,21 @@ export class VacancyService {
       include: DETAIL_INCLUDE,
     });
     return row ? toDetail(row) : null;
+  }
+
+  /** Several as getById returns each, in `ids` order — the analysis queue's read. Throws
+   * VacancyNotFoundError naming every id not found (unknown or another user's). */
+  async getMany(userId: string, ids: number[]): Promise<VacancyDetail[]> {
+    const rows = await forUser(this.db, userId).vacancy.findMany({
+      where: { id: { in: ids } },
+      include: DETAIL_INCLUDE,
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const missing = ids.filter((id) => !byId.has(id));
+    if (missing.length > 0) {
+      throw new VacancyNotFoundError(`Vacancy ${missing.join(', ')} not found`);
+    }
+    return ids.map((id) => toDetail(byId.get(id) as (typeof rows)[number]));
   }
 
   /** List/search — omits fullText to keep results compact. Use getById for the full record. */

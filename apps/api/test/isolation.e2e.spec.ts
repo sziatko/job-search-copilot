@@ -5,6 +5,7 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Api,
+  analysedVacancy,
   createApiKey,
   createTestApp,
   deleteTestUsers,
@@ -35,20 +36,9 @@ describe('Isolation between users (e2e)', () => {
     await prisma.$disconnect();
   });
 
-  it("404s B on A's vacancy and application, GET and PATCH, and leaves A's row as it was", async () => {
-    const { body: vacancy } = await a
-      .post('/api/v1/vacancies')
-      .send({
-        company: 'Acme',
-        title: 'Backend Engineer',
-        applyUrl: 'https://example.com/jobs/1',
-        fullText: 'Full vacancy text.',
-        matchScore: 80,
-        recommendation: 'APPLY',
-        estimationComment: 'Strong match.',
-      })
-      .expect(201);
-    await a.post('/api/v1/applications').send({ vacancyId: vacancy.id }).expect(201);
+  it("404s B on A's vacancy and application, the reads and the writes, and leaves A's row as it was", async () => {
+    const vacancy = await analysedVacancy(a.userId, { applyUrl: 'https://example.com/jobs/1' });
+    await a.post(`/api/v1/vacancies/${vacancy.id}/apply`).send({}).expect(204);
     const before = (await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body;
 
     await b.get(`/api/v1/vacancies/${vacancy.id}`).expect(404);
@@ -56,56 +46,43 @@ describe('Isolation between users (e2e)', () => {
       .patch(`/api/v1/vacancies/${vacancy.id}/status`)
       .send({ status: 'DECLINED' })
       .expect(404);
-    await b.get(`/api/v1/applications/${vacancy.id}`).expect(404);
-    await b.patch(`/api/v1/applications/${vacancy.id}`).send({ comment: 'Mine.' }).expect(404);
-    await b
-      .patch(`/api/v1/applications/${vacancy.id}/status`)
-      .send({ status: 'REJECTED' })
-      .expect(404);
+    await b.patch(`/api/v1/vacancies/${vacancy.id}`).send({ comment: 'Mine.' }).expect(404);
+    await b.post(`/api/v1/vacancies/${vacancy.id}/comments`).send({ body: 'Mine.' }).expect(404);
 
     expect((await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body).toEqual(before);
   });
 
-  it("refuses B every write on A's row taken in by intake: analysis, unavailable, application", async () => {
+  it("refuses B the batch read and every write on A's row taken in by intake: analysis, unavailable, application", async () => {
     const url = 'https://acme.com/jobs/7';
     await a
       .post('/api/v1/vacancies/intake')
-      .send({ entries: [{ url, company: 'Acme', title: 'Dev' }] })
+      .send({ items: [{ applyUrl: url, company: 'Acme', title: 'Dev' }] })
       .expect(200);
     const { body: list } = await a.get('/api/v1/vacancies').expect(200);
     const id = list.items[0].id;
     const analysis = { matchScore: 90, recommendation: 'APPLY', estimationComment: 'Mine.' };
 
-    await b.post(`/api/v1/vacancies/${id}/analysis`).send(analysis).expect(404);
+    await b.get(`/api/v1/vacancies/batch?ids=${id}`).expect(404);
     await b
       .post('/api/v1/vacancies/analysis')
-      .send({ analyses: [{ id, ...analysis }] })
+      .send({ items: [{ id, ...analysis }] })
       .expect(404);
     const { body: unavailable } = await b
       .post('/api/v1/vacancies/unavailable')
       .send({ items: [{ id, reason: 'Gone.' }] })
       .expect(200);
     expect(unavailable).toEqual({ moved: [], skipped: [id] });
-    await b.post('/api/v1/applications').send({ vacancyId: id }).expect(404);
+    await b.post(`/api/v1/vacancies/${id}/apply`).send({}).expect(404);
 
     const { body: row } = await a.get(`/api/v1/vacancies/${id}`).expect(200);
     expect(row).toMatchObject({ status: 'NEW', matchScore: null, comments: [] });
   });
 
   it("404s B on A's tag and vacancy, leaves A's as they were, and shows B none of A's tags", async () => {
-    const { body: vacancy } = await a
-      .post('/api/v1/vacancies')
-      .send({
-        company: 'Acme',
-        title: 'Backend Engineer',
-        applyUrl: 'https://example.com/jobs/2',
-        fullText: 'Full vacancy text.',
-        matchScore: 80,
-        recommendation: 'APPLY',
-        estimationComment: 'Strong match.',
-        tags: ['Remote'],
-      })
-      .expect(201);
+    const vacancy = await analysedVacancy(a.userId, {
+      applyUrl: 'https://example.com/jobs/2',
+      tags: ['Remote'],
+    });
     const { body: before } = await a.get('/api/v1/tags').expect(200);
     const { vacancyCount, ...tag } = before[0];
     expect(vacancyCount).toBe(1);
@@ -127,17 +104,17 @@ describe('Isolation between users (e2e)', () => {
   });
 
   it("lands an intake with B's key in B: new to B though A has the same url, unseen by A", async () => {
-    const entries = [{ url: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }];
-    await a.post('/api/v1/vacancies/intake').send({ entries }).expect(200);
+    const items = [{ applyUrl: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }];
+    await a.post('/api/v1/vacancies/intake').send({ items }).expect(200);
     const owner = await createApiKey(app);
 
     const res = await request(app.getHttpServer())
       .post('/api/v1/vacancies/intake')
       .set('Authorization', `Bearer ${owner.key}`)
-      .send({ entries })
+      .send({ items })
       .expect(200);
 
-    expect(res.body).toEqual({ new: [entries[0].url] });
+    expect(res.body.items).toMatchObject([{ applyUrl: items[0].applyUrl, outcome: 'created' }]);
     expect(await prisma.vacancy.count({ where: { userId: owner.userId } })).toBe(1);
     expect((await a.get('/api/v1/vacancies').expect(200)).body.total).toBe(1);
   });

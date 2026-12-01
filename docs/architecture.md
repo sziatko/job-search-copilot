@@ -3,7 +3,8 @@
 ## What the system is
 
 A personal job-search tool. Vacancies come in unscored (n8n workflows through
-`POST /vacancies/intake`, or Claude saving one) and are analysed **elsewhere** — by
+`POST /vacancies/intake`, then their text by id through `POST /vacancies/text`, or Claude
+saving one) and are analysed **elsewhere** — by
 Claude over the MCP tools, driven by the owner's skills, which are not part of this
 repo — producing a match score, a recommendation, and reasoning. This repo is the
 plumbing around that output: somewhere to store each vacancy, and a UI to work
@@ -65,7 +66,7 @@ src/
                      posting text
   vacancies/         VacancyService and its types
   applications/      ApplicationService and its types
-  intake/            VacancyIntakeService and its input
+  intake/            VacancyIntakeService: intake, and the posting text by id
   stats/             StatsService
   auth/              Better Auth, API keys
   seed/              the made-up seed and resetToSeed
@@ -145,16 +146,16 @@ apps/web  useVacancyRows()  (TanStack Query)
 **User records an application**:
 
 ```
-apps/web  ApplyDialog "mark as applied"  →  POST /api/v1/applications { vacancyId, ... }
+apps/web  ApplyDialog "mark as applied"  →  POST /api/v1/vacancies/:id/apply { salaryInApplication?, ... }
 apps/mcp  record_application { company, title, ... }
   → ApplicationService.record()   (packages/core, one transaction)
-      → resolve the vacancy: link by id / by applyUrl / to a unique (company,title)
-        match / create a placeholder Vacancy (no text, no analysis)
+      → find the vacancy: by id / by applyUrl / a unique (company,title) match;
+        none → VacancyNotFoundError, nothing written (never creates)
       → already in the pipeline? AlreadyAppliedError
       → writeStatus(APPLIED), then writeStatus(status) if recorded further along
         (each a StatusChange row + the status / statusChangedAt cache)
       → set salary / tailored-CV and cover-letter flags; add the comment as a USER Comment
-  → returns { application, resolution, vacancyCreated }   (the vacancy, as /applications reads it)
+  → REST answers 204 (the web refetches); MCP gets { success, application: { id, company, title } }
 ```
 
 Both transports call the same core service methods; there is no business logic in
@@ -227,8 +228,8 @@ The load-bearing assumptions. Each links to the section or ADR that owns it.
 3. **`recommendation` is the analyzer's; `status` is the user's.** They are
    independent axes and neither is derived from the other, and they have disjoint
    writers: `save()` / `submitAnalysis()` (through `writeAnalysis`) alone write the
-   analysis fields — `record()` creates its placeholder unanalysed
-   ([ADR-0019](decisions/0019-record-or-create-vacancy.md)); `writeStatus()` alone
+   analysis fields — `record()` creates no vacancy
+   ([ADR-0045](decisions/0045-record-finds-never-creates.md)); `writeStatus()` alone
    writes `status` + `statusChangedAt` and the `StatusChange` journal, in one
    transaction, a new vacancy's first `NEW` (`firstStatus`) aside. **Two
    exceptions**, both only from statuses the user has not acted on, so neither clobbers

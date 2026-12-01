@@ -72,8 +72,8 @@ async function seedVacancy(
 }
 
 describe('ApplicationService', () => {
-  it("list, getById and every write carry the vacancy's tags", async () => {
-    const { application } = await applications.record(userId, { company: 'Acme', title: 'Dev' });
+  it("list and every write carry the vacancy's tags", async () => {
+    const application = await applications.record(userId, { vacancyId: (await seedVacancy()).id });
     const { id } = application;
     expect(application.tags).toEqual([]);
     await new TagService().tagVacancies(userId, [{ vacancyId: id, add: ['Remote', 'poland'] }]);
@@ -83,7 +83,6 @@ describe('ApplicationService', () => {
     ];
 
     expect((await applications.list(userId)).items[0].tags).toEqual(expected);
-    expect((await applications.getById(userId, id))?.tags).toEqual(expected);
     expect((await applications.update(userId, id, { comment: 'Hi.' })).tags).toEqual(expected);
     expect(
       (await applications.updateStatus(userId, id, 'INTERVIEW', undefined, 'USER')).tags,
@@ -96,24 +95,22 @@ describe('ApplicationService', () => {
 
       const result = await applications.record(userId, {
         vacancyId: vacancy.id,
-        salaryInApplication: '150 PLN/h',
+        salaryInApplication: '90 PLN/h',
         usedTailoredResume: true,
         sentCoverLetter: true,
         comment: '  Adapted CV.  ',
       });
 
-      expect(result.resolution).toBe('linked-by-id');
-      expect(result.vacancyCreated).toBe(false);
-      expect(result.application).toMatchObject({
+      expect(result).toMatchObject({
         id: vacancy.id,
         company: 'Acme',
         matchScore: 80,
-        salaryInApplication: '150 PLN/h',
+        salaryInApplication: '90 PLN/h',
         usedTailoredResume: true,
         sentCoverLetter: true,
         status: 'APPLIED',
       });
-      expect(notes(result.application)).toEqual([ANALYZED, ['USER', 'Adapted CV.']]);
+      expect(notes(result)).toEqual([ANALYZED, ['USER', 'Adapted CV.']]);
 
       const reread = await vacancies.getById(userId, vacancy.id);
       expect(reread?.status).toBe('APPLIED');
@@ -122,7 +119,7 @@ describe('ApplicationService', () => {
 
     it('writes exactly one journal row, and appliedAt is its date', async () => {
       const vacancy = await seedVacancy();
-      const { application } = await applications.record(userId, { vacancyId: vacancy.id });
+      const application = await applications.record(userId, { vacancyId: vacancy.id });
 
       expect(await journal(vacancy.id)).toEqual(['NEW', 'NOT_REVIEWED', 'APPLIED']);
       await expectCacheInStep(vacancy.id);
@@ -151,7 +148,7 @@ describe('ApplicationService', () => {
       await applications.record(userId, { vacancyId: vacancy.id });
       await vacancies.updateStatus(userId, vacancy.id, 'NOT_REVIEWED');
 
-      const { application } = await applications.record(userId, { vacancyId: vacancy.id });
+      const application = await applications.record(userId, { vacancyId: vacancy.id });
       expect(application.status).toBe('APPLIED');
       expect(await journal(vacancy.id)).toEqual([
         'NEW',
@@ -172,13 +169,11 @@ describe('ApplicationService', () => {
         title: 'backend engineer',
       });
 
-      expect(result.resolution).toBe('linked-existing');
-      expect(result.vacancyCreated).toBe(false);
-      expect(result.application.id).toBe(vacancy.id);
+      expect(result.id).toBe(vacancy.id);
       expect((await vacancies.getById(userId, vacancy.id))?.status).toBe('APPLIED');
     });
 
-    it('matches by name the way intake does: legal forms and punctuation aside', async () => {
+    it('matches by name: legal forms and punctuation aside', async () => {
       const vacancy = await seedVacancy({
         company: 'Acme Sp. z o.o.',
         title: 'Senior Front-End Developer',
@@ -189,8 +184,7 @@ describe('ApplicationService', () => {
         title: 'Senior Front End Developer',
       });
 
-      expect(result.resolution).toBe('linked-existing');
-      expect(result.application.id).toBe(vacancy.id);
+      expect(result.id).toBe(vacancy.id);
     });
 
     it('links by applyUrl first, whatever the name says', async () => {
@@ -202,8 +196,7 @@ describe('ApplicationService', () => {
         applyUrl: `https://example.com/jobs/${urlSeq}`,
       });
 
-      expect(result.resolution).toBe('linked-existing');
-      expect(result.application.id).toBe(vacancy.id);
+      expect(result.id).toBe(vacancy.id);
     });
 
     it('falls back to the name when the applyUrl is unknown', async () => {
@@ -215,38 +208,28 @@ describe('ApplicationService', () => {
         applyUrl: 'https://ats.example.com/acme/backend-engineer',
       });
 
-      expect(result.resolution).toBe('linked-existing');
-      expect(result.application.id).toBe(vacancy.id);
+      expect(result.id).toBe(vacancy.id);
     });
 
-    it('creates an unanalysed placeholder vacancy when nothing matches', async () => {
-      const result = await applications.record(userId, {
-        company: 'Never Analyzed Co',
-        title: 'Staff Engineer',
-      });
-
-      expect(result.resolution).toBe('created-vacancy');
-      expect(result.vacancyCreated).toBe(true);
-      expect(result.application.matchScore).toBeNull();
-      expect(result.application.recommendation).toBeNull();
-      expect(result.application.applyUrl).toMatch(/^tracker:\/\//);
-      expect(result.application.comments).toEqual([]);
-
-      const created = await vacancies.getById(userId, result.application.id);
-      expect(created?.fullText).toBeNull();
-      expect(created).toMatchObject({ companyKey: 'never analyzed', titleKey: 'staff engineer' });
-      expect(created?.status).toBe('APPLIED');
-      expect(await journal(result.application.id)).toEqual(['NEW', 'APPLIED']);
-      await expectCacheInStep(result.application.id);
+    it('record throws VacancyNotFoundError and creates nothing', async () => {
+      await expect(
+        applications.record(userId, {
+          company: 'Never Analyzed Co',
+          title: 'Staff Engineer',
+          applyUrl: 'https://ats.example.com/never-analyzed/staff',
+        }),
+      ).rejects.toBeInstanceOf(VacancyNotFoundError);
+      expect(await prisma.vacancy.count({ where: { userId } })).toBe(0);
     });
 
     it('adds no comment for a blank one', async () => {
+      await seedVacancy({ company: 'Silent Co', title: 'Dev' });
       const result = await applications.record(userId, {
         company: 'Silent Co',
         title: 'Dev',
         comment: ' ',
       });
-      expect(result.application.comments).toEqual([]);
+      expect(notes(result)).toEqual([ANALYZED]);
     });
 
     it('throws AmbiguousVacancyMatchError on more than one match', async () => {
@@ -264,15 +247,16 @@ describe('ApplicationService', () => {
     });
 
     it('journals APPLIED before a status given further along, so appliedAt survives', async () => {
+      await seedVacancy({ company: 'Status Co', title: 'Dev' });
       const result = await applications.record(userId, {
         company: 'Status Co',
         title: 'Dev',
         status: 'REJECTED',
       });
-      expect(result.application.status).toBe('REJECTED');
-      expect(result.application.appliedAt).toEqual(result.application.statusChangedAt);
-      expect(await journal(result.application.id)).toEqual(['NEW', 'APPLIED', 'REJECTED']);
-      await expectCacheInStep(result.application.id);
+      expect(result.status).toBe('REJECTED');
+      expect(result.appliedAt).toEqual(result.statusChangedAt);
+      expect(await journal(result.id)).toEqual(['NEW', 'NOT_REVIEWED', 'APPLIED', 'REJECTED']);
+      await expectCacheInStep(result.id);
     });
   });
 
@@ -531,17 +515,6 @@ describe('ApplicationService', () => {
     });
   });
 
-  describe('getById', () => {
-    it('returns a pipeline row, and null for a triage one', async () => {
-      const applied = await seedVacancy();
-      await applications.record(userId, { vacancyId: applied.id });
-      const saved = await seedVacancy({ status: 'SAVED_FOR_LATER' });
-
-      expect((await applications.getById(userId, applied.id))?.status).toBe('APPLIED');
-      expect(await applications.getById(userId, saved.id)).toBeNull();
-    });
-  });
-
   describe('updateStatus', () => {
     it('throws VacancyNotFoundError for an unknown id', async () => {
       await expect(
@@ -607,7 +580,7 @@ describe('ApplicationService', () => {
 
     it('keeps appliedAt when the row moves on', async () => {
       const vacancy = await seedVacancy();
-      const { application } = await applications.record(userId, { vacancyId: vacancy.id });
+      const application = await applications.record(userId, { vacancyId: vacancy.id });
       const moved = await applications.updateStatus(userId, vacancy.id, 'OFFER', undefined, 'USER');
       expect(moved?.appliedAt).toEqual(application.appliedAt);
     });
@@ -710,7 +683,7 @@ describe('ApplicationService', () => {
 
     it('adds a non-blank comment as a USER row, and moves nothing', async () => {
       const vacancy = await seedVacancy();
-      const { application } = await applications.record(userId, {
+      const application = await applications.record(userId, {
         vacancyId: vacancy.id,
         comment: 'First note',
       });
@@ -734,7 +707,7 @@ describe('ApplicationService', () => {
   describe('addComment', () => {
     it('adds a trimmed comment with the given source, and moves nothing', async () => {
       const vacancy = await seedVacancy();
-      const { application } = await applications.record(userId, { vacancyId: vacancy.id });
+      const application = await applications.record(userId, { vacancyId: vacancy.id });
 
       const edited = await applications.addComment(
         userId,
@@ -861,28 +834,24 @@ describe('ApplicationService', () => {
   describe('recordMany', () => {
     it('records a mixed batch in one call', async () => {
       const existing = await seedVacancy({ company: 'Batch Co', title: 'Dev' });
-      const { results } = await applications.recordMany(userId, [
+      const named = await seedVacancy({ company: 'Fresh Co', title: 'Engineer' });
+      const results = await applications.recordMany(userId, [
         { vacancyId: existing.id },
         { company: 'Fresh Co', title: 'Engineer' },
       ]);
-      expect(results.map((r) => r.resolution)).toEqual(['linked-by-id', 'created-vacancy']);
+      expect(results.map((r) => r.id)).toEqual([existing.id, named.id]);
       expect((await applications.list(userId)).total).toBe(2);
     });
 
-    it('rolls the whole batch back if one row fails', async () => {
-      const vacancy = await seedVacancy();
+    it('a batch with one miss writes nothing', async () => {
+      const vacancy = await seedVacancy({ company: 'Batch Co', title: 'Dev' });
       await expect(
         applications.recordMany(userId, [
           { vacancyId: vacancy.id },
-          { company: 'Rollback Co', title: 'Dev' },
-          { vacancyId: 999_999 }, // fails
-          { company: 'Never Inserted', title: 'Dev' },
+          { company: 'Nobody Co', title: 'Ghost Role' },
         ]),
       ).rejects.toBeInstanceOf(VacancyNotFoundError);
-      expect((await applications.list(userId)).total).toBe(0);
-      expect((await vacancies.list(userId, { company: 'Rollback Co' })).total).toBe(0);
-      // The pre-existing seed vacancy is untouched, its journal included.
-      expect((await vacancies.getById(userId, vacancy.id))?.status).toBe('NOT_REVIEWED');
+      expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);
       expect(await journal(vacancy.id)).toEqual(['NEW', 'NOT_REVIEWED']);
     });
   });

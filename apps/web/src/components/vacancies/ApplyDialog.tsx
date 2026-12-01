@@ -24,9 +24,7 @@ export function ApplyDialog({
   onConfirm: (details: ApplyDetails) => void;
 }) {
   const [salary, setSalary] = useState(initial?.salary ?? '');
-  const [usedTailoredResume, setUsedTailoredResume] = useState(
-    initial?.usedTailoredResume ?? false,
-  );
+  const [usedTailoredResume, setUsedTailoredResume] = useState(initial?.usedTailoredResume ?? true);
   const [sentCoverLetter, setSentCoverLetter] = useState(initial?.sentCoverLetter ?? false);
   const [comment, setComment] = useState('');
   const salaryId = useId();

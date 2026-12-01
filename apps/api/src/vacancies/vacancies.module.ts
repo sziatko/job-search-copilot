@@ -1,4 +1,9 @@
-import { TagService, VacancyIntakeService, VacancyService } from '@job-search-copilot/core';
+import {
+  ApplicationService,
+  TagService,
+  VacancyIntakeService,
+  VacancyService,
+} from '@job-search-copilot/core';
 import { Module } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { VacanciesController } from './vacancies.controller';
@@ -21,6 +26,11 @@ import { VacanciesController } from './vacancies.controller';
     {
       provide: TagService,
       useFactory: (prisma: PrismaService) => new TagService(prisma.client),
+      inject: [PrismaService],
+    },
+    {
+      provide: ApplicationService,
+      useFactory: (prisma: PrismaService) => new ApplicationService(prisma.client),
       inject: [PrismaService],
     },
   ],

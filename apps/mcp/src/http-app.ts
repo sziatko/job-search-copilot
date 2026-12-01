@@ -9,7 +9,7 @@ import express from 'express';
 import { errors, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import { createServer } from './server';
 
-export interface HttpAppConfig {
+interface HttpAppConfig {
   /** MCP_PUBLIC_URL — this server's URL as clients call it: the tokens' `aud` (ADR-0035). */
   mcpUrl: string;
   /** The authorization server's issuer, `${BETTER_AUTH_URL}/api/auth`: the tokens' `iss`. */
@@ -95,7 +95,7 @@ export function createHttpApp({ mcpUrl, issuer, jwks }: HttpAppConfig) {
   });
 
   // The body is parsed only once the caller is known: a stranger's 5 MB costs nothing.
-  // A save_vacancies / intake_vacancies batch carries full texts — the API's limit too.
+  // A save_vacancies_batch carries full texts — the API's limit too.
   app.post(url.pathname, auth, express.json({ limit: '5mb' }), async (req, res) => {
     const server = createServer({ userId: String(req.auth?.extra?.sub) });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });

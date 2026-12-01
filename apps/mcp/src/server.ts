@@ -16,12 +16,13 @@ import { registerVacancyTools } from './vacancies/vacancies.tools';
  * Claude Desktop does not show these to the model — so every rule
  * here must also be said in a tool description; this is a summary, not the only copy.
  */
-export const SERVER_INSTRUCTIONS = [
+const SERVER_INSTRUCTIONS = [
   'job-search-copilot tracks one job search in one table of vacancies. An application ' +
     'is not a separate record: it is a vacancy whose status is in the pipeline, and ' +
     "every id, from any tool, is the vacancy's id.",
-  'Order: intake_vacancy before analysing a posting — only a new one is analysed — ' +
-    'then save_vacancy, which attaches the analysis to the vacancy the intake created. ' +
+  'Order: intake_vacancy before analysing a posting — only an outcome `created` is ' +
+    'analysed — then save_vacancy, which attaches the analysis to the vacancy the intake ' +
+    'created. ' +
     'A link alone: list_vacancies({ applyUrl }) first, and fetch the page for its company ' +
     'and title only when nothing is found.',
   'The analysis queue: vacancies taken in without an analysis wait in status NEW. Work ' +
@@ -51,7 +52,7 @@ export const SERVER_INSTRUCTIONS = [
     "tag_vacancies. Renaming, the tone and deleting are the user's, not a tool's.",
 ].join('\n\n');
 
-export interface ServerContext {
+interface ServerContext {
   /** Whose data the tools act on: the OAuth token's `sub` or the API key's owner (ADR-0039). */
   userId: string;
   /** Domain services; default to ones on the shared lazy Prisma client, tests can pass their own. */

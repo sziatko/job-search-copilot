@@ -11,12 +11,12 @@ import type { Recommendation, TagTone, VacancyStatus } from '@prisma/client';
  * `ApplicationService.record`, a later pipeline move through its `updateStatus` (`note`
  * an AGENT comment), a triage move through `VacancyService.updateStatus` (`note` a USER
  * comment). */
-export interface SeedMove {
+interface SeedMove {
   to: VacancyStatus;
   note?: string;
 }
 
-export interface SeedTag {
+interface SeedTag {
   name: string;
   tone: TagTone;
 }
@@ -256,7 +256,7 @@ const GROUPS: [number, (k: number) => Shape][] = [
 ];
 
 /** About 150 — past one page of 100. The k-th of the run gets company `k % 32` and
- * title `k / 32`: every (company, title) pair distinct, so intake never matches two,
+ * title `k / 32`: every (company, title) pair distinct, so `record` by name finds one,
  * and each company holds four or five vacancies. */
 export const SEED_VACANCIES: SeedVacancy[] = GROUPS.flatMap(([count, shape]) =>
   Array.from({ length: count }, (_, k) => shape(k)),

@@ -1,6 +1,6 @@
 import { INT4_MAX } from '@job-search-copilot/core';
 import { type ArgumentMetadata, applyDecorators, ParseIntPipe } from '@nestjs/common';
-import { IsInt, Max, Min } from 'class-validator';
+import { IsInt, Max, Min, type ValidationOptions } from 'class-validator';
 
 /**
  * A row's id on a path. Past Int4 Postgres refuses it, a 500, so it is malformed like `abc`.
@@ -15,7 +15,7 @@ export class ParseIdPipe extends ParseIntPipe {
   }
 }
 
-/** A row's id in a body or a query; see `ParseIdPipe`. */
-export function IsRowId() {
-  return applyDecorators(IsInt(), Min(1), Max(INT4_MAX));
+/** A row's id in a body or a query; see `ParseIdPipe`. `{ each: true }` for a list of them. */
+export function IsRowId(options?: ValidationOptions) {
+  return applyDecorators(IsInt(options), Min(1, options), Max(INT4_MAX, options));
 }

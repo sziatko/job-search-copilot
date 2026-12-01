@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createUser } from '../../tests/user';
 import { getPrisma } from '../db/prisma-client';
-import { InvalidIntakeEntryError } from '../domain/errors';
+import { InvalidIntakeEntryError, InvalidTagsError } from '../domain/errors';
 import { normalizeCompanyKey, normalizeTitleKey } from '../domain/identity';
+import { TAGS_PER_VACANCY_MAX } from '../tags/tag.types';
 import { VacancyService } from '../vacancies/vacancy.service';
+import type { VacancyIntakeInput } from './vacancy-intake';
 import { VacancyIntakeService } from './vacancy-intake.service';
 
 /** Every call acts as this test's user (ADR-0038). */
@@ -20,8 +22,8 @@ const prisma = getPrisma();
 /** Posting text long enough to be stored (MIN_TEXT_LENGTH). */
 const text = (label: string) => `${label} `.padEnd(200, 'x');
 
-const entry = (overrides: Record<string, string | null> = {}) => ({
-  url: 'https://acme.com/jobs/1',
+const entry = (overrides: Partial<VacancyIntakeInput> = {}): VacancyIntakeInput => ({
+  applyUrl: 'https://acme.com/jobs/1',
   company: 'Acme',
   title: 'Dev',
   ...overrides,
@@ -34,6 +36,16 @@ async function journal(vacancyId: number) {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
   return rows.map((row) => row.status);
+}
+
+/** The names of the vacancy's tags, by name. */
+async function tagsOf(vacancyId: number) {
+  const links = await prisma.vacancyTag.findMany({
+    where: { vacancyId },
+    select: { tag: { select: { name: true } } },
+    orderBy: { tag: { nameKey: 'asc' } },
+  });
+  return links.map((link) => link.tag.name);
 }
 
 describe('the match keys', () => {
@@ -64,13 +76,12 @@ describe('the match keys', () => {
 });
 
 describe('VacancyIntakeService.intake', () => {
-  it('creates a NEW vacancy, unanalysed, with its url clean; the raw form is then a duplicate', async () => {
+  it('created answers id and needsText; the raw url again is a duplicate by url', async () => {
     const raw = 'https://acme.com/jobs/1/?utm_source=x&trk=y#apply';
-    expect(await intake.intake(userId, entry({ url: raw, source: 'justjoin' }))).toEqual({
-      new: true,
-    });
+    const created = await intake.intake(userId, entry({ applyUrl: raw, source: 'justjoin' }));
 
     const stored = await prisma.vacancy.findFirstOrThrow({ where: { userId } });
+    expect(created).toEqual({ outcome: 'created', id: stored.id, needsText: true });
     expect(stored).toMatchObject({
       applyUrl: 'https://acme.com/jobs/1',
       company: 'Acme',
@@ -84,74 +95,62 @@ describe('VacancyIntakeService.intake', () => {
       status: 'NEW',
     });
     expect(await journal(stored.id)).toEqual(['NEW']);
-    expect(await intake.intake(userId, entry({ url: raw }))).toEqual({ new: false });
+    expect(await intake.intake(userId, entry({ applyUrl: raw }))).toEqual({
+      outcome: 'duplicate',
+      id: stored.id,
+      needsText: true,
+    });
     expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);
   });
 
-  it('stores the text when the new entry carries some', async () => {
-    await intake.intake(userId, entry({ fullText: text('The posting.') }));
-    expect((await prisma.vacancy.findFirstOrThrow({ where: { userId } })).fullText).toBe(
-      text('The posting.'),
-    );
-  });
-
-  it('takes text under 200 characters as none, so a later full text still fills it', async () => {
-    await intake.intake(userId, entry({ fullText: `  ${'Sign in'.padEnd(199, '.')}  ` }));
-    expect((await prisma.vacancy.findFirstOrThrow({ where: { userId } })).fullText).toBeNull();
-
-    await intake.intake(userId, entry({ fullText: text('The posting.') }));
-    expect((await prisma.vacancy.findFirstOrThrow({ where: { userId } })).fullText).toBe(
-      text('The posting.'),
-    );
-  });
-
   it('matches a LinkedIn locale link with slug and ?trk= against the www key', async () => {
-    await intake.intake(userId, entry({ url: 'https://www.linkedin.com/jobs/view/3900000001' }));
+    const { id } = await intake.intake(
+      userId,
+      entry({ applyUrl: 'https://www.linkedin.com/jobs/view/3900000001' }),
+    );
     expect(
       await intake.intake(
         userId,
         entry({
-          url: 'https://pl.linkedin.com/jobs/view/senior-engineer-at-globex-3900000001?trk=public_jobs',
+          applyUrl:
+            'https://pl.linkedin.com/jobs/view/senior-engineer-at-globex-3900000001?trk=public_jobs',
           company: 'Other',
           title: 'Other',
         }),
       ),
-    ).toEqual({ new: false });
+    ).toMatchObject({ outcome: 'duplicate', id });
   });
 
-  it('catches the same role under a new link by company + title, suffix ignored', async () => {
-    await intake.intake(userId, entry({ company: 'Acme Sp. z o.o.' }));
-    expect(
-      await intake.intake(
-        userId,
-        entry({ url: 'https://acme.com/jobs/2', company: 'ACME', title: 'dev' }),
-      ),
-    ).toEqual({ new: false });
-    expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);
+  it('the same role under a new link is a second vacancy', async () => {
+    const { id } = await intake.intake(userId, entry({ company: 'Acme Sp. z o.o.' }));
+    const second = await intake.intake(
+      userId,
+      entry({ applyUrl: 'https://acme.com/jobs/2', company: 'ACME', title: 'dev' }),
+    );
+    expect(second).toEqual({ outcome: 'created', id: expect.any(Number), needsText: true });
+    expect(second.id).not.toBe(id);
+    expect(await prisma.vacancy.count({ where: { userId } })).toBe(2);
   });
 
-  it('on a hit fills only the missing text — never a status, a source or a name', async () => {
-    await intake.intake(userId, entry());
-    const { id } = await prisma.vacancy.findFirstOrThrow({ where: { userId } });
+  it('on a hit changes nothing — never a status, a source or a name', async () => {
+    const { id } = await intake.intake(userId, entry());
     await prisma.vacancy.update({ where: { id }, data: { status: 'FILTERED_OUT' } });
 
     await intake.intake(
       userId,
-      entry({ company: 'Other Name', title: 'Other', source: 'linkedin', fullText: text('Text.') }),
+      entry({ company: 'Other Name', title: 'Other', source: 'linkedin' }),
     );
-    await intake.intake(userId, entry({ fullText: text('A second text.') }));
 
     expect(await prisma.vacancy.findFirstOrThrow({ where: { userId } })).toMatchObject({
       company: 'Acme',
       title: 'Dev',
       source: null,
       status: 'FILTERED_OUT',
-      fullText: text('Text.'),
       recommendation: null,
     });
   });
 
-  it('finds an analysed vacancy by url or by keys, and leaves it untouched', async () => {
+  it('needsText is false for a duplicate with text', async () => {
     const { vacancy } = await new VacancyService().save(userId, {
       company: 'Acme Inc.',
       title: 'Backend Engineer',
@@ -162,34 +161,31 @@ describe('VacancyIntakeService.intake', () => {
       estimationComment: 'Strong match.',
     });
 
-    expect(await intake.intake(userId, entry({ url: 'https://acme.com/jobs/9?ref=x' }))).toEqual({
-      new: false,
-    });
     expect(
-      await intake.intake(
-        userId,
-        entry({
-          url: 'https://acme.com/jobs/10',
-          title: 'Backend  Engineer',
-          fullText: text('New.'),
-        }),
-      ),
-    ).toEqual({ new: false });
+      await intake.intake(userId, entry({ applyUrl: 'https://acme.com/jobs/9?ref=x' })),
+    ).toEqual({ outcome: 'duplicate', id: vacancy.id, needsText: false });
 
     expect(await prisma.vacancy.findFirstOrThrow({ where: { userId } })).toMatchObject({
       id: vacancy.id,
-      fullText: text('Analysed text.'),
       matchScore: 80,
       status: 'NOT_REVIEWED',
     });
     expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);
   });
 
+  it('tags the vacancy it created, not a duplicate', async () => {
+    const { id } = await intake.intake(userId, entry(), ['Remote']);
+    await intake.intake(userId, entry(), ['EU']);
+
+    expect(await tagsOf(id)).toEqual(['Remote']);
+    expect(await prisma.tag.count({ where: { userId } })).toBe(1);
+  });
+
   it.each([
-    [{ url: null }],
-    [{ url: 'javascript:alert(1)' }],
-    [{ company: null }],
-    [{ title: '  ' }],
+    [{ applyUrl: '' }],
+    [{ applyUrl: 'javascript:alert(1)' }],
+    [{ company: '  ' }],
+    [{ title: '' }],
   ])('rejects %j — a vacancy needs all three — and creates nothing', async (overrides) => {
     await expect(intake.intake(userId, entry(overrides))).rejects.toThrow(InvalidIntakeEntryError);
     expect(await prisma.vacancy.count({ where: { userId } })).toBe(0);
@@ -197,36 +193,151 @@ describe('VacancyIntakeService.intake', () => {
 });
 
 describe('VacancyIntakeService.intakeMany', () => {
-  it('returns the raw url of each new entry, in order', async () => {
-    await intake.intake(userId, entry());
+  it('answers every entry in order, with its url as sent', async () => {
+    const { id: known } = await intake.intake(userId, entry());
     const raw = 'https://acme.com/jobs/2?utm_source=mail';
-    expect(
-      await intake.intakeMany(userId, [
-        entry({ url: 'https://acme.com/jobs/1/' }),
-        entry({ url: raw, title: 'QA' }),
-        entry({ url: 'https://acme.com/jobs/3', title: 'Lead' }),
-      ]),
-    ).toEqual({ new: [raw, 'https://acme.com/jobs/3'] });
+
+    const { items } = await intake.intakeMany(userId, [
+      entry({ applyUrl: 'https://acme.com/jobs/1/' }),
+      entry({ applyUrl: raw, title: 'QA' }),
+    ]);
+
+    const created = await prisma.vacancy.findFirstOrThrow({ where: { userId, title: 'QA' } });
+    expect(items).toEqual([
+      {
+        applyUrl: 'https://acme.com/jobs/1/',
+        outcome: 'duplicate',
+        id: known,
+        needsText: true,
+      },
+      { applyUrl: raw, outcome: 'created', id: created.id, needsText: true },
+    ]);
   });
 
-  it('lets a later entry match an earlier one in the same batch', async () => {
-    expect(
-      await intake.intakeMany(userId, [
-        entry({ url: 'https://acme.com/jobs/4' }),
-        entry({ url: 'https://acme.com/jobs/4#x' }),
-      ]),
-    ).toEqual({ new: ['https://acme.com/jobs/4'] });
-  });
-
-  it('skips entries without a usable url, a company or a title', async () => {
-    expect(
-      await intake.intakeMany(userId, [
-        entry({ url: null }),
-        entry({ url: 'ftp://acme.com/1' }),
-        { url: 'https://acme.com/jobs/6' },
-        entry({ url: 'https://acme.com/jobs/5' }),
-      ]),
-    ).toEqual({ new: ['https://acme.com/jobs/5'] });
+  it('a posting twice in one call: the second is a duplicate of the first', async () => {
+    const { items } = await intake.intakeMany(userId, [
+      entry({ applyUrl: 'https://acme.com/jobs/4' }),
+      entry({ applyUrl: 'https://acme.com/jobs/4#x' }),
+    ]);
+    expect(items[1]).toEqual({
+      applyUrl: 'https://acme.com/jobs/4#x',
+      outcome: 'duplicate',
+      id: items[0].id,
+      needsText: true,
+    });
     expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);
+  });
+
+  it('intake tags only the vacancies it created', async () => {
+    const { id: known } = await intake.intake(userId, entry(), ['Old']);
+
+    const { items } = await intake.intakeMany(
+      userId,
+      [
+        entry(),
+        entry({ applyUrl: 'https://acme.com/jobs/2', title: 'QA' }),
+        entry({ applyUrl: 'https://acme.com/jobs/3', title: 'Lead' }),
+      ],
+      ['Remote', 'EU'],
+    );
+
+    expect(await tagsOf(known)).toEqual(['Old']);
+    expect(await tagsOf(items[1].id)).toEqual(['EU', 'Remote']);
+    expect(await tagsOf(items[2].id)).toEqual(['EU', 'Remote']);
+  });
+
+  it('an all-duplicate intake creates no tag', async () => {
+    await intake.intake(userId, entry());
+    await intake.intakeMany(
+      userId,
+      [entry(), entry({ applyUrl: 'https://acme.com/jobs/1#x' })],
+      ['Remote'],
+    );
+    expect(await prisma.tag.count({ where: { userId } })).toBe(0);
+  });
+
+  it('a bad tag name fails an all-duplicate call too; more names than a vacancy holds fail', async () => {
+    await intake.intake(userId, entry());
+    await expect(intake.intakeMany(userId, [entry()], ['  '])).rejects.toThrow(InvalidTagsError);
+    const many = Array.from({ length: TAGS_PER_VACANCY_MAX + 1 }, (_, i) => `Tag ${i}`);
+    await expect(
+      intake.intakeMany(
+        userId,
+        [entry({ applyUrl: 'https://acme.com/jobs/2', title: 'QA' })],
+        many,
+      ),
+    ).rejects.toThrow(InvalidTagsError);
+    expect(await prisma.vacancy.count({ where: { userId } })).toBe(1);
+    expect(await prisma.tag.count({ where: { userId } })).toBe(0);
+  });
+
+  it('an unusable entry fails the batch naming its index, and creates nothing', async () => {
+    const call = intake.intakeMany(userId, [
+      entry({ applyUrl: 'https://acme.com/jobs/5' }),
+      entry({ applyUrl: 'ftp://acme.com/1' }),
+    ]);
+    await expect(call).rejects.toThrow(InvalidIntakeEntryError);
+    await expect(call).rejects.toThrow(/^Entry 1:/);
+    expect(await prisma.vacancy.count({ where: { userId } })).toBe(0);
+  });
+});
+
+describe('VacancyIntakeService.saveTexts', () => {
+  it("saveTexts saves, skips short text, a row with text and another user's id", async () => {
+    const other = await createUser();
+    const { id: foreign } = await intake.intake(other, entry());
+    const { items } = await intake.intakeMany(userId, [
+      entry(),
+      entry({ applyUrl: 'https://acme.com/jobs/2', title: 'QA' }),
+      entry({ applyUrl: 'https://acme.com/jobs/3', title: 'Lead' }),
+    ]);
+    const [fresh, short, filled] = items.map((item) => item.id);
+    await intake.saveTexts(userId, [{ id: filled, fullText: text('First.') }]);
+    const unknown = 2_000_000_000;
+
+    expect(
+      await intake.saveTexts(userId, [
+        { id: fresh, fullText: text('The posting.') },
+        { id: short, fullText: `  ${'Sign in'.padEnd(199, '.')}  ` },
+        { id: filled, fullText: text('Second.') },
+        { id: foreign, fullText: text('Not mine.') },
+        { id: unknown, fullText: text('Unknown.') },
+      ]),
+    ).toEqual({ saved: [fresh], skipped: [short, filled, foreign, unknown] });
+
+    const textOf = async (id: number) =>
+      (await prisma.vacancy.findUniqueOrThrow({ where: { id } })).fullText;
+    expect(await textOf(fresh)).toBe(text('The posting.'));
+    expect(await textOf(short)).toBeNull();
+    expect(await textOf(filled)).toBe(text('First.'));
+    expect(await textOf(foreign)).toBeNull();
+    expect((await intake.intake(userId, entry())).needsText).toBe(false);
+  });
+
+  it('saveTexts moves no status', async () => {
+    const { items } = await intake.intakeMany(userId, [
+      entry(),
+      entry({ applyUrl: 'https://acme.com/jobs/2', title: 'QA' }),
+    ]);
+    const [queued, moved] = items.map((item) => item.id);
+    await prisma.vacancy.update({ where: { id: moved }, data: { status: 'SAVED_FOR_LATER' } });
+
+    expect(
+      await intake.saveTexts(userId, [
+        { id: moved, fullText: text('B.') },
+        { id: queued, fullText: text('A.') },
+      ]),
+    ).toEqual({ saved: [moved, queued], skipped: [] });
+
+    const rows = await prisma.vacancy.findMany({
+      where: { id: { in: [queued, moved] } },
+      orderBy: { id: 'asc' },
+      select: { status: true, fullText: true },
+    });
+    expect(rows).toEqual([
+      { status: 'NEW', fullText: text('A.') },
+      { status: 'SAVED_FOR_LATER', fullText: text('B.') },
+    ]);
+    expect(await journal(queued)).toEqual(['NEW']);
   });
 });

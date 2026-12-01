@@ -153,7 +153,7 @@ export function normalizeApplyUrl(url: string | null | undefined): string | null
 /**
  * The key an `applyUrl` filter compares against: the url as `save` would have stored
  * it. An unusable url (no http(s)) is compared raw, so a synthetic `tracker://` key
- * still finds its placeholder row.
+ * still finds its row.
  */
 export function applyUrlKey(url: string): string {
   return normalizeApplyUrl(url) ?? url;

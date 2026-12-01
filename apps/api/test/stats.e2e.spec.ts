@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Api,
+  analysedVacancy,
   createTestApp,
   deleteTestUsers,
   deleteTestVacancies,
@@ -31,24 +32,13 @@ describe('Stats (e2e)', () => {
   it('GET counts the funnel from the journal and the pipeline from the status', async () => {
     await api
       .post('/api/v1/vacancies/intake')
-      .send({ entries: [{ url: 'https://beta.com/jobs/1', company: 'Beta', title: 'QA' }] })
+      .send({ items: [{ applyUrl: 'https://beta.com/jobs/1', company: 'Beta', title: 'QA' }] })
       .expect(200);
-    const created = await api
-      .post('/api/v1/vacancies')
-      .send({
-        company: 'Acme',
-        title: 'Backend Engineer',
-        applyUrl: 'https://acme.com/jobs/1',
-        fullText: 'Text.',
-        matchScore: 80,
-        recommendation: 'APPLY',
-        estimationComment: 'Strong match.',
-      })
-      .expect(201);
-    const id = created.body.id;
-    await api.post('/api/v1/applications').send({ vacancyId: id }).expect(201);
+    const created = await analysedVacancy(api.userId, { applyUrl: 'https://acme.com/jobs/1' });
+    const id = created.id;
+    await api.post(`/api/v1/vacancies/${id}/apply`).send({}).expect(204);
     for (const status of ['ACTION_NEEDED', 'REJECTED']) {
-      await api.patch(`/api/v1/applications/${id}/status`).send({ status }).expect(200);
+      await api.patch(`/api/v1/vacancies/${id}/status`).send({ status }).expect(204);
     }
 
     const res = await api.get('/api/v1/stats').expect(200);
@@ -78,22 +68,11 @@ describe('Stats (e2e)', () => {
   });
 
   it('GET counts unavailable by the current status', async () => {
-    const created = await api
-      .post('/api/v1/vacancies')
-      .send({
-        company: 'Acme',
-        title: 'Backend Engineer',
-        applyUrl: 'https://acme.com/jobs/2',
-        fullText: 'Text.',
-        matchScore: 80,
-        recommendation: 'APPLY',
-        estimationComment: 'Strong match.',
-      })
-      .expect(201);
+    const created = await analysedVacancy(api.userId, { applyUrl: 'https://acme.com/jobs/2' });
     await api
-      .patch(`/api/v1/vacancies/${created.body.id}/status`)
+      .patch(`/api/v1/vacancies/${created.id}/status`)
       .send({ status: 'UNAVAILABLE' })
-      .expect(200);
+      .expect(204);
 
     const res = await api.get('/api/v1/stats').expect(200);
 

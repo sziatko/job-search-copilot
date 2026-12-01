@@ -1,19 +1,20 @@
 /**
  * What counts as "the same" — every match key in one place.
  *
- * - **The same posting**: an equal `applyUrl` (normalized, `url.ts`), else equal
- *   `(companyKey, titleKey)` — intake's dedup (ADR-0033) and `record`'s lookup by name
- *   (ADR-0019) alike. Both keys are stored on `Vacancy`; a row whose name normalizes
+ * - **The same posting**: an equal `applyUrl` (normalized, `url.ts`) — intake's dedup
+ *   (ADR-0033); `record`'s lookup (ADR-0045) falls through to an equal
+ *   `(companyKey, titleKey)`, as an email carries no link. Both keys are stored on
+ *   `Vacancy`; a row whose name normalizes
  *   to nothing has a null key and is matched by url only.
  * - **The same company**: an equal `companyGroupKey` (ADR-0032) — the company modal,
  *   `sameCompanyAs` and `companyMatchCount`. Computed, not stored.
  *
- * Two company keys on purpose, because a wrong match costs different things. A posting
- * wrongly taken for a known one is never stored — lost without a trace — so its key
+ * Two company keys on purpose, because a wrong match costs different things. An email
+ * wrongly matched applies or moves another posting, so the posting's key
  * strips only what never tells two companies apart (case, punctuation, legal forms). A
  * wrong company group only lists an extra row the user can see, so its key also drops
  * notes and places: `Fabrikam (client: bank)` and `Fabrikam (client: telecom)` are one
- * group, but their two `Senior Frontend Developer` postings stay two vacancies.
+ * group, but their two `Senior Frontend Developer` postings stay two matches.
  *
  * Changing `normalizeCompanyKey` or `normalizeTitleKey` leaves every stored key in the
  * old shape — it needs a backfill (`scripts/backfill-match-keys.ts`), like a

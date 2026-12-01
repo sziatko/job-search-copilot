@@ -1,12 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { toast } from 'sonner';
-import {
-  listApplicationsPage,
-  updateApplication,
-  updateApplicationStatus,
-} from '@/lib/applications/api';
+import { listApplicationsPage } from '@/lib/applications/api';
 import {
   type ApplicationListItem,
   type ApplicationStatus,
@@ -20,11 +15,16 @@ import { writeVacancyTags } from '@/lib/tags/api';
 import { withTagWrite } from '@/lib/tags/types';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
-import { toastMoved } from '@/lib/vacancies/constants';
+import { updateApplication, updateVacancyStatus } from '@/lib/vacancies/api';
+import { toastDone, toastMoved } from '@/lib/vacancies/constants';
+import type { RowRef } from '@/lib/vacancies/types';
 
-interface StatusChange {
-  id: number;
+interface StatusChange extends RowRef {
   status: ApplicationStatus;
+}
+
+interface Edit extends RowRef {
+  input: UpdateApplicationInput;
 }
 
 export function useApplications() {
@@ -69,9 +69,9 @@ export function useApplications() {
     [items],
   );
 
-  const statusMutation = useMutation(
-    rowMutation({
-      mutationFn: ({ id, status }: StatusChange) => updateApplicationStatus(id, status),
+  const statusMutation = useMutation({
+    ...rowMutation({
+      mutationFn: ({ id, status }: StatusChange) => updateVacancyStatus(id, status),
       // Mirror writeStatus() server-side, or the row keeps its old last-move stamp
       // (and its place) until the refetch lands.
       // A new APPLIED journal row is the new applied date too, and a move restarts
@@ -88,12 +88,12 @@ export function useApplications() {
       },
       invalidates: staleAfter.statusWrite,
     }),
-  );
+    onSuccess: (_, change) => toastMoved(change.status, change),
+  });
 
-  const editMutation = useMutation(
-    rowMutation({
-      mutationFn: ({ id, input }: { id: number; input: UpdateApplicationInput }) =>
-        updateApplication(id, input),
+  const editMutation = useMutation({
+    ...rowMutation({
+      mutationFn: ({ id, input }: Edit) => updateApplication(id, input),
       // As on the server: absent is untouched, blank clears, and a non-blank comment
       // is appended.
       patch: (item, { input }) => {
@@ -122,7 +122,8 @@ export function useApplications() {
       },
       invalidates: staleAfter.edit,
     }),
-  );
+    onSuccess: (_, edit) => toastDone('Application updated', edit),
+  });
 
   // A row write too, so it disables the row's controls: two optimistic writes to one row
   // could undo each other on a rollback.
@@ -146,17 +147,9 @@ export function useApplications() {
     statusFilter,
     setStatusFilter,
     writeTags: tagMutation.mutate,
-    changeStatus: (id: number, status: ApplicationStatus) =>
-      statusMutation.mutate({ id, status }, { onSuccess: (item) => toastMoved(item.status, item) }),
-    editApplication: (id: number, input: UpdateApplicationInput) =>
-      editMutation.mutate(
-        { id, input },
-        {
-          onSuccess: (item) =>
-            toast.success('Application updated', {
-              description: `${item.title} — ${item.company}`,
-            }),
-        },
-      ),
+    changeStatus: ({ id, title, company }: RowRef, status: ApplicationStatus) =>
+      statusMutation.mutate({ id, title, company, status }),
+    editApplication: ({ id, title, company }: RowRef, input: UpdateApplicationInput) =>
+      editMutation.mutate({ id, title, company, input }),
   };
 }

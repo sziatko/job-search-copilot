@@ -1,4 +1,5 @@
 import {
+  ApplicationService,
   type CommentSource,
   TagService,
   VacancyIntakeService,
@@ -14,20 +15,22 @@ import {
   Patch,
   Post,
   Query,
-  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AllowAnonymous } from '@thallesp/nestjs-better-auth';
-import type { Response } from 'express';
 import { ApiKeyGuard, CallerSource, CurrentUserId } from '../auth/api-key.guard';
 import { ParseIdPipe } from '../common/row-id';
 import { TagVacanciesDto } from '../tags/dto/tag-vacancies.dto';
+import { AddCommentDto } from './dto/add-comment.dto';
+import { ApplyDto } from './dto/apply.dto';
+import { BatchIdsQueryDto } from './dto/batch-ids.dto';
 import { IntakeVacanciesDto } from './dto/intake-vacancies.dto';
 import { ListVacanciesQueryDto } from './dto/list-vacancies.dto';
 import { MarkUnavailableDto } from './dto/mark-unavailable.dto';
-import { SaveVacancyDto } from './dto/save-vacancy.dto';
-import { SubmitAnalysesDto, SubmitAnalysisDto } from './dto/submit-analysis.dto';
+import { SaveTextsDto } from './dto/save-texts.dto';
+import { SubmitAnalysesDto } from './dto/submit-analysis.dto';
+import { UpdateApplicationDto } from './dto/update-application.dto';
 import { UpdateVacancyStatusDto } from './dto/update-vacancy-status.dto';
 
 /** A session or an API key (ADR-0039). */
@@ -40,62 +43,41 @@ export class VacanciesController {
     private readonly vacancies: VacancyService,
     private readonly intakeService: VacancyIntakeService,
     private readonly tags: TagService,
+    private readonly applications: ApplicationService,
   ) {}
 
   /**
-   * Idempotent by applyUrl (the analysis is written once — ADR-0005, ADR-0033):
-   * a new vacancy → 201 + Location; an applyUrl that already exists → 200, with this
-   * analysis attached when the row had none (taken in by intake), else the stored
-   * record untouched. Stays a POST — the id is server-assigned, so there's no
-   * client-known URI to PUT to.
-   */
-  @Post()
-  async save(
-    @CurrentUserId() userId: string,
-    @Body() dto: SaveVacancyDto,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const { created, vacancy } = await this.vacancies.save(userId, dto);
-    if (created) {
-      res.status(201);
-      res.setHeader('Location', `/api/v1/vacancies/${vacancy.id}`);
-    } else {
-      res.status(200);
-    }
-    return vacancy;
-  }
-
-  /**
-   * Intake (ADR-0033), n8n's way in: `{ new: [url as sent, ...] }`, and those entries
-   * are now NEW vacancies; every other entry was a duplicate (a match without text gets
-   * the entry's). 200, not 201 — a batch can be all duplicates.
+   * Intake (ADR-0033), a collector's way in: `{ items }`, one per entry in order, each
+   * `created` (a NEW vacancy, no text) or `duplicate` (its url known), with its id and
+   * `needsText`. `tags` go on the created ones only. 200, not 201 — a batch can be all
+   * duplicates. An id can repeat (the same posting twice): `/text` refuses a repeated id.
    */
   @Post('intake')
   @HttpCode(200)
   intake(@CurrentUserId() userId: string, @Body() dto: IntakeVacanciesDto) {
-    return this.intakeService.intakeMany(userId, dto.entries);
+    return this.intakeService.intakeMany(userId, dto.items, dto.tags);
   }
 
   /**
-   * The analysis of a vacancy that has none yet (ADR-0033) → 200 and the row. From NEW
-   * it moves the vacancy by the rule; any other status is untouched. Already analysed →
-   * 409, unknown id → 404 (DomainExceptionFilter).
+   * The posting texts, by the ids intake answered → 200 `{ saved: id[], skipped: id[] }`.
+   * Never overwrites, moves no status; a short text (a captcha page), a row with text, an
+   * unknown or another user's id is skipped.
    */
-  @Post(':id/analysis')
+  @Post('text')
   @HttpCode(200)
-  submitAnalysis(
-    @CurrentUserId() userId: string,
-    @Param('id', new ParseIdPipe()) id: number,
-    @Body() dto: SubmitAnalysisDto,
-  ) {
-    return this.vacancies.submitAnalysis(userId, { id, ...dto });
+  saveTexts(@CurrentUserId() userId: string, @Body() dto: SaveTextsDto) {
+    return this.intakeService.saveTexts(userId, dto.items);
   }
 
-  /** Up to ANALYSIS_BATCH_MAX analyses, all or none → 200 and the rows, in order. */
+  /**
+   * The analyses of vacancies that have none yet (ADR-0033), up to ANALYSIS_BATCH_MAX, all
+   * or none → 200 and the rows, in order. From NEW each moves by the rule; any other
+   * status is untouched. Already analysed → 409, an unknown id → 404.
+   */
   @Post('analysis')
   @HttpCode(200)
   submitAnalyses(@CurrentUserId() userId: string, @Body() dto: SubmitAnalysesDto) {
-    return this.vacancies.submitAnalyses(userId, dto.analyses);
+    return this.vacancies.submitAnalyses(userId, dto.items);
   }
 
   /**
@@ -130,6 +112,16 @@ export class VacanciesController {
     return this.vacancies.list(userId, query);
   }
 
+  /**
+   * Several as `GET /:id` returns each, fullText included, in `ids` order — the analysis
+   * queue's read. An unknown id → 404 naming it. Declared before `:id`, which would take
+   * `batch` for an id and 400.
+   */
+  @Get('batch')
+  getBatch(@CurrentUserId() userId: string, @Query() { ids }: BatchIdsQueryDto) {
+    return this.vacancies.getMany(userId, ids);
+  }
+
   @Get(':id')
   async getById(@CurrentUserId() userId: string, @Param('id', new ParseIdPipe()) id: number) {
     const vacancy = await this.vacancies.getById(userId, id);
@@ -139,13 +131,58 @@ export class VacanciesController {
     return vacancy;
   }
 
+  /**
+   * Edits what was entered when applying — the apply dialog re-opened → 204. A field left
+   * out is untouched, a blank salary clears; a non-blank `comment` is added, USER, or AGENT
+   * from an API key. An unknown id → 404.
+   */
+  @Patch(':id')
+  @HttpCode(204)
+  async updateApplication(
+    @CurrentUserId() userId: string,
+    @Param('id', new ParseIdPipe()) id: number,
+    @Body() dto: UpdateApplicationDto,
+    @CallerSource() source: CommentSource,
+  ) {
+    await this.applications.update(userId, id, dto, source);
+  }
+
+  /** Any status, triage or pipeline → 204; the caller refetches what it shows. */
   @Patch(':id/status')
-  updateStatus(
+  @HttpCode(204)
+  async updateStatus(
     @CurrentUserId() userId: string,
     @Param('id', new ParseIdPipe()) id: number,
     @Body() dto: UpdateVacancyStatusDto,
     @CallerSource() source: CommentSource,
   ) {
-    return this.vacancies.updateStatus(userId, id, dto.status, dto.comment, source);
+    await this.vacancies.updateStatus(userId, id, dto.status, dto.comment, source);
+  }
+
+  /** A comment on any vacancy, applied or not → 204. USER, or AGENT from an API key. */
+  @Post(':id/comments')
+  @HttpCode(204)
+  async addComment(
+    @CurrentUserId() userId: string,
+    @Param('id', new ParseIdPipe()) id: number,
+    @Body() dto: AddCommentDto,
+    @CallerSource() source: CommentSource,
+  ) {
+    await this.applications.addComment(userId, id, dto.body, source);
+  }
+
+  /**
+   * The user applied → 204: APPLIED (then `status`, if given) with the dialog's fields, in
+   * one transaction. Already in the pipeline → 422, an unknown id → 404.
+   */
+  @Post(':id/apply')
+  @HttpCode(204)
+  async apply(
+    @CurrentUserId() userId: string,
+    @Param('id', new ParseIdPipe()) id: number,
+    @Body() dto: ApplyDto,
+    @CallerSource() source: CommentSource,
+  ) {
+    await this.applications.record(userId, { vacancyId: id, ...dto }, source);
   }
 }

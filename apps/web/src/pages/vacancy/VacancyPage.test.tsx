@@ -56,7 +56,7 @@ const applied = () =>
     title: 'Backend Engineer',
     fullText: 'We build things.',
     status: 'APPLIED',
-    salaryInApplication: '150 PLN/h',
+    salaryInApplication: '90 PLN/h',
     sentCoverLetter: true,
     timeline: [
       { status: 'NOT_REVIEWED', createdAt: '2026-09-01T00:00:00.000Z' },
@@ -99,7 +99,7 @@ describe('VacancyPage', () => {
 
     const details = await card(/^details$/i);
     // What the user entered when applying, not necessarily the listing's figure.
-    expect(details.getByText('150 PLN/h')).toBeInTheDocument();
+    expect(details.getByText('90 PLN/h')).toBeInTheDocument();
     expect(details.getByText('Cover letter sent').nextSibling).toHaveTextContent('Yes');
     expect(details.getByText('example.com')).toBeInTheDocument();
 
@@ -383,7 +383,7 @@ describe('VacancyPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'OK' }));
 
     await waitFor(() => expect(rows[0].status).toBe('APPLIED'));
-    expect(writes).toEqual(['POST /api/v1/applications']);
+    expect(writes).toEqual(['POST /api/v1/vacancies/1/apply']);
     expect(await screen.findByRole('option', { name: 'Action needed' })).toBeInTheDocument();
   });
 
@@ -435,6 +435,7 @@ describe('VacancyPage', () => {
   });
 
   it('applies through the apply dialog, which records the application', async () => {
+    const success = vi.spyOn(toast, 'success');
     const rows = [fakeVacancy({ id: 1, status: 'NOT_REVIEWED' })];
     const writes = recordWrites();
     renderAt('/vacancies/1', rows);
@@ -443,12 +444,15 @@ describe('VacancyPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'OK' }));
 
     await waitFor(() => expect(rows[0].status).toBe('APPLIED'));
-    expect(writes).toEqual(['POST /api/v1/applications']);
+    expect(writes).toEqual(['POST /api/v1/vacancies/1/apply']);
+    expect(success).toHaveBeenCalledWith('Application submitted!', {
+      description: 'Backend Engineer — Acme',
+    });
     // Now in the pipeline: the select offers the pipeline's statuses.
     expect(await screen.findByRole('option', { name: 'Action needed' })).toBeInTheDocument();
   });
 
-  it('moves a pipeline status through the applications endpoint', async () => {
+  it('moves a pipeline status through the one status route', async () => {
     const success = vi.spyOn(toast, 'success');
     const rows = [applied()];
     const writes = recordWrites();
@@ -457,7 +461,7 @@ describe('VacancyPage', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'INTERVIEW');
 
     await waitFor(() => expect(rows[0].status).toBe('INTERVIEW'));
-    expect(writes).toEqual(['PATCH /api/v1/applications/1/status']);
+    expect(writes).toEqual(['PATCH /api/v1/vacancies/1/status']);
     await waitFor(() =>
       expect(success).toHaveBeenCalledWith('Moved to Interview', {
         description: 'Backend Engineer — Acme',
@@ -478,7 +482,7 @@ describe('VacancyPage', () => {
 
     const comments = await card(/^comments/i);
     expect(await comments.findByText('Ask about the rate.')).toBeInTheDocument();
-    expect(writes).toEqual(['PATCH /api/v1/applications/1']);
+    expect(writes).toEqual(['POST /api/v1/vacancies/1/comments']);
     expect(comments.getByRole('textbox', { name: /add a comment/i })).toHaveValue('');
     expect(success).toHaveBeenCalledWith('Comment added');
   });
