@@ -95,7 +95,7 @@ describe('ApplicationService', () => {
 
       const result = await applications.record(userId, {
         vacancyId: vacancy.id,
-        salaryInApplication: '150 PLN/h',
+        salaryInApplication: '90 PLN/h',
         usedTailoredResume: true,
         sentCoverLetter: true,
         comment: '  Adapted CV.  ',
@@ -105,7 +105,7 @@ describe('ApplicationService', () => {
         id: vacancy.id,
         company: 'Acme',
         matchScore: 80,
-        salaryInApplication: '150 PLN/h',
+        salaryInApplication: '90 PLN/h',
         usedTailoredResume: true,
         sentCoverLetter: true,
         status: 'APPLIED',

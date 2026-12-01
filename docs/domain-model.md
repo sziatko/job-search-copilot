@@ -53,7 +53,7 @@ pipeline.
 | `comments` | `Comment[]` | Every note on the vacancy: [`Comment`](#comment). |
 | `status` | `VacancyStatus` enum, default `NEW` | **The user's call**, a cache of the latest [`StatusChange`](#statuschange). |
 | `statusChangedAt` | `DateTime @default(now())` | The latest `StatusChange`'s date: the last move. |
-| `salaryInApplication` | `String?` | Free text ("150 PLN/h"), entered when applying. |
+| `salaryInApplication` | `String?` | Free text ("90 PLN/h"), entered when applying. |
 | `usedTailoredResume` | `Boolean @default(false)` | Entered when applying. |
 | `sentCoverLetter` | `Boolean @default(false)` | Entered when applying. |
 | `statusChanges` | `StatusChange[]` | The journal — see below. |

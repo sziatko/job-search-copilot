@@ -60,7 +60,7 @@ describe('Applications (e2e)', () => {
       const res = await api
         .post(`/api/v1/vacancies/${vacancyId}/apply`)
         .send({
-          salaryInApplication: '150 PLN/h',
+          salaryInApplication: '90 PLN/h',
           usedTailoredResume: true,
           sentCoverLetter: true,
           comment: 'Adapted CV.',
@@ -74,7 +74,7 @@ describe('Applications (e2e)', () => {
         status: 'APPLIED',
         company: 'Acme',
         matchScore: 80,
-        salaryInApplication: '150 PLN/h',
+        salaryInApplication: '90 PLN/h',
         usedTailoredResume: true,
         sentCoverLetter: true,
       });

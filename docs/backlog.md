@@ -211,15 +211,22 @@ A `core` edit needs a rebuild and an app restart. Candidates: tsconfig `paths` �
 with an swc / tsx runner, or TS project references.
 [ADR-0003](decisions/0003-core-consumed-as-dist.md).
 
-### npm majors
+### npm updates
 
 Nothing reminds of a new major: `dependabot.yml` watches only GitHub Actions and Docker,
 and Dependabot opens npm PRs only for security fixes. Either `npm` in `dependabot.yml`
 (weekly, grouped, majors in their own PR) or an `npm outdated` pass now and then.
 
+First, one PR, no migration: `npm audit fix` — `cross-spawn` 7.0.6 is **critical**
+(command injection on Windows when spawning a batch file; via `prisma`'s `@prisma/dev`
+and the MCP SDK; prod is Linux, dev is Windows) — and `npm update` for the patches and
+minors behind on 2026-12-01: Biome, TanStack Query and Virtual, `better-auth`,
+`@nestjs/*`, `vite`, `vitest`, `jose`, the `@types`. Bumping Biome may surface new lint
+findings.
+
 Behind, one migration per PR: `typescript` 7, `msw` 3, `jsdom` 31,
 `@testing-library/jest-dom` 8, `dotenv` 18, `unplugin-swc` 2; `prisma` 8 once it is
-stable (`latest` is an RC).
+stable (`latest` is an RC). TypeScript 7 is the big one — every workspace.
 
 ### Node 26
 

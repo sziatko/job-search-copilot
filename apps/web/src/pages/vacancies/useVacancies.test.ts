@@ -907,7 +907,7 @@ describe('VacanciesPage / useVacancies', () => {
     await user.click(rowOf('Acme').getByRole('button', { name: 'Apply' }));
     expect(screen.getByText('Mark as applied')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Salary / rate'), '150 PLN/h');
+    await user.type(screen.getByLabelText('Salary / rate'), '90 PLN/h');
     await user.click(screen.getByLabelText('Used a tailored resume'));
     await user.click(screen.getByLabelText('Sent a cover letter'));
     await user.type(screen.getByLabelText('Comment'), 'Adapted CV.');
@@ -917,7 +917,7 @@ describe('VacanciesPage / useVacancies', () => {
       expect(recorded).toEqual({
         path: '/api/v1/vacancies/1/apply',
         body: {
-          salaryInApplication: '150 PLN/h',
+          salaryInApplication: '90 PLN/h',
           usedTailoredResume: true,
           sentCoverLetter: true,
           comment: 'Adapted CV.',

@@ -56,7 +56,7 @@ const applied = () =>
     title: 'Backend Engineer',
     fullText: 'We build things.',
     status: 'APPLIED',
-    salaryInApplication: '150 PLN/h',
+    salaryInApplication: '90 PLN/h',
     sentCoverLetter: true,
     timeline: [
       { status: 'NOT_REVIEWED', createdAt: '2026-09-01T00:00:00.000Z' },
@@ -99,7 +99,7 @@ describe('VacancyPage', () => {
 
     const details = await card(/^details$/i);
     // What the user entered when applying, not necessarily the listing's figure.
-    expect(details.getByText('150 PLN/h')).toBeInTheDocument();
+    expect(details.getByText('90 PLN/h')).toBeInTheDocument();
     expect(details.getByText('Cover letter sent').nextSibling).toHaveTextContent('Yes');
     expect(details.getByText('example.com')).toBeInTheDocument();
 
