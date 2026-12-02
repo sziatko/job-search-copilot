@@ -124,7 +124,14 @@ export function Sidebar({
         <div className="flex size-7 flex-none items-center justify-center rounded-full border border-border bg-surface-sunken text-caption font-bold text-ink-muted">
           {initials}
         </div>
-        <div className="text-small font-bold leading-3.5 rail:hidden">{name}</div>
+        <div className="flex flex-col rail:hidden">
+          <div className="text-small font-bold leading-3.5">{name}</div>
+          {/* Only an image build has a version (the Dockerfile requires one); dev and e2e
+              run the dev server, so no line — the visual baselines stay as they are. */}
+          {import.meta.env.VITE_APP_VERSION && (
+            <div className="text-caption text-ink-faint">{import.meta.env.VITE_APP_VERSION}</div>
+          )}
+        </div>
       </div>
     </aside>
   );
