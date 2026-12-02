@@ -92,6 +92,10 @@ backup (Prisma migrations are not transactional — one that fails halfway stays
 applied), writes `JSC_TAG` into `.env` and starts the stack, waiting for it to be
 healthy. A failed deploy turns the job red; the log is in the Actions run.
 
+The web shows the running version under the avatar: the commit's date and short sha
+(`2026.01.15 · abc1234`), the commit `deploy.sh` was given. `images.yml` passes it to the
+web image as `VITE_APP_VERSION`; the dev server has none and shows none.
+
 The job's ssh key logs in as the server's admin user but can only run that script —
 its `authorized_keys` line:
 
