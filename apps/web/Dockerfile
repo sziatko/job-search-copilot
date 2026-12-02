@@ -19,12 +19,14 @@ CMD ["npm", "run", "dev"]
 # calls a relative /api/v1: on the server the web and the api share one origin.
 FROM base AS build
 ARG VITE_API_URL=""
-# The sidebar's version, `<commit date> · <short sha>`: images.yml passes it. Required, so
-# an image never ships without one; the dev server has none and shows none.
-ARG VITE_APP_VERSION
-RUN test -n "$VITE_APP_VERSION" || { echo "VITE_APP_VERSION build arg is required" >&2; exit 1; }
 RUN npm ci
 COPY apps/web apps/web
+# The sidebar's version, `<commit date> · <short sha>`: images.yml passes it. Required, so
+# an image never ships without one; the dev server has none and shows none. Declared after
+# `npm ci`: every RUN below an ARG misses the cache when its value changes, and this one
+# changes on every commit.
+ARG VITE_APP_VERSION
+RUN test -n "$VITE_APP_VERSION" || { echo "VITE_APP_VERSION build arg is required" >&2; exit 1; }
 RUN npm run build --workspace=@job-search-copilot/web
 
 # Production: just the static files behind nginx — no Node runtime needed at all.
