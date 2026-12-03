@@ -271,6 +271,8 @@ zone: its `id` is the vacancy's, and applying moves the vacancy's own `status`.
 - **`list` (both services)** also takes `applyUrl`, compared exactly after the
   normalization `save` applies (`applyUrlKey`; an unusable url is compared raw, so a
   `tracker://` key still matches) — how an email's posting link finds its application.
+  `VacancyService.list` takes a list of them (any matches; `[]` matches nothing, unlike
+  `status`) — the Chrome extension's lookup; `ApplicationService.list` takes one.
 - **`update`** edits salary / CV / letter and appends a comment in the caller's source.
 - **`addComment`** appends a dated comment to any vacancy, no status move (the MCP
   `add_comment`, `POST /vacancies/:id/comments`).

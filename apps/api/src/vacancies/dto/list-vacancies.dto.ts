@@ -23,6 +23,9 @@ import {
 } from 'class-validator';
 import { IsRowId } from '../../common/row-id';
 
+// One page holds every match of a full `applyUrl` batch: the extension never pages.
+const PAGE_MAX = 100;
+
 export class ListVacanciesQueryDto {
   @IsOptional()
   @IsEnum(Recommendation)
@@ -56,7 +59,7 @@ export class ListVacanciesQueryDto {
   @Transform(({ value }) => (value == null ? value : [value].flat()))
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(100)
+  @ArrayMaxSize(PAGE_MAX)
   @IsString({ each: true })
   @IsNotEmpty({ each: true })
   @MaxLength(MAX_LENGTH.url, { each: true })
@@ -72,7 +75,7 @@ export class ListVacanciesQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(PAGE_MAX)
   limit?: number;
 
   /** The paging (ADR-0030): the previous page's `nextCursor`. */
