@@ -48,7 +48,7 @@ matching the filter, not the page size.
 | `POST /vacancies/intake` | Take postings in, unanalysed (1–100 `{ applyUrl, company, title, source? }`), optional `tags` (names) put on the ones created only | `200 { items }`, one per entry in order: `{ applyUrl, outcome: 'created' \| 'duplicate', id, needsText }` (a duplicate: a vacancy has its url), `applyUrl` as sent; the same posting twice in one call answers its id twice, so dedupe before `/text`; one transaction |
 | `POST /vacancies/text` | Posting texts by id (1–10 `{ id, fullText }`, ids unique): never overwrites, moves no status; a text under 200 characters, a row with text, an unknown or another user's id is skipped | `200 { saved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/analysis` | Analyse vacancies that have none (1–10 `{ id, matchScore, recommendation, estimationComment, tags? }`), `tags` names; a bad name rejects all ([ADR-0005](decisions/0005-analyze-once.md)) | `200` the vacancies, in input order; from `NEW` each status moves by the rule; one analysed already → `409`, none written; one transaction |
-| `GET /vacancies` | List: filters `recommendation`, `status` (a list), `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`; `sort` `newest` \| `recommended` | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
+| `GET /vacancies` | List: filters `recommendation`, `status` (a list), `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`, `applyUrl` (repeated `?applyUrl=a&applyUrl=b`, 1–100, each normalized as saved; not comma-split — a url holds commas; an item's `applyUrl` is the stored key, not the url sent); `sort` `newest` \| `recommended`; `limit` 1–100, default 20 | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
 | `GET /vacancies/:id` | One vacancy | with `tags`, `comments`, `estimationComment`, `timeline` |
 | `GET /vacancies/batch?ids=1,2` | 1–10 vacancies, each as `GET /:id` | `200` the vacancies in `ids` order, `fullText` included; an unknown id → `404` naming it |
 | `PATCH /vacancies/:id/status` | Move to any status, triage or pipeline, an optional comment | `204` |
@@ -84,6 +84,10 @@ query that finds nothing (`getById`) answers `null` and the controller sends Nes
 >   `POST /vacancies/analysis`'s or `POST /vacancies/unavailable`'s body or result, or
 >   the `Bearer jsc_…` header → the n8n
 >   workflows (outside the repo) and `apps/api/test/vacancies.e2e.spec.ts`.
+> - `GET /vacancies`'s `applyUrl` filter or the list item's `id`, `applyUrl`, `status`,
+>   `matchScore`, `recommendation` → the Chrome extension (a private repo, cloned into the
+>   gitignored `extension/`). It sends 25 urls a request: the real ceiling is the query
+>   string's length (Node 16 KB, a proxy ~8 KB), not the 100.
 > - A path, the prefix or the version → `apps/web/src/lib/api.ts` (`API_BASE`), the
 >   features' `api.ts`, the MSW handlers, the api e2e specs.
 > - A write under `/vacancies` answering a body again → its web caller would parse it;

@@ -93,8 +93,9 @@ export interface ListVacanciesFilters {
   /** Every vacancy of this name's company, whatever its spelling (`companyGroupKey`,
    * ADR-0032) — the company modal and the vacancy page's other vacancies. */
   sameCompanyAs?: string;
-  /** Exact, after the same normalization `save` applies — see `applyUrlKey`. */
-  applyUrl?: string;
+  /** Any of these, each exact after the same normalization `save` applies — see
+   * `applyUrlKey`. Unlike `status`, `[]` matches nothing, not everything. */
+  applyUrl?: string[];
   /** ILIKE '%term%', case-insensitive — mirrors `company`; both have a trigram GIN index. */
   title?: string;
   /** true: only rows with posting text; false: only rows without. */

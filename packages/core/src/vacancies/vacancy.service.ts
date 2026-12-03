@@ -371,7 +371,9 @@ export class VacancyService {
     const where: Prisma.VacancyWhereInput = {
       ...(filters.recommendation && { recommendation: filters.recommendation }),
       ...(filters.status?.length && { status: { in: filters.status } }),
-      ...(filters.applyUrl !== undefined && { applyUrl: applyUrlKey(filters.applyUrl) }),
+      ...(filters.applyUrl !== undefined && {
+        applyUrl: { in: filters.applyUrl.map(applyUrlKey) },
+      }),
       ...(filters.hasText !== undefined && {
         fullText: filters.hasText ? { not: null } : null,
       }),

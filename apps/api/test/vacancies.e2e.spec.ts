@@ -7,10 +7,12 @@ import {
   VacancyIntakeService,
 } from '@job-search-copilot/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Api,
   analysedVacancy,
+  createApiKey,
   createTestApp,
   deleteTestUsers,
   deleteTestVacancies,
@@ -342,6 +344,69 @@ describe('Vacancies (e2e)', () => {
 
     it('rejects limit above 100 with 400', async () => {
       await api.get('/api/v1/vacancies?limit=200').expect(400);
+    });
+
+    describe('?applyUrl=', () => {
+      const byUrls = (urls: string[]) =>
+        `/api/v1/vacancies?${new URLSearchParams(urls.map((url) => ['applyUrl', url]))}`;
+
+      it('lists by repeated applyUrl with an API key', async () => {
+        const { key, userId } = await createApiKey(app);
+        const a = await analysedVacancy(userId, {
+          applyUrl: 'https://www.linkedin.com/jobs/view/1234567890',
+        });
+        const b = await analysedVacancy(userId, { applyUrl: 'https://example.com/b' });
+        await analysedVacancy(userId, { applyUrl: 'https://example.com/c' });
+
+        const { body } = await request(app.getHttpServer())
+          .get(
+            `${byUrls([
+              'https://pl.linkedin.com/jobs/view/1234567890/?trk=public_jobs',
+              'https://example.com/b',
+              'https://example.com/zzz',
+            ])}&limit=100`,
+          )
+          .set('Authorization', `Bearer ${key}`)
+          .expect(200);
+        expect(body.items.map((i: { id: number }) => i.id).sort()).toEqual([a.id, b.id].sort());
+        // The stored canonical url, not the one sent: what the extension maps back by.
+        expect(body.items).toContainEqual(
+          expect.objectContaining({
+            id: a.id,
+            applyUrl: 'https://www.linkedin.com/jobs/view/1234567890',
+            status: 'NOT_REVIEWED',
+            matchScore: 80,
+            recommendation: 'APPLY',
+          }),
+        );
+      });
+
+      it('takes a single applyUrl', async () => {
+        const a = await analysedVacancy(api.userId, { applyUrl: 'https://example.com/a' });
+        await analysedVacancy(api.userId, { applyUrl: 'https://example.com/b' });
+        const { body } = await api.get(byUrls(['https://example.com/a'])).expect(200);
+        expect(body.items).toMatchObject([{ id: a.id }]);
+      });
+
+      it('keeps a comma inside a url', async () => {
+        const a = await analysedVacancy(api.userId, { applyUrl: 'https://example.com/a,b' });
+        // What a split on the comma would find instead.
+        await analysedVacancy(api.userId, { applyUrl: 'https://example.com/a' });
+        const { body } = await api.get(byUrls(['https://example.com/a,b'])).expect(200);
+        expect(body.items).toMatchObject([{ id: a.id }]);
+      });
+
+      it('400 on an empty applyUrl or one over MAX_LENGTH.url', async () => {
+        await api.get('/api/v1/vacancies?applyUrl=').expect(400);
+        const long = `https://e.co/${'a'.repeat(MAX_LENGTH.url)}`;
+        await api.get(byUrls(['https://e.co/ok', long])).expect(400);
+      });
+
+      it('400 on 101 urls', async () => {
+        const urls = Array.from({ length: 101 }, (_, i) => `https://e.co/${i}`);
+        await api.get(byUrls(urls)).expect(400);
+        await api.get(byUrls(urls.slice(0, 100))).expect(200);
+      });
     });
 
     it('pages by ?cursor= in ?sort=recommended order', async () => {

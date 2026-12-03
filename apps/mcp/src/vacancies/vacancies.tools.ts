@@ -176,6 +176,13 @@ export function registerVacancyTools(
         ...pagination(VACANCY_LIST_MAX),
       },
     },
-    async (filters) => json(await vacancies.list(userId, filters)),
+    // One url here; core takes a list. `""` stays a one-item list, so it finds nothing.
+    async ({ applyUrl, ...filters }) =>
+      json(
+        await vacancies.list(userId, {
+          ...filters,
+          applyUrl: applyUrl === undefined ? undefined : [applyUrl],
+        }),
+      ),
   );
 }
