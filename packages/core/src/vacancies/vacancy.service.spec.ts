@@ -609,11 +609,11 @@ describe('VacancyService', () => {
     it('finds a vacancy by its applyUrl, normalized as save does', async () => {
       const tracked = 'https://example.com/jobs/a/?utm_source=mail#apply';
       expect(
-        (await service.list(userId, { applyUrl: tracked })).items.map((i) => i.company),
+        (await service.list(userId, { applyUrl: [tracked] })).items.map((i) => i.company),
       ).toEqual(['Acme']);
-      expect((await service.list(userId, { applyUrl: 'https://example.com/jobs/zzz' })).total).toBe(
-        0,
-      );
+      expect(
+        (await service.list(userId, { applyUrl: ['https://example.com/jobs/zzz'] })).total,
+      ).toBe(0);
 
       // An unusable url is compared raw: a synthetic key still matches.
       const { vacancy } = await service.save(
@@ -621,8 +621,40 @@ describe('VacancyService', () => {
         input({ company: 'Placeholder Co', applyUrl: 'javascript:alert(1)' }),
       );
       expect(vacancy.applyUrl).toMatch(/^tracker:\/\//);
-      const found = await service.list(userId, { applyUrl: vacancy.applyUrl });
+      const found = await service.list(userId, { applyUrl: [vacancy.applyUrl] });
       expect(found.items.map((i) => i.id)).toEqual([vacancy.id]);
+    });
+
+    it('finds several by applyUrl, each normalized', async () => {
+      const { vacancy: linkedIn } = await service.save(
+        userId,
+        input({ company: 'Gamma Ltd', applyUrl: 'https://www.linkedin.com/jobs/view/1234567890' }),
+      );
+      const { items, total } = await service.list(userId, {
+        applyUrl: [
+          'https://pl.linkedin.com/jobs/view/1234567890/?trk=public_jobs',
+          'https://example.com/jobs/b',
+          'https://example.com/jobs/zzz',
+        ],
+      });
+      expect(total).toBe(2);
+      expect(items.map((i) => i.id).sort()).toEqual(
+        [linkedIn.id, (await service.list(userId, { company: 'Beta Corp' })).items[0].id].sort(),
+      );
+    });
+
+    it("does not return another user's row with the same url", async () => {
+      await service.save(
+        await createUser(),
+        input({ company: 'Other Co', applyUrl: 'https://example.com/jobs/theirs' }),
+      );
+      expect(
+        (await service.list(userId, { applyUrl: ['https://example.com/jobs/theirs'] })).total,
+      ).toBe(0);
+    });
+
+    it('an empty applyUrl list matches nothing', async () => {
+      expect((await service.list(userId, { applyUrl: [] })).total).toBe(0);
     });
 
     it('filters by any of several statuses', async () => {
@@ -1181,7 +1213,7 @@ describe('VacancyService', () => {
       await expect(service.save(userId, input({ tags: ['  '] }))).rejects.toBeInstanceOf(
         InvalidTagsError,
       );
-      expect((await service.list(userId, { applyUrl: input().applyUrl })).total).toBe(0);
+      expect((await service.list(userId, { applyUrl: [input().applyUrl] })).total).toBe(0);
 
       const id = await queued(1);
       await expect(

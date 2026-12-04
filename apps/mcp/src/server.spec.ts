@@ -440,6 +440,26 @@ describe('job-search-copilot MCP server', () => {
     expect(items[0]).not.toHaveProperty('fullText');
   });
 
+  it('list_vacancies finds by a locale LinkedIn url with ?trk=', async () => {
+    const client = await connectedClient();
+    const id = await queued('https://www.linkedin.com/jobs/view/1234567890');
+    await queued('https://example.com/other');
+
+    const result = await client.callTool({
+      name: 'list_vacancies',
+      arguments: { applyUrl: 'https://pl.linkedin.com/jobs/view/1234567890/?trk=public_jobs' },
+    });
+    expect(JSON.parse(textOf(result)).items.map((i: { id: number }) => i.id)).toEqual([id]);
+  });
+
+  it('list_vacancies with applyUrl "" finds nothing', async () => {
+    const client = await connectedClient();
+    await queued('https://example.com/other');
+
+    const result = await client.callTool({ name: 'list_vacancies', arguments: { applyUrl: '' } });
+    expect(JSON.parse(textOf(result)).total).toBe(0);
+  });
+
   it('list tools enforce their own paging ceilings and reject what falls outside them', async () => {
     // The two list tools differ only in `pagination(maxLimit)`'s number. Nothing
     // else exercises the bounds — every other call goes through at the defaults.

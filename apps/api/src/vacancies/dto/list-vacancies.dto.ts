@@ -7,10 +7,14 @@ import {
 } from '@job-search-copilot/core';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
@@ -18,6 +22,9 @@ import {
   Min,
 } from 'class-validator';
 import { IsRowId } from '../../common/row-id';
+
+// One page holds every match of a full `applyUrl` batch: the extension never pages.
+const PAGE_MAX = 100;
 
 export class ListVacanciesQueryDto {
   @IsOptional()
@@ -46,6 +53,18 @@ export class ListVacanciesQueryDto {
   @MaxLength(MAX_LENGTH.name)
   sameCompanyAs?: string;
 
+  /** `?applyUrl=A&applyUrl=B` — any of them, each normalized as saved. Repeated, not
+   * comma-separated like `status`: a url can hold a comma. */
+  @IsOptional()
+  @Transform(({ value }) => (value == null ? value : [value].flat()))
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(PAGE_MAX)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @MaxLength(MAX_LENGTH.url, { each: true })
+  applyUrl?: string[];
+
   /** `true` / `false` — with or without posting text. Anything else is a 400. */
   @IsOptional()
   @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
@@ -56,7 +75,7 @@ export class ListVacanciesQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(PAGE_MAX)
   limit?: number;
 
   /** The paging (ADR-0030): the previous page's `nextCursor`. */
