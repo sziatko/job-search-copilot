@@ -1,4 +1,5 @@
 import { FilterSelect, type SelectOption } from '@/components/ui/Select';
+import { STATUS_FILTER_ALL_LABEL } from '@/lib/applications/constants';
 import { STATUS_LABELS } from '@/lib/vacancies/constants';
 import {
   STATUS_FILTER_ALL,
@@ -12,7 +13,7 @@ const LABELS: Record<StatusFilterValue, string> = {
   SAVED_FOR_LATER: STATUS_LABELS.SAVED_FOR_LATER,
   DECLINED: STATUS_LABELS.DECLINED,
   UNAVAILABLE: STATUS_LABELS.UNAVAILABLE,
-  [STATUS_FILTER_ALL]: 'All',
+  [STATUS_FILTER_ALL]: STATUS_FILTER_ALL_LABEL,
 };
 
 const OPTIONS: SelectOption<StatusFilterValue>[] = statusFilterValues.map((value) => ({

@@ -1,10 +1,10 @@
 import { API_BASE, apiFetch, type CursorPage, parseResponse } from '@/lib/api';
+import { STATUS_FILTER_ALL } from '@/lib/vacancies/types';
 import {
   type ApplicationListItem,
   type ApplicationStatusFilter,
   applicationPageSchema,
   STATUS_FILTER_ACTIVE,
-  STATUS_FILTER_ALL,
   STATUS_FILTER_TIMEOUT,
 } from './types';
 

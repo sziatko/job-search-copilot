@@ -5,10 +5,10 @@ import { DialogActions, DialogTitle } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input, Label } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { CHIP_TONE } from '@/lib/tags/constants';
 import { type TagRef, type TagTone, tagKey } from '@/lib/tags/types';
 import { useCreateTag, useTags } from '@/lib/tags/useTags';
 import { TagToneField } from './TagToneField';
-import { CHIP_TONE } from './VacancyTags';
 
 /** Why no tag is offered: there are none yet, the typed one is on the vacancy, or no such name. */
 function noMatchText(key: string, exact: TagRef | undefined): string {

@@ -7,7 +7,7 @@ import { Input, Label } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/vacancies/ConfirmDialog';
 import { TagToneField } from '@/components/vacancies/TagToneField';
-import { CHIP_TONE } from '@/components/vacancies/VacancyTags';
+import { CHIP_TONE } from '@/lib/tags/constants';
 import { type TagRef, tagKey } from '@/lib/tags/types';
 import { useDeleteTag, useTags, useUpdateTag } from '@/lib/tags/useTags';
 

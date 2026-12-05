@@ -2,12 +2,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { listApplicationsPage } from '@/lib/applications/api';
-import {
-  type ApplicationListItem,
-  type ApplicationStatus,
-  type ApplicationStatusFilter,
-  STATUS_FILTER_ALL,
-  type UpdateApplicationInput,
+import type {
+  ApplicationListItem,
+  ApplicationStatus,
+  ApplicationStatusFilter,
+  UpdateApplicationInput,
 } from '@/lib/applications/types';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import { fetchStats } from '@/lib/stats/api';
@@ -17,7 +16,7 @@ import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
 import { updateApplication, updateVacancyStatus } from '@/lib/vacancies/api';
 import { toastDone, toastMoved } from '@/lib/vacancies/constants';
-import type { RowRef } from '@/lib/vacancies/types';
+import { type RowRef, STATUS_FILTER_ALL } from '@/lib/vacancies/types';
 
 interface StatusChange extends RowRef {
   status: ApplicationStatus;
