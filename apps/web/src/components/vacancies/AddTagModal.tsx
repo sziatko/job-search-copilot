@@ -10,6 +10,43 @@ import { useCreateTag, useTags } from '@/lib/tags/useTags';
 import { TagToneField } from './TagToneField';
 import { CHIP_TONE } from './VacancyTags';
 
+/** Why no tag is offered: there are none yet, the typed one is on the vacancy, or no such name. */
+function noMatchText(key: string, exact: TagRef | undefined): string {
+  if (key === '') return 'No tags to add yet. Type a name to create one.';
+  if (exact) return `“${exact.name}” is already on this vacancy.`;
+  return 'No tag has this name yet.';
+}
+
+/** The tags to pick from: loading, the error, the matches, or why there are none. */
+function TagChoices({
+  tags,
+  matches,
+  empty,
+  disabled,
+  onPick,
+}: {
+  tags: ReturnType<typeof useTags>;
+  matches: readonly TagRef[] | undefined;
+  empty: string;
+  disabled: boolean;
+  onPick: (tag: TagRef) => void;
+}) {
+  if (tags.isPending) return <EmptyState>Loading tags…</EmptyState>;
+  if (tags.error) return <EmptyState>Failed to load tags: {tags.error.message}</EmptyState>;
+  if (!matches?.length) return <EmptyState>{empty}</EmptyState>;
+  return (
+    <ul aria-label="Matching tags" className="mt-4 flex flex-wrap gap-2">
+      {matches.map((tag) => (
+        <li key={tag.id} className="max-w-full">
+          <Button variant="ghost" disabled={disabled} onClick={() => onPick(tag)}>
+            <Chip color={CHIP_TONE[tag.tone]}>{tag.name}</Chip>
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Picks a tag for a vacancy, or creates one with a tone. The caller owns the write, a row's
  * optimistic one or the vacancy page's, and mounts this at page level: inside a virtual row
@@ -77,29 +114,13 @@ export function AddTagModal({
           />
         </div>
 
-        {tags.isPending ? (
-          <EmptyState>Loading tags…</EmptyState>
-        ) : tags.error ? (
-          <EmptyState>Failed to load tags: {tags.error.message}</EmptyState>
-        ) : matches?.length ? (
-          <ul aria-label="Matching tags" className="mt-4 flex flex-wrap gap-2">
-            {matches.map((tag) => (
-              <li key={tag.id} className="max-w-full">
-                <Button variant="ghost" disabled={create.isPending} onClick={() => pick(tag)}>
-                  <Chip color={CHIP_TONE[tag.tone]}>{tag.name}</Chip>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState>
-            {key === ''
-              ? 'No tags to add yet. Type a name to create one.'
-              : exact
-                ? `“${exact.name}” is already on this vacancy.`
-                : 'No tag has this name yet.'}
-          </EmptyState>
-        )}
+        <TagChoices
+          tags={tags}
+          matches={matches}
+          empty={noMatchText(key, exact)}
+          disabled={create.isPending}
+          onPick={pick}
+        />
 
         {canCreate && <TagToneField value={tone} onChange={setTone} />}
 

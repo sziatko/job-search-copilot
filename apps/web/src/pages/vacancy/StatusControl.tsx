@@ -20,6 +20,17 @@ const TRIAGE_OPTIONS = Object.values(VACANCY_ACTION).map((value) => ({
   label: STATUS_LABELS[value],
 }));
 
+/** NEW's select: what its row offers; FILTERED_OUT's adds the triage actions; the rest
+ * pick among those. */
+function selectOptions(
+  status: RowAction,
+  rowOptions: SelectOption<RowAction>[],
+): readonly SelectOption<RowAction>[] {
+  if (status === ROW_ACTION.NEW) return rowOptions;
+  if (status === ROW_ACTION.FILTERED_OUT) return [...rowOptions, ...TRIAGE_OPTIONS];
+  return TRIAGE_OPTIONS;
+}
+
 /**
  * Before APPLIED, the /vacancies actions — Applied records the application through its
  * dialog, Declined confirms first, Saved for later asks for an optional comment; from
@@ -59,12 +70,7 @@ export function StatusControl({
     value,
     label: STATUS_LABELS[value],
   }));
-  const options: readonly SelectOption<RowAction>[] =
-    status === ROW_ACTION.NEW
-      ? rowOptions
-      : status === ROW_ACTION.FILTERED_OUT
-        ? [...rowOptions, ...TRIAGE_OPTIONS]
-        : TRIAGE_OPTIONS;
+  const options = selectOptions(status, rowOptions);
 
   return (
     <>

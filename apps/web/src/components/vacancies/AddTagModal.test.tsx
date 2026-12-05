@@ -183,7 +183,7 @@ describe('AddTagModal', () => {
     expect(screen.queryByRole('button', { name: /^Create/ })).not.toBeInTheDocument();
   });
 
-  it('says so with no tags to offer, and with a name the vacancy already has', async () => {
+  it('says so with no tags to offer, with a name the vacancy already has, and with a new one', async () => {
     const { user } = renderModal([REMOTE], [REMOTE]);
     await screen.findByText(/no tags to add yet/i);
 
@@ -191,6 +191,10 @@ describe('AddTagModal', () => {
 
     expect(screen.getByText('“Remote” is already on this vacancy.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Create/ })).not.toBeInTheDocument();
+
+    await user.clear(nameField());
+    await user.type(nameField(), 'Onsite');
+    expect(screen.getByText('No tag has this name yet.')).toBeInTheDocument();
   });
 
   it('Cancel and Escape close it without adding', async () => {

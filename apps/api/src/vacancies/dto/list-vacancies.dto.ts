@@ -26,6 +26,13 @@ import { IsRowId } from '../../common/row-id';
 // One page holds every match of a full `applyUrl` batch: the extension never pages.
 const PAGE_MAX = 100;
 
+/** A query string's `true` / `false` as a boolean; anything else is left for `@IsBoolean` to refuse. */
+function queryBoolean(value: unknown): unknown {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+}
+
 export class ListVacanciesQueryDto {
   @IsOptional()
   @IsEnum(Recommendation)
@@ -67,7 +74,7 @@ export class ListVacanciesQueryDto {
 
   /** `true` / `false` — with or without posting text. Anything else is a 400. */
   @IsOptional()
-  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @Transform(({ value }) => queryBoolean(value))
   @IsBoolean()
   hasText?: boolean;
 

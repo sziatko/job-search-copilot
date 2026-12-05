@@ -102,6 +102,13 @@ export const SEED_TAGS: readonly SeedTag[] = [
   { name: 'Equity', tone: 'LIME' },
 ];
 
+/** Every third vacancy has one tag, every fifteenth all of them, so the chips wrap. */
+function seedTags(i: number): readonly SeedTag[] {
+  if (i % 15 === 0) return SEED_TAGS;
+  if (i % 3 === 0) return [SEED_TAGS[(i / 3) % SEED_TAGS.length]];
+  return [];
+}
+
 function postingText(company: string, title: string): string {
   return (
     `${company} is hiring a ${title}. You will build and maintain the web front end of ` +
@@ -271,8 +278,7 @@ export const SEED_VACANCIES: SeedVacancy[] = GROUPS.flatMap(([count, shape]) =>
     fullText: noText ? null : postingText(company, title),
     analysis: null,
     moves: [],
-    // Every third has one, every fifteenth all of them, so the chips wrap.
-    tags: i % 15 === 0 ? SEED_TAGS : i % 3 === 0 ? [SEED_TAGS[(i / 3) % SEED_TAGS.length]] : [],
+    tags: seedTags(i),
     ...shape,
   };
 });

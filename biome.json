@@ -20,7 +20,10 @@
   },
   "linter": {
     "enabled": true,
-    "rules": { "preset": "recommended" }
+    "rules": {
+      "preset": "recommended",
+      "style": { "noNestedTernary": "error" }
+    }
   },
   "css": {
     "parser": { "tailwindDirectives": true }
