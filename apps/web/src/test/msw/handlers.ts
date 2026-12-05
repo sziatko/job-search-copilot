@@ -1,4 +1,5 @@
 import { HttpResponse, http } from 'msw';
+import { TIMEOUT_DAYS } from '@/lib/applications/constants';
 import {
   type ApplicationListItem,
   isPipelineStatus,
@@ -59,13 +60,13 @@ export function fakeVacancy(overrides: Partial<FakeVacancy> = {}): FakeVacancy {
 }
 
 /** Core's timeout rule (ADR-0031), which the real endpoint sends as `timedOut`:
- * open, and not moved for 30 days. */
+ * open, and not moved for TIMEOUT_DAYS days. */
 function isTimedOut(row: FakeVacancy) {
   return (
     isPipelineStatus(row.status) &&
     row.status !== 'REJECTED' &&
     row.status !== 'OFFER' &&
-    Date.parse(row.statusChangedAt) < Date.now() - 30 * 86_400_000
+    Date.parse(row.statusChangedAt) < Date.now() - TIMEOUT_DAYS * 86_400_000
   );
 }
 

@@ -4,6 +4,7 @@ import { Fact, FactList } from '@/components/ui/FactList';
 import { KpiRow, KpiTile } from '@/components/ui/KpiTile';
 import { SplitGrid } from '@/components/ui/SplitGrid';
 import { View } from '@/components/ui/View';
+import { TIMEOUT_DAYS } from '@/lib/applications/constants';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { Funnel, type FunnelStep } from './Funnel';
 import { RecentActivity } from './RecentActivity';
@@ -43,7 +44,7 @@ export function DashboardPage() {
     { label: 'Declined by you', value: stats.declined },
     { label: 'No longer accepting applications', value: stats.unavailable },
     { label: 'Rejected', value: stats.pipeline.byStatus.REJECTED },
-    { label: 'Timed out (no move for 30+ days)', value: stats.pipeline.timedOut },
+    { label: `Timed out (no move for ${TIMEOUT_DAYS}+ days)`, value: stats.pipeline.timedOut },
   ];
 
   return (

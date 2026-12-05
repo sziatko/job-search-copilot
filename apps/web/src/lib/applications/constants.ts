@@ -42,6 +42,10 @@ export const FILTER_LABELS = {
   [STATUS_FILTER_TIMEOUT]: 'Timeout',
 } as const;
 
+/** A mirror of core's `TIMEOUT_DAYS` (`packages/core/src/domain/status.ts`): the web only
+ * names the figure, the server decides `timedOut`. Change both together. */
+export const TIMEOUT_DAYS = 30;
+
 const MS_PER_DAY = 86_400_000;
 
 /** Days since the application last moved: from applying while APPLIED, from the
