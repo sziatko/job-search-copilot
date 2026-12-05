@@ -4,8 +4,8 @@ import { Meta } from '@/components/ui/Meta';
 import { TONE_DOT } from '@/components/ui/tone';
 import { APPLICATION_STATUS_LABELS } from '@/lib/applications/constants';
 import type { ApplicationStatus } from '@/lib/applications/types';
+import { timeAgo } from '@/lib/dates';
 import type { RecentMove } from '@/lib/stats/types';
-import { timeAgo } from '@/lib/timeAgo';
 import { STATUS_TAGS } from '@/lib/vacancies/constants';
 
 /** What each status change reads as in the feed; its dot is its status tag's tone. */

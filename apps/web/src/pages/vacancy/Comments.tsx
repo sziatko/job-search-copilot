@@ -2,8 +2,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Meta } from '@/components/ui/Meta';
 import { TONE_FILL, type Tone } from '@/components/ui/tone';
 import { AnalysisComment } from '@/components/vacancies/AnalysisComment';
+import { dateTime } from '@/lib/dates';
 import type { CommentSource, VacancyComment } from '@/lib/vacancies/types';
-import { dateTimeFormatter } from './format';
 
 /** Who wrote a comment, and its badge's tone. */
 const SOURCE_META = {
@@ -36,7 +36,7 @@ export function Comments({ comments }: { comments: VacancyComment[] }) {
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-small font-bold text-ink">{source.label}</span>
                 <Meta as="time" dateTime={comment.createdAt} className="flex-none">
-                  {dateTimeFormatter.format(new Date(comment.createdAt))}
+                  {dateTime(comment.createdAt)}
                 </Meta>
               </div>
               <div className="mt-1 whitespace-pre-line text-small leading-5 text-ink-soft">

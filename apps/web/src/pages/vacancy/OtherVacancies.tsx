@@ -4,14 +4,14 @@ import { ScorePill } from '@/components/ui/ScorePill';
 import { type Column, Table } from '@/components/ui/Table';
 import { DateCell, RoleMeta, RoleTitle } from '@/components/ui/TableCells';
 import { StatusTag } from '@/components/vacancies/StatusTag';
+import { date } from '@/lib/dates';
 import type { VacancyListItem } from '@/lib/vacancies/types';
-import { dateFormatter } from './format';
 
 const COLUMNS: Column<VacancyListItem>[] = [
   {
     header: 'Added',
     width: 120,
-    cell: (item) => <DateCell date={dateFormatter.format(new Date(item.createdAt))} />,
+    cell: (item) => <DateCell date={date(item.createdAt)} />,
   },
   {
     header: 'Vacancy',

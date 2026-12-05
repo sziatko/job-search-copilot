@@ -1,8 +1,8 @@
 import { IconCheck, IconCross } from '@/components/icons';
 import { Meta } from '@/components/ui/Meta';
+import { date } from '@/lib/dates';
 import { STATUS_LABELS } from '@/lib/vacancies/constants';
 import type { VacancyDetail, VacancyStatus } from '@/lib/vacancies/types';
-import { dateFormatter } from './format';
 
 /** The statuses that end a vacancy: a bad one, and the good one. */
 const CLOSED_BAD: readonly VacancyStatus[] = [
@@ -84,7 +84,7 @@ export function Timeline({ steps }: { steps: VacancyDetail['timeline'] }) {
                 {STATUS_LABELS[step.status]}
               </div>
               <Meta as="time" dateTime={step.createdAt}>
-                {dateFormatter.format(new Date(step.createdAt))}
+                {date(step.createdAt)}
               </Meta>
             </div>
           </div>
