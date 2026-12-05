@@ -16,7 +16,7 @@ import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
 import { updateApplication, updateVacancyStatus } from '@/lib/vacancies/api';
 import { toastDone, toastMoved } from '@/lib/vacancies/constants';
-import { type RowRef, STATUS_FILTER_ALL } from '@/lib/vacancies/types';
+import { type RowRef, STATUS_FILTER_ALL, VACANCY_ACTION } from '@/lib/vacancies/types';
 
 const route = getRouteApi('/_app/applications');
 
@@ -84,7 +84,7 @@ export function useApplications() {
           status,
           statusChangedAt: now,
           timedOut: false,
-          appliedAt: status === 'APPLIED' ? now : item.appliedAt,
+          appliedAt: status === VACANCY_ACTION.APPLIED ? now : item.appliedAt,
         };
       },
       invalidates: staleAfter.statusWrite,

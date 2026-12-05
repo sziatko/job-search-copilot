@@ -3,7 +3,7 @@ import { Meta } from '@/components/ui/Meta';
 import { TONE_FILL, type Tone } from '@/components/ui/tone';
 import { AnalysisComment } from '@/components/vacancies/AnalysisComment';
 import { dateTime } from '@/lib/dates';
-import type { CommentSource, VacancyComment } from '@/lib/vacancies/types';
+import { COMMENT_SOURCE, type CommentSource, type VacancyComment } from '@/lib/vacancies/types';
 
 /** Who wrote a comment, and its badge's tone. */
 const SOURCE_META = {
@@ -40,7 +40,7 @@ export function Comments({ comments }: { comments: VacancyComment[] }) {
                 </Meta>
               </div>
               <div className="mt-1 whitespace-pre-line text-small leading-5 text-ink-soft">
-                {comment.source === 'ANALYZER' ? (
+                {comment.source === COMMENT_SOURCE.ANALYZER ? (
                   <AnalysisComment text={comment.body} />
                 ) : (
                   comment.body
