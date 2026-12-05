@@ -86,12 +86,12 @@ export function InboxPage() {
     loadMore,
     savingIds,
     rowErrors,
-    pendingTag,
+    dialog,
     requestActionChange,
     requestAddTag,
     removeTag,
     confirmAddTag,
-    cancelAddTag,
+    cancelDialog,
   } = useVacancyRows(['inbox', tab], (cursor) =>
     listVacanciesPage({ status: [status], hasText, cursor }),
   );
@@ -151,8 +151,8 @@ export function InboxPage() {
         />
       )}
 
-      {pendingTag && (
-        <AddTagModal assigned={pendingTag.tags} onAdd={confirmAddTag} onClose={cancelAddTag} />
+      {dialog?.kind === 'tag' && (
+        <AddTagModal assigned={dialog.row.tags} onAdd={confirmAddTag} onClose={cancelDialog} />
       )}
 
       {searching && (

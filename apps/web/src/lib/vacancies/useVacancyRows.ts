@@ -8,12 +8,22 @@ import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
 import { recordApplication, updateVacancyStatus, type VacancyPage } from './api';
 import { toastDone, toastMoved } from './constants';
-import { type RowAction, type RowRef, VACANCY_ACTION, type VacancyListItem } from './types';
+import {
+  type DialogAction,
+  isDialogAction,
+  type RowAction,
+  type RowRef,
+  VACANCY_ACTION,
+  type VacancyListItem,
+} from './types';
 
 interface ActionChange extends RowRef {
   status: RowAction;
   comment?: string;
 }
+
+/** The one dialog open over the table, if any: a move that asks first, or Add tag. */
+type OpenDialog = { kind: DialogAction; row: RowRef } | { kind: 'tag'; row: VacancyListItem };
 
 /**
  * A table of vacancy rows — /vacancies' and /inbox's: the server's list, paged, and the
@@ -43,10 +53,7 @@ export function useVacancyRows(
   const loading = query.isPending;
   const loadError = query.error ? query.error.message : null;
 
-  const [pendingDecline, setPendingDecline] = useState<RowRef | null>(null);
-  const [pendingSave, setPendingSave] = useState<RowRef | null>(null);
-  const [pendingApply, setPendingApply] = useState<RowRef | null>(null);
-  const [pendingTag, setPendingTag] = useState<VacancyListItem | null>(null);
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
   const actionMutation = useMutation({
     ...rowMutation({
@@ -66,31 +73,23 @@ export function useVacancyRows(
     if (!item || item.status === status || isPipelineStatus(item.status)) return;
     // Declining/applying are a bit more consequential, so confirm first instead of
     // saving straight away like the other actions; saving for later asks why.
-    if (status === VACANCY_ACTION.DECLINED) {
-      setPendingDecline({ id, company: item.company, title: item.title });
-      return;
-    }
-    if (status === VACANCY_ACTION.SAVED_FOR_LATER) {
-      setPendingSave({ id, company: item.company, title: item.title });
-      return;
-    }
-    if (status === VACANCY_ACTION.APPLIED) {
-      setPendingApply({ id, company: item.company, title: item.title });
+    if (isDialogAction(status)) {
+      setDialog({ kind: status, row: { id, company: item.company, title: item.title } });
       return;
     }
     actionMutation.mutate({ id, company: item.company, title: item.title, status });
   }
 
   function confirmDecline() {
-    if (!pendingDecline) return;
-    actionMutation.mutate({ ...pendingDecline, status: VACANCY_ACTION.DECLINED });
-    setPendingDecline(null);
+    if (dialog?.kind !== VACANCY_ACTION.DECLINED) return;
+    actionMutation.mutate({ ...dialog.row, status: dialog.kind });
+    setDialog(null);
   }
 
   function confirmSave(comment: string | undefined) {
-    if (!pendingSave) return;
-    actionMutation.mutate({ ...pendingSave, status: VACANCY_ACTION.SAVED_FOR_LATER, comment });
-    setPendingSave(null);
+    if (dialog?.kind !== VACANCY_ACTION.SAVED_FOR_LATER) return;
+    actionMutation.mutate({ ...dialog.row, status: dialog.kind, comment });
+    setDialog(null);
   }
 
   // Applying records the application (the dialog's salary / tailored-resume / cover-letter /
@@ -110,9 +109,9 @@ export function useVacancyRows(
   });
 
   function confirmApply(details: ApplyDetails) {
-    if (!pendingApply) return;
-    applyMutation.mutate({ ...pendingApply, details });
-    setPendingApply(null);
+    if (dialog?.kind !== VACANCY_ACTION.APPLIED) return;
+    applyMutation.mutate({ ...dialog.row, details });
+    setDialog(null);
   }
 
   // A row write too, so it disables the row's status controls: two optimistic writes to one
@@ -126,9 +125,9 @@ export function useVacancyRows(
   );
 
   function confirmAddTag(tag: TagRef) {
-    if (!pendingTag) return;
-    tagMutation.mutate({ id: pendingTag.id, add: tag });
-    setPendingTag(null);
+    if (dialog?.kind !== 'tag') return;
+    tagMutation.mutate({ id: dialog.row.id, add: tag });
+    setDialog(null);
   }
 
   return {
@@ -139,20 +138,14 @@ export function useVacancyRows(
     loadMore,
     savingIds,
     rowErrors,
-    pendingDecline,
-    pendingSave,
-    pendingApply,
-    pendingTag,
+    dialog,
     requestActionChange,
-    requestAddTag: setPendingTag,
+    requestAddTag: (row: VacancyListItem) => setDialog({ kind: 'tag', row }),
     removeTag: (id: number, tag: TagRef) => tagMutation.mutate({ id, remove: tag }),
     confirmAddTag,
     confirmDecline,
     confirmSave,
     confirmApply,
-    cancelDecline: () => setPendingDecline(null),
-    cancelSave: () => setPendingSave(null),
-    cancelApply: () => setPendingApply(null),
-    cancelAddTag: () => setPendingTag(null),
+    cancelDialog: () => setDialog(null),
   };
 }
