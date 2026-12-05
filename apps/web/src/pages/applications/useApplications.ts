@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { listApplicationsPage } from '@/lib/applications/api';
 import type {
@@ -18,6 +18,8 @@ import { updateApplication, updateVacancyStatus } from '@/lib/vacancies/api';
 import { toastDone, toastMoved } from '@/lib/vacancies/constants';
 import { type RowRef, STATUS_FILTER_ALL } from '@/lib/vacancies/types';
 
+const route = getRouteApi('/_app/applications');
+
 interface StatusChange extends RowRef {
   status: ApplicationStatus;
 }
@@ -27,8 +29,8 @@ interface Edit extends RowRef {
 }
 
 export function useApplications() {
-  const search = useSearch({ from: '/_app/applications' });
-  const navigate = useNavigate({ from: '/applications' });
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
 
   const statusFilter: ApplicationStatusFilter = search.status ?? STATUS_FILTER_ALL;
 

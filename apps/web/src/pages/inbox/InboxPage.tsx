@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +13,8 @@ import { VacancyTable } from '@/components/vacancies/VacancyTable';
 import { listVacanciesPage } from '@/lib/vacancies/api';
 import { STATUS_CONTEXT } from '@/lib/vacancies/types';
 import { useVacancyRows } from '@/lib/vacancies/useVacancyRows';
+
+const route = getRouteApi('/_app/inbox');
 
 /** The inbox's tabs, in the URL as `?tab=` — Queue being the absent value. */
 export const inboxTabSchema = z.enum(['queue', 'no-text', 'filtered-out']);
@@ -71,8 +73,8 @@ function TableOrState({
 /** `/inbox` — the vacancies before triage: the analysis queue, the ones still without
  * text, and the ones screened out. Newest first, paged by the server (ADR-0030). */
 export function InboxPage() {
-  const search = useSearch({ from: '/_app/inbox' });
-  const navigate = useNavigate({ from: '/inbox' });
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
   const tab = search.tab ?? INBOX_TAB.queue;
   const { status, hasText, empty } = TABS[tab];
 

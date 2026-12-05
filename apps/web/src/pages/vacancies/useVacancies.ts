@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { listVacanciesPage } from '@/lib/vacancies/api';
 import {
   STATUS_CONTEXT,
@@ -9,6 +9,8 @@ import {
 } from '@/lib/vacancies/types';
 import { useVacancyRows } from '@/lib/vacancies/useVacancyRows';
 
+const route = getRouteApi('/_app/vacancies');
+
 /** The filter as the API's `status` — All is the page's own statuses, never the whole
  * table: NEW / FILTERED_OUT are /inbox's, the pipeline /applications'. */
 function statusesFor(filter: StatusFilterValue): readonly VacancyStatus[] {
@@ -18,8 +20,8 @@ function statusesFor(filter: StatusFilterValue): readonly VacancyStatus[] {
 /** /vacancies: the status filter, in the URL, over the shared vacancy rows. Search is
  * the search modal's, never this table's. */
 export function useVacancies() {
-  const search = useSearch({ from: '/_app/vacancies' });
-  const navigate = useNavigate({ from: '/vacancies' });
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
 
   // NOT_REVIEWED (the triage queue) is the absent value.
   const statusFilter = search.status ?? VACANCY_ACTION.NOT_REVIEWED;

@@ -81,6 +81,12 @@
             "noRestrictedImports": {
               "level": "error",
               "options": {
+                "paths": {
+                  "@tanstack/react-router": {
+                    "importNames": ["useSearch", "useParams"],
+                    "message": "Read the route through getRouteApi('<route id>'): one id for search, params and navigate."
+                  }
+                },
                 "patterns": [
                   {
                     "group": ["@job-search-copilot/core", "@job-search-copilot/core/**"],
@@ -101,6 +107,12 @@
             "noRestrictedImports": {
               "level": "error",
               "options": {
+                "paths": {
+                  "@tanstack/react-router": {
+                    "importNames": ["useSearch", "useParams"],
+                    "message": "Read the route through getRouteApi('<route id>'): one id for search, params and navigate."
+                  }
+                },
                 "patterns": [
                   {
                     "group": ["@/pages/**", "../*/**"],
@@ -125,6 +137,12 @@
             "noRestrictedImports": {
               "level": "error",
               "options": {
+                "paths": {
+                  "@tanstack/react-router": {
+                    "importNames": ["useSearch", "useParams"],
+                    "message": "Read the route through getRouteApi('<route id>'): one id for search, params and navigate."
+                  }
+                },
                 "patterns": [
                   {
                     "group": ["@/pages/**"],
