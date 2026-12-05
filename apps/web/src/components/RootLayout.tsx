@@ -52,7 +52,11 @@ export function RootLayout() {
   }, []);
 
   return (
-    <div className="flex min-h-screen" data-rail={collapsed || undefined}>
+    // min-h-dvh, not min-h-screen: on a phone 100vh is the height with the URL bar
+    // hidden, so a shell of 100vh around a main of 100dvh left the window a bar's
+    // height (~50–100px) to scroll: a second scroll after the list's own, and an
+    // empty band under the page.
+    <div className="flex min-h-dvh" data-rail={collapsed || undefined}>
       {/* A <button> rather than a <div>: it is a dismiss control, and a click-only div
           fails the a11y lint. */}
       <button

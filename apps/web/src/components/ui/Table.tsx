@@ -22,7 +22,9 @@ const HEADER =
 // height, so the card sizes to that floor rather than to every loaded row. The stable
 // gutter keeps the columns from widening by a scrollbar when a filter leaves too few
 // rows to scroll.
-const FILL = 'min-h-80 flex-1 contain-size scrollbar-gutter-stable';
+// overscroll-contain: a list scrolled to its end does not hand the swipe on to the
+// window (the phone's bounce, pull-to-refresh).
+const FILL = 'min-h-80 flex-1 contain-size overscroll-contain scrollbar-gutter-stable';
 
 /**
  * A list of rows under a sticky header: skeleton rows under the real header while the
