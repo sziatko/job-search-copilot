@@ -29,18 +29,21 @@ describe('apiFetch', () => {
 
   // A redirect to /login would end on /login too, so "still on /login" proves nothing:
   // the check is that no navigation starts.
-  it.each(['/login', '/consent'] as const)('does not redirect from %s (outside _app)', async (to) => {
-    await router.navigate({ to });
-    stats401();
-    const navigate = vi.spyOn(router, 'navigate');
+  it.each(['/login', '/consent'] as const)(
+    'does not redirect from %s (outside _app)',
+    async (to) => {
+      await router.navigate({ to });
+      stats401();
+      const navigate = vi.spyOn(router, 'navigate');
 
-    try {
-      await apiFetch(`${API_BASE}/stats`);
-      expect(navigate).not.toHaveBeenCalled();
-    } finally {
-      navigate.mockRestore();
-    }
-  });
+      try {
+        await apiFetch(`${API_BASE}/stats`);
+        expect(navigate).not.toHaveBeenCalled();
+      } finally {
+        navigate.mockRestore();
+      }
+    },
+  );
 
   it('leaves other statuses alone', async () => {
     await router.navigate({ to: '/applications' });
