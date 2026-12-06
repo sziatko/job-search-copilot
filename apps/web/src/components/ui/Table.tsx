@@ -90,6 +90,12 @@ export function Table<T extends { id: number }>({
     scrolledToCurrent.current = true;
     row.scrollIntoView({ block: 'nearest' });
   };
+  // A virtual row is measured; otherwise only the current one needs its element.
+  const rowRef = (current: boolean) => {
+    if (virtual) return measureElement;
+    if (current) return scrollToCurrent;
+    return undefined;
+  };
 
   const spacer = (height: number) =>
     height > 0 && (
@@ -147,7 +153,7 @@ export function Table<T extends { id: number }>({
               <tr
                 key={item.id}
                 data-index={index}
-                ref={virtual ? measureElement : current ? scrollToCurrent : undefined}
+                ref={rowRef(current)}
                 aria-current={current || undefined}
                 className={current ? 'bg-accent-soft/50' : 'hover:bg-surface-alt'}
               >

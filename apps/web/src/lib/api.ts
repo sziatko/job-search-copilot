@@ -9,15 +9,18 @@ export const API_BASE = `${API_ORIGIN}/api/v1`;
  * `credentials: 'include'`; in production both share one origin (ADR-0041).
  *
  * A 401 means the session ended mid-use: the web goes to /login (the router guard only
- * checks on navigation). Not from /login or /consent themselves — no loop. The session
- * check is `authClient`'s own fetch, not this one. The response is still returned, so the
- * caller's error path runs as before. The router is imported on demand: it imports
- * every page, and the pages import this file. */
+ * checks on navigation). Only from inside `_app`, the layout that holds every guarded
+ * page — the router tree is the one list of them; outside it (/login, /consent) no
+ * redirect, so no loop. The session check is `authClient`'s own fetch, not this one. The
+ * response is still returned, so the caller's error path runs as before. The router is
+ * imported on demand: it imports every page, and the pages import this file. */
 export async function apiFetch(input: string, init?: RequestInit) {
   const res = await fetch(input, { ...init, credentials: 'include' });
-  if (res.status === 401 && !['/login', '/consent'].includes(window.location.pathname)) {
+  if (res.status === 401) {
     const { router } = await import('@/router');
-    void router.navigate({ to: '/login' });
+    if (router.state.matches.some((m) => m.routeId === '/_app')) {
+      void router.navigate({ to: '/login' });
+    }
   }
   return res;
 }

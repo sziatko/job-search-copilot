@@ -38,6 +38,9 @@ export type PipelineStatus = (typeof PIPELINE_STATUSES)[number];
  * OFFER are closed; any other pipeline row whose last move is more than TIMEOUT_DAYS
  * before `now` is timed out, and the rest is active. So the pipeline partitions:
  * total = active + timedOut + REJECTED + OFFER.
+ *
+ * The web names the figure in its labels from its own mirror, `TIMEOUT_DAYS` in
+ * `apps/web/src/lib/applications/constants.ts` — change both together.
  */
 export const TIMEOUT_DAYS = 30;
 

@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/Button';
 import { Card, CardHead, CardTitle } from '@/components/ui/Card';
+import { date } from '@/lib/dates';
 import { useConnectedApps } from './useSettings';
 
 /**
@@ -28,10 +29,7 @@ export function ConnectedAppsCard() {
                 <li key={app.id} className="flex items-center justify-between gap-3">
                   <span>
                     {app.name || 'An app'}
-                    <span className="text-ink-muted">
-                      {' '}
-                      · connected {new Date(app.createdAt).toLocaleDateString()}
-                    </span>
+                    <span className="text-ink-muted"> · connected {date(app.createdAt)}</span>
                   </span>
                   <Button disabled={revoke.isPending} onClick={() => revoke.mutate(app.id)}>
                     Revoke

@@ -19,14 +19,9 @@ import { CopyVacancyButton } from '@/components/vacancies/CopyVacancyButton';
 import { VacancyTags } from '@/components/vacancies/VacancyTags';
 import { daysSinceLastMove } from '@/lib/applications/constants';
 import type { ApplicationListItem, ApplicationStatus } from '@/lib/applications/types';
+import { date } from '@/lib/dates';
 import type { TagRef } from '@/lib/tags/types';
 import { MergedComment } from './MergedComment';
-
-const dateFormatter = new Intl.DateTimeFormat('en-US', {
-  day: 'numeric',
-  month: 'short',
-  year: '2-digit',
-});
 
 /** The rows of /applications. Role and Comment have no width: the two split what the
  * others leave. */
@@ -61,18 +56,14 @@ export function ApplicationsTable({
   const columns: Column<ApplicationListItem>[] = [
     {
       header: 'Date',
-      width: 110,
+      width: 140, // "upd: 01 Dec 2026" on one line (the cell does not wrap)
       cell: (item) => (
         <DateCell
-          date={item.appliedAt ? dateFormatter.format(new Date(item.appliedAt)) : '—'}
+          date={item.appliedAt ? date(item.appliedAt) : '—'}
           quietDays={item.timedOut ? daysSinceLastMove(item) : undefined}
           // Same stamp the hourglass reads; shown only once the row has actually
           // moved, or it would just repeat the date above.
-          updated={
-            item.statusChangedAt !== item.appliedAt
-              ? dateFormatter.format(new Date(item.statusChangedAt))
-              : undefined
-          }
+          updated={item.statusChangedAt !== item.appliedAt ? date(item.statusChangedAt) : undefined}
         />
       ),
     },

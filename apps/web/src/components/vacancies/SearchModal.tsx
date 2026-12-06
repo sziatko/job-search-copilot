@@ -7,14 +7,66 @@ import { Checkbox } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { listApplicationsPage } from '@/lib/applications/api';
-import { isPipelineStatus } from '@/lib/applications/types';
+import { type ApplicationListItem, isPipelineStatus } from '@/lib/applications/types';
 import { queryKeys } from '@/lib/queryKeys';
 import { listVacanciesPage } from '@/lib/vacancies/api';
-import { type VacancyStatus, vacancyStatusSchema } from '@/lib/vacancies/types';
+import {
+  type VacancyListItem,
+  type VacancyStatus,
+  vacancyStatusSchema,
+} from '@/lib/vacancies/types';
 import { countLine, MODAL_TABLE_WIDTH, ModalVacancyTable } from './ModalVacancyTable';
 
 /** All with Hide Filtered out on: the whole table but what was screened out. */
 const ALL_BUT_FILTERED_OUT = vacancyStatusSchema.exclude(['FILTERED_OUT']).options;
+
+type Scope = 'all' | 'context';
+
+/** What a search asks the server for: the page's statuses, or all of them. */
+function searchStatuses(
+  scope: Scope,
+  context: readonly VacancyStatus[],
+  hideFilteredOut: boolean,
+): readonly VacancyStatus[] {
+  if (scope === 'context') return context;
+  if (hideFilteredOut) return ALL_BUT_FILTERED_OUT;
+  return vacancyStatusSchema.options;
+}
+
+/** The line under the title: loading, the count, or what the box matches. */
+function subLine(term: string, isPending: boolean, shown: number, total: number): string {
+  if (term !== '' && isPending) return 'Loading…';
+  if (term !== '' && shown > 0) return countLine(shown, total);
+  return 'Matches company, role or #id.';
+}
+
+/** The table's place: a prompt, the error, the table (while it loads too), or no match. */
+function Results({
+  term,
+  error,
+  isPending,
+  items,
+  applications,
+}: {
+  term: string;
+  error: Error | null;
+  isPending: boolean;
+  items: readonly VacancyListItem[];
+  applications: readonly ApplicationListItem[] | undefined;
+}) {
+  if (term === '') return <EmptyState>Type a company, role or #id.</EmptyState>;
+  if (error) {
+    return (
+      <EmptyState>
+        Failed to search: {error instanceof Error ? error.message : String(error)}
+      </EmptyState>
+    );
+  }
+  if (isPending || items.length > 0) {
+    return <ModalVacancyTable items={items} applications={applications} loading={isPending} />;
+  }
+  return <EmptyState>No vacancies match.</EmptyState>;
+}
 
 /**
  * A quick look over company and role — "have I seen Acme before?" — with its results
@@ -36,15 +88,10 @@ export function SearchModal({
   // The box's raw text (SearchInput debounces it); `term` is what the server is asked.
   const [text, setText] = useState('');
   const term = text.trim();
-  const [scope, setScope] = useState<'all' | 'context'>('all');
+  const [scope, setScope] = useState<Scope>('all');
   const [hideFilteredOut, setHideFilteredOut] = useState(true);
 
-  const statuses =
-    scope === 'context'
-      ? context
-      : hideFilteredOut
-        ? ALL_BUT_FILTERED_OUT
-        : vacancyStatusSchema.options;
+  const statuses = searchStatuses(scope, context, hideFilteredOut);
 
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.vacancySearch(term, statuses),
@@ -106,32 +153,18 @@ export function SearchModal({
         />
       </div>
 
-      <DialogSub>
-        {term !== '' && isPending
-          ? 'Loading…'
-          : term !== '' && items.length > 0
-            ? countLine(items.length, data?.total ?? 0)
-            : 'Matches company, role or #id.'}
-      </DialogSub>
+      <DialogSub>{subLine(term, isPending, items.length, data?.total ?? 0)}</DialogSub>
 
       {/* The table's place always holds something — an empty state until there are
           rows, then the table, which grows with them up to its 60vh scroll box — so
           the dialog does not jump from a bare form to a full table. */}
-      {term !== '' && error ? (
-        <EmptyState>
-          Failed to search: {error instanceof Error ? error.message : String(error)}
-        </EmptyState>
-      ) : term !== '' && (isPending || items.length > 0) ? (
-        <ModalVacancyTable
-          items={items}
-          applications={applications.data?.items}
-          loading={isPending}
-        />
-      ) : (
-        <EmptyState>
-          {term === '' ? 'Type a company, role or #id.' : 'No vacancies match.'}
-        </EmptyState>
-      )}
+      <Results
+        term={term}
+        error={error}
+        isPending={isPending}
+        items={items}
+        applications={applications.data?.items}
+      />
 
       <DialogActions>
         <Button onClick={onClose}>Close</Button>

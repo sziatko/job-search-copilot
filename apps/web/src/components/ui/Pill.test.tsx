@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Pill } from './Pill';
 import { ScorePill } from './ScorePill';
+import { TONE } from './tone';
 
 describe('Pill', () => {
   it('shows its content', () => {
@@ -14,5 +15,15 @@ describe('Pill', () => {
     expect(screen.getByText('81%')).toBeInTheDocument();
     rerender(<ScorePill score={null} />);
     expect(container).toHaveTextContent(/^—$/);
+  });
+
+  it.each([
+    [70, 'good'],
+    [69, 'warn'],
+    [55, 'warn'],
+    [54, 'neutral'],
+  ] as const)('a score of %i is %s', (score, tone) => {
+    render(<ScorePill score={score} />);
+    expect(screen.getByText(`${score}%`)).toHaveClass(...TONE[tone].split(' '));
   });
 });

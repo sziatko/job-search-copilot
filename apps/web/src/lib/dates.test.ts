@@ -1,11 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeAgo } from './timeAgo';
+import { date, dateTime, shortDate, timeAgo } from './dates';
 
 const NOW = new Date('2026-09-21T12:00:00.000Z');
 
 function daysAgo(days: number): string {
   return new Date(NOW.getTime() - days * 86_400_000).toISOString();
 }
+
+describe('the date formatters', () => {
+  // Local-time constructor: the instant is 1 Dec, 14:05 in whatever TZ the run is in.
+  const AT = new Date(2026, 11, 1, 14, 5);
+
+  it('read en-GB in every form', () => {
+    expect(shortDate(AT)).toBe('1 Dec');
+    expect(date(AT)).toBe('01 Dec 2026');
+    expect(dateTime(AT)).toBe('01 Dec 2026, 14:05');
+  });
+});
 
 describe('timeAgo', () => {
   beforeEach(() => {

@@ -67,6 +67,11 @@ export type VacancyAction = z.infer<typeof vacancyActionSchema>;
 /** Named access to the values, e.g. `VACANCY_ACTION.DECLINED`. */
 export const VACANCY_ACTION = vacancyActionSchema.enum;
 
+/** The actions that open a dialog instead of being written at once: Applied records the
+ * application, Declined confirms, Saved for later asks for an optional comment. */
+const dialogActionSchema = vacancyActionSchema.extract(['APPLIED', 'DECLINED', 'SAVED_FOR_LATER']);
+export type DialogAction = z.infer<typeof dialogActionSchema>;
+
 /** What a row's buttons can move it to: the /vacancies actions, and the inbox's two —
  * Filter out (NEW → FILTERED_OUT) and Back to queue (FILTERED_OUT → NEW, only without
  * an analysis; ADR-0033). */
@@ -78,6 +83,10 @@ const rowActionSchema = vacancyStatusSchema.extract([
 export type RowAction = z.infer<typeof rowActionSchema>;
 /** Named access to the values, e.g. `ROW_ACTION.FILTERED_OUT`. */
 export const ROW_ACTION = rowActionSchema.enum;
+
+export function isDialogAction(action: RowAction): action is DialogAction {
+  return dialogActionSchema.safeParse(action).success;
+}
 
 /** Extra option in the status dropdown — UI only, never sent to the API as itself (it
  * sends the page's context), though it does appear in the page's URL. */
@@ -124,6 +133,8 @@ export const vacancyPageSchema = cursorPageSchema(vacancyListItemSchema);
 
 const commentSourceSchema = z.enum(['ANALYZER', 'USER', 'AGENT']);
 export type CommentSource = z.infer<typeof commentSourceSchema>;
+/** Named access to the values, e.g. `COMMENT_SOURCE.ANALYZER`. */
+export const COMMENT_SOURCE = commentSourceSchema.enum;
 
 export const vacancyCommentSchema = z.object({
   id: z.number(),

@@ -1,4 +1,4 @@
-import { useParams } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { useId } from 'react';
 import { Card, CardHead, CardSub, CardTitle } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -15,6 +15,8 @@ import { Timeline } from './Timeline';
 import { useVacancyPage } from './useVacancyPage';
 import { VacancySkeleton } from './VacancySkeleton';
 
+const route = getRouteApi('/_app/vacancies/$id');
+
 /** `/vacancies/$id` — one vacancy whole: the posting, its status history, the comments,
  * and the company's other vacancies. */
 export function VacancyPage() {
@@ -26,7 +28,7 @@ export function VacancyPage() {
 }
 
 function VacancyView() {
-  const { id: rawId } = useParams({ from: '/_app/vacancies/$id' });
+  const { id: rawId } = route.useParams();
   const id = Number(rawId);
   const page = useVacancyPage(id);
   const { data: vacancy, isPending, error } = page.vacancy;

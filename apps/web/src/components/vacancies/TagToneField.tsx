@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import { Chip } from '@/components/ui/Chip';
 import { Checkbox } from '@/components/ui/Field';
+import { CHIP_TONE } from '@/lib/tags/constants';
 import { type TagTone, tagToneSchema } from '@/lib/tags/types';
-import { CHIP_TONE } from './VacancyTags';
 
 const TONE_LABEL: Record<TagTone, string> = {
   GREY: 'Grey',
