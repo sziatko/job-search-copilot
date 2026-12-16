@@ -344,7 +344,8 @@ How a posting enters `Vacancy` before any analysis — `VacancyIntakeService`
   text after the call). A batch answers one result per entry, in order, in one
   transaction, so a posting twice is a duplicate of itself the second time.
 - `tags` go on the vacancies the call created only: who brought a posting tags it.
-- The text comes after, by id: `saveTexts` (`POST /vacancies/text`), up to
+- The text comes after, by id: `saveTexts` (`POST /vacancies/text`, MCP's
+  `save_vacancy_texts`), up to
   `POSTING_TEXTS_MAX`. A text under `MIN_TEXT_LENGTH` (a captcha page), a row that has
   text, an unknown or another user's id is skipped; no status moves.
 

@@ -5,6 +5,7 @@ import {
   ANALYSIS_BATCH_MAX,
   getPrisma,
   MAX_LENGTH,
+  POSTING_TEXTS_MAX,
   TAGS_PER_VACANCY_MAX,
   VacancyIntakeService,
 } from '@job-search-copilot/core';
@@ -127,10 +128,12 @@ describe('job-search-copilot MCP server', () => {
       'list_applications',
       'list_tags',
       'list_vacancies',
+      'reanalyze_vacancies',
       'record_application',
       'record_applications_batch',
       'save_vacancies_batch',
       'save_vacancy',
+      'save_vacancy_texts',
       'submit_analyses_batch',
       'submit_analysis',
       'tag_vacancies',
@@ -248,6 +251,203 @@ describe('job-search-copilot MCP server', () => {
     });
     expect(again.isError).toBe(true);
     expect(textOf(again)).toContain('already analysed');
+  });
+
+  describe('posting texts and the re-analysis', () => {
+    const TEXT = 'A made-up posting. '.padEnd(200, 'x');
+
+    async function submitted(url: string, analysis: Record<string, unknown> = {}) {
+      const client = await connectedClient();
+      const id = await queued(url);
+      const result = await client.callTool({
+        name: 'submit_analysis',
+        arguments: {
+          id,
+          matchScore: 20,
+          recommendation: 'SKIP',
+          estimationComment: 'Old reasoning.',
+          ...analysis,
+        },
+      });
+      expect(result.isError).toBeFalsy();
+      return { client, id };
+    }
+
+    async function stored(client: Client, id: number) {
+      return JSON.parse(textOf(await client.callTool({ name: 'get_vacancy', arguments: { id } })));
+    }
+
+    it('save_vacancy_texts fills an analysed vacancy without a text, and skips the rest', async () => {
+      const { client, id } = await submitted('https://example.com/text/1');
+      const full = await queued('https://example.com/text/2', TEXT);
+      const short = await queued('https://example.com/text/3');
+
+      const result = await client.callTool({
+        name: 'save_vacancy_texts',
+        arguments: {
+          items: [
+            { id, fullText: TEXT },
+            { id: full, fullText: `${TEXT} another` },
+            { id: short, fullText: 'Sign in to continue' },
+            { id: 999_999_999, fullText: TEXT },
+          ],
+        },
+      });
+      expect(JSON.parse(textOf(result))).toEqual({
+        saved: [id],
+        skipped: [full, short, 999_999_999],
+      });
+      expect(await stored(client, id)).toMatchObject({
+        fullText: TEXT,
+        status: 'FILTERED_OUT',
+        matchScore: 20,
+      });
+      expect((await stored(client, full)).fullText).toBe(TEXT);
+    });
+
+    it('submit_analysis and submit_analyses_batch store the text sent with a SKIP', async () => {
+      const { client, id } = await submitted('https://example.com/text/1', { fullText: TEXT });
+      const second = await queued('https://example.com/text/2');
+      await client.callTool({
+        name: 'submit_analyses_batch',
+        arguments: {
+          analyses: [
+            {
+              id: second,
+              matchScore: 10,
+              recommendation: 'SKIP',
+              estimationComment: 'No.',
+              fullText: TEXT,
+            },
+          ],
+        },
+      });
+      for (const each of [id, second]) {
+        expect(await stored(client, each)).toMatchObject({
+          fullText: TEXT,
+          status: 'FILTERED_OUT',
+        });
+      }
+    });
+
+    it('reanalyze_vacancies brings a vacancy out of Filtered out, with the new score and comment', async () => {
+      const { client, id } = await submitted('https://example.com/re/1');
+      const result = await client.callTool({
+        name: 'reanalyze_vacancies',
+        arguments: {
+          analyses: [
+            {
+              id,
+              matchScore: 85,
+              recommendation: 'APPLY',
+              estimationComment: 'New reasoning.',
+              fullText: TEXT,
+            },
+          ],
+        },
+      });
+      expect(JSON.parse(textOf(result))).toEqual([
+        {
+          success: true,
+          vacancy: { id, company: 'Queued Co', title: 'https://example.com/re/1' },
+        },
+      ]);
+      const vacancy = await stored(client, id);
+      expect(vacancy).toMatchObject({
+        status: 'NOT_REVIEWED',
+        matchScore: 85,
+        recommendation: 'APPLY',
+        estimationComment: 'New reasoning.',
+        fullText: TEXT,
+      });
+      expect(vacancy.comments.map((c: { body: string }) => c.body)).toEqual([
+        'Old reasoning.',
+        'New reasoning.',
+      ]);
+    });
+
+    it('reanalyze_vacancies isError for a vacancy without an analysis, writing none of the batch', async () => {
+      const { client, id } = await submitted('https://example.com/re/1');
+      const unanalysed = await queued('https://example.com/re/2');
+      const analysis = { matchScore: 85, recommendation: 'APPLY', estimationComment: 'New.' };
+      const result = await client.callTool({
+        name: 'reanalyze_vacancies',
+        arguments: {
+          analyses: [
+            { id, ...analysis },
+            { id: unanalysed, ...analysis },
+          ],
+        },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain('has no analysis to replace');
+      expect(await stored(client, id)).toMatchObject({ matchScore: 20, status: 'FILTERED_OUT' });
+    });
+
+    it.each([
+      ['unknown', 999_999_999],
+      ['past Int4', 99_999_999_999],
+    ])('reanalyze_vacancies reports an id %s as not found', async (_label, id) => {
+      const client = await connectedClient();
+      const result = await client.callTool({
+        name: 'reanalyze_vacancies',
+        arguments: {
+          analyses: [{ id, matchScore: 85, recommendation: 'APPLY', estimationComment: 'New.' }],
+        },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain(`${id} not found`);
+    });
+
+    it('save_vacancy_texts and reanalyze_vacancies refuse a repeated id, writing nothing', async () => {
+      const { client, id } = await submitted('https://example.com/re/1');
+      const texts = await client.callTool({
+        name: 'save_vacancy_texts',
+        arguments: {
+          items: [
+            { id, fullText: TEXT },
+            { id, fullText: TEXT },
+          ],
+        },
+      });
+      const item = { id, matchScore: 85, recommendation: 'APPLY', estimationComment: 'New.' };
+      const analyses = await client.callTool({
+        name: 'reanalyze_vacancies',
+        arguments: { analyses: [item, { ...item, matchScore: 90 }] },
+      });
+      for (const result of [texts, analyses]) {
+        expect(result.isError).toBe(true);
+        expect(textOf(result)).toContain('An id is repeated');
+      }
+      expect(await stored(client, id)).toMatchObject({ matchScore: 20, fullText: null });
+    });
+
+    it('the descriptions keep a re-analysis to the user asking for it', async () => {
+      const client = await connectedClient();
+      const { tools } = await client.listTools();
+      const description = (name: string) => tools.find((t) => t.name === name)?.description;
+      expect(description('reanalyze_vacancies')).toContain('Only when the user asks');
+      for (const name of ['save_vacancy', 'submit_analysis']) {
+        expect(description(name)).toContain(
+          'Only reanalyze_vacancies replaces one, and only when the user asks.',
+        );
+      }
+    });
+
+    it('both cap the batch, and the client sees the cap in the schema', async () => {
+      const client = await connectedClient();
+      const { tools } = await client.listTools();
+      const items = (tool: string, field: string) =>
+        tools.find((t) => t.name === tool)?.inputSchema.properties?.[field];
+      expect(items('save_vacancy_texts', 'items')).toMatchObject({
+        minItems: 1,
+        maxItems: POSTING_TEXTS_MAX,
+      });
+      expect(items('reanalyze_vacancies', 'analyses')).toMatchObject({
+        minItems: 1,
+        maxItems: ANALYSIS_BATCH_MAX,
+      });
+    });
   });
 
   it('get_vacancies_batch and submit_analyses_batch cap at 10; an unknown id isError', async () => {
@@ -1446,6 +1646,7 @@ describe('job-search-copilot MCP server', () => {
         'save_vacancies_batch',
         'submit_analysis',
         'submit_analyses_batch',
+        'reanalyze_vacancies',
       ]) {
         expect(JSON.stringify(tool(name).inputSchema)).toContain('list_tags');
       }

@@ -48,8 +48,9 @@ locked before they are read.
 Over the transports, a first analysis of an analysed vacancy is a `409` on REST
 (`POST /api/v1/vacancies/analysis`, none of the batch written) and an `isError` on MCP;
 `save_vacancy` answers `success: created || attached`, so the caller knows whether its
-analysis was stored. REST has no re-analysis: what calls it there are collectors, which
-score nothing twice on purpose.
+analysis was stored. A re-analysis is MCP's `reanalyze_vacancies`, whose description tells
+the model to call it only when the user asks. REST has none: what calls it there are
+collectors, which score nothing twice on purpose.
 
 ## Why this and not the alternatives
 - **Upsert** — the data loss above.

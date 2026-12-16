@@ -360,7 +360,7 @@ export class VacancyService {
       );
     }
     return forUser(this.db, userId).$transaction(async (db) => {
-      await lockVacancies(
+      const known = await lockVacancies(
         db,
         userId,
         items.map((item) => item.id),
@@ -374,11 +374,14 @@ export class VacancyService {
       const at = new Date();
       const rows: Vacancy[] = [];
       for (const { id, analysis } of items) {
-        // Read under the lock: a status the user has just set is the one the rule sees.
-        const row = await db.vacancy.findUnique({
-          where: { id },
-          select: { status: true, recommendation: true, fullText: true },
-        });
+        // Read under the lock: a status the user has just set is the one the rule sees. Only
+        // an id it found: one past Int4 makes the query throw.
+        const row = known.has(id)
+          ? await db.vacancy.findUnique({
+              where: { id },
+              select: { status: true, recommendation: true, fullText: true },
+            })
+          : null;
         if (!row) throw new VacancyNotFoundError(`Vacancy ${id} not found`);
         if (row.recommendation === null) {
           throw new NotAnalysedError(`Vacancy ${id} has no analysis to replace`);

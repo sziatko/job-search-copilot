@@ -7,6 +7,22 @@ export const BATCH_MAX = 100;
 /** Score the analyzer assigns a vacancy, 0-100. Shared by save_* and submit_* inputs. */
 export const matchScore = z.number().int().min(0).max(100);
 
+/** The items of a batch write, 1 to `max`, each id once: the second of two writes to one
+ * vacancy would silently win or be dropped. */
+export function uniqueIdBatch<Item extends z.ZodType<{ id: number }>>(item: Item, max: number) {
+  return (
+    z
+      .array(item)
+      .min(1)
+      .max(max)
+      .refine((items) => new Set(items.map(({ id }) => id)).size === items.length, {
+        error: 'An id is repeated: send each vacancy once',
+      })
+      // A refinement is not in the JSON Schema a client sees.
+      .describe('Each id once; a repeated one refuses the whole call.')
+  );
+}
+
 /**
  * Cursor paging shared by the two list tools (ADR-0030). They differ only in their
  * ceiling (list_vacancies: 100, list_applications: 500) — pass that in.

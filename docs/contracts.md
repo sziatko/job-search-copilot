@@ -110,15 +110,17 @@ each feature owns its `*.tools.ts`, and a `*.schemas.ts` where its inputs are sh
 (intake's sit in its tools file). Inputs are zod schemas; outputs
 are `JSON.stringify(result, null, 2)` in one text block; a `DomainError` is
 `{ isError: true }` with its message. The write tools answer with a short confirmation
-— `success` and the row's `id`, `company`, `title`; intake's result per entry, as REST's;
+— `success` and the row's `id`, `company`, `title`; intake's result per entry and
+`save_vacancy_texts`' `{ saved, skipped }`, as REST's;
 `tag_vacancies`'
 `{ success: true }` — never the text just sent.
 
 | Group | Tools |
 | --- | --- |
 | Save analysed | `save_vacancy`, `save_vacancies_batch` (not transactional), both with optional `tags` (names) |
-| Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as a duplicate is analysed already or waits in the queue. No text write over MCP outside `save_vacancy` |
-| The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names); a bad one rejects the analysis |
+| Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as a duplicate is analysed already or waits in the queue. `save_vacancy_texts` (1–10 `{ id, fullText }`, ids unique): the rules and the answer of `POST /vacancies/text` |
+| The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names; a bad one rejects the analysis) and `fullText`, which only fills an empty text |
+| Re-analysis | `reanalyze_vacancies` (1–10, ids unique, one transaction): the items and the answer of `submit_analyses_batch`, for vacancies that have an analysis, only when the user asks ([ADR-0046](decisions/0046-reanalysis-is-explicit.md)). MCP only |
 | Read | `get_vacancy`, `list_vacancies`, `list_applications` (`cursor` paging, as REST), each row with `tags` |
 | Tags | `list_tags`, `tag_vacancies` (1–10, `{ vacancyId, add?, remove? }`, one transaction). Rename, tone and delete are not in MCP ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) |
 | Applications | `record_application`, `record_applications_batch` (one transaction): find the vacancy, never create one — no match is "not found" ([ADR-0045](decisions/0045-record-finds-never-creates.md)); `update_application`, `update_vacancy_status`, `add_comment` |

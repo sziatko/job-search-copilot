@@ -1,5 +1,6 @@
 import {
   MAX_LENGTH,
+  MIN_TEXT_LENGTH,
   Recommendation,
   TAGS_PER_VACANCY_MAX,
   VacancyStatus,
@@ -53,5 +54,13 @@ export const SubmitAnalysisItemSchema = z.object({
   matchScore,
   recommendation: RecommendationEnum,
   estimationComment,
+  fullText: z
+    .string()
+    .max(MAX_LENGTH.fullText)
+    .optional()
+    .describe(
+      'The whole posting text, not shortened — only when the vacancy has none (`hasText` ' +
+        `false). Never replaces a stored one; under ${MIN_TEXT_LENGTH} characters it is ignored.`,
+    ),
   tags: analysisTags,
 });

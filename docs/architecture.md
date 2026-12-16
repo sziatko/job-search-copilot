@@ -132,6 +132,8 @@ Claude analyses a vacancy (a skill, not in this repo)
 The analysis queue: list_vacancies({ status: ['NEW'], hasText: true })
   → get_vacancies_batch → submit_analyses_batch → VacancyService.submitAnalyses()
       → writeAnalysis() per item, one transaction
+
+A re-analysis, when the user asks: reanalyze_vacancies → VacancyService.reanalyze()
 ```
 
 **User works through the list** (the read/update path):
