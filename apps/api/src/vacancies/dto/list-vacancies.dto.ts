@@ -11,12 +11,15 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsDate,
   IsEnum,
   IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
+  isISO8601,
+  isRFC3339,
   Max,
   MaxLength,
   Min,
@@ -33,16 +36,62 @@ function queryBoolean(value: unknown): unknown {
   return value;
 }
 
-export class ListVacanciesQueryDto {
-  @IsOptional()
-  @IsEnum(Recommendation)
-  recommendation?: Recommendation;
+/** `A,B` as a list; a repeated `?x=A&x=B` gives the same one. */
+function queryList(value: unknown): unknown {
+  return value == null ? value : String(value).split(',');
+}
 
-  /** `?status=A,B` — any of them. A repeated `?status=A&status=B` works too. */
+/** A number; a blank string stays one for `@IsInt` to refuse, as `Number('')` is 0. */
+function queryNumber(value: unknown): unknown {
+  return String(value).trim() === '' ? value : Number(value);
+}
+
+/** An instant with its zone (`…Z`, `…+02:00`) as a Date; anything else, a bare day
+ * included, is left for `@IsDate` to refuse. `strict` refuses 31 February. */
+function queryInstant(value: unknown): unknown {
+  return isRFC3339(value) && isISO8601(value, { strict: true }) ? new Date(String(value)) : value;
+}
+
+export class ListVacanciesQueryDto {
+  /** `?recommendation=A,B` — any of them. */
   @IsOptional()
-  @Transform(({ value }) => (value == null ? value : String(value).split(',')))
+  @Transform(({ value }) => queryList(value))
+  @IsEnum(Recommendation, { each: true })
+  recommendation?: Recommendation[];
+
+  /** `?status=A,B` — any of them. */
+  @IsOptional()
+  @Transform(({ value }) => queryList(value))
   @IsEnum(VacancyStatus, { each: true })
   status?: VacancyStatus[];
+
+  /** The score range, both ends included; a vacancy without a score is in none. */
+  @IsOptional()
+  @Transform(({ value }) => queryNumber(value))
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  minScore?: number;
+
+  @IsOptional()
+  @Transform(({ value }) => queryNumber(value))
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  maxScore?: number;
+
+  /** Added from this instant, included. An instant, not a day: only the browser knows the
+   * user's time zone. */
+  @IsOptional()
+  @Transform(({ value }) => queryInstant(value))
+  @IsDate()
+  addedFrom?: Date;
+
+  /** Added before this instant, excluded. */
+  @IsOptional()
+  @Transform(({ value }) => queryInstant(value))
+  @IsDate()
+  addedTo?: Date;
 
   @IsOptional()
   @IsString()

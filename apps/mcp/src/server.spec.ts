@@ -660,6 +660,18 @@ describe('job-search-copilot MCP server', () => {
     expect(JSON.parse(textOf(result)).total).toBe(0);
   });
 
+  it('list_vacancies filters by one recommendation', async () => {
+    const client = await connectedClient();
+    await client.callTool({ name: 'save_vacancy', arguments: validArgs });
+
+    const total = async (recommendation: string) =>
+      JSON.parse(
+        textOf(await client.callTool({ name: 'list_vacancies', arguments: { recommendation } })),
+      ).total;
+    expect(await total('APPLY')).toBe(1);
+    expect(await total('SKIP')).toBe(0);
+  });
+
   it('list tools enforce their own paging ceilings and reject what falls outside them', async () => {
     // The two list tools differ only in `pagination(maxLimit)`'s number. Nothing
     // else exercises the bounds — every other call goes through at the defaults.

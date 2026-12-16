@@ -8,7 +8,7 @@ import {
   type UserTx,
 } from '../db/for-user';
 import { textFilters } from '../db/like';
-import { cursorArgs, toCursorPage } from '../db/paging';
+import { cursorArgs, keepCursorRow, toCursorPage } from '../db/paging';
 import { getPrisma } from '../db/prisma-client';
 import { ALL_COMMENTS } from '../domain/comments';
 import { companyMatchCounts, SAME_COMPANY_STATUSES, sameCompanyNames } from '../domain/company';
@@ -84,10 +84,21 @@ function toDetail({
 
 /** Each sort ends on `id`, so the order is total — Prisma's cursor needs that (ADR-0030).
  * An unanalysed row (both fields null) sorts after every analysed one: Postgres puts
- * NULL last on `asc`, and `matchScore` is only null where `recommendation` is. */
+ * NULL last on `asc` but first on `desc`, and `matchScore` is only null where
+ * `recommendation` is. */
 const ORDER_BY = {
   newest: [{ createdAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ createdAt: 'asc' }, { id: 'asc' }],
   recommended: [{ recommendation: 'asc' }, { matchScore: 'desc' }, { id: 'desc' }],
+  leastRecommended: [
+    { recommendation: { sort: 'desc', nulls: 'last' } },
+    { matchScore: 'desc' },
+    { id: 'desc' },
+  ],
+  highestScore: [{ matchScore: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+  lowestScore: [{ matchScore: 'asc' }, { id: 'desc' }],
+  statusAsc: [{ status: 'asc' }, { id: 'desc' }],
+  statusDesc: [{ status: 'desc' }, { id: 'desc' }],
 } satisfies Record<VacancySort, Prisma.VacancyOrderByWithRelationInput[]>;
 
 /** The vacancies nobody has acted on yet — the only ones markUnavailable moves. */
@@ -445,15 +456,21 @@ export class VacancyService {
         : []),
     ];
     const where: Prisma.VacancyWhereInput = {
-      ...(filters.recommendation && { recommendation: filters.recommendation }),
+      ...(filters.recommendation?.length && { recommendation: { in: filters.recommendation } }),
       ...(filters.status?.length && { status: { in: filters.status } }),
+      ...((filters.minScore !== undefined || filters.maxScore !== undefined) && {
+        matchScore: { gte: filters.minScore, lte: filters.maxScore },
+      }),
+      ...((filters.addedFrom || filters.addedTo) && {
+        createdAt: { gte: filters.addedFrom, lt: filters.addedTo },
+      }),
       ...(filters.applyUrl !== undefined && {
         applyUrl: { in: filters.applyUrl.map(applyUrlKey) },
       }),
       ...(filters.hasText !== undefined && {
         fullText: filters.hasText ? { not: null } : null,
       }),
-      // Only when non-empty: the cursor below treats an empty `where` as its own case.
+      // Only when non-empty: keepCursorRow treats an empty `where` as its own case.
       ...(and.length > 0 && { AND: and }),
     };
 
@@ -462,16 +479,7 @@ export class VacancyService {
 
     const [rows, total] = await Promise.all([
       db.vacancy.findMany({
-        // Prisma pages a nullable sort (`recommended`) in memory from the cursor row, and
-        // finds nothing when that row has left the filter (triaged out of NOT_REVIEWED).
-        // The cursor row is kept in the result so it is always found; toCursorPage drops
-        // it (an empty `where` matches every row already — Prisma reads `{}` in an OR as
-        // false). Limit: that in-memory path reads every row after the cursor, not one
-        // page — fine at a few thousand rows; past that, a hand-written keyset.
-        where:
-          cursor === undefined || Object.keys(where).length === 0
-            ? where
-            : { OR: [where, { id: cursor }] },
+        where: keepCursorRow(where, cursor),
         orderBy: ORDER_BY[filters.sort ?? 'newest'],
         ...cursorArgs(cursor, limit),
         select: LIST_SELECT,

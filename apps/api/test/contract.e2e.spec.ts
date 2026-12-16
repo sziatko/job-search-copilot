@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { getPrisma, TagTone, VacancyIntakeService } from '@job-search-copilot/core';
+import { getPrisma, TagTone, VACANCY_SORTS, VacancyIntakeService } from '@job-search-copilot/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // The web's own schemas, imported as they are (the `@` alias in vitest.config.mts) —
@@ -86,7 +86,10 @@ describe('Web↔API contract (e2e)', () => {
       'sameCompanyAs=acme',
       'hasText=true',
       'hasText=false',
-      'sort=recommended',
+      'recommendation=APPLY,SKIP',
+      'minScore=80&maxScore=100',
+      'addedFrom=2026-01-01T00:00:00.000Z&addedTo=2100-01-01T00:00:00.000Z',
+      ...VACANCY_SORTS.map((sort) => `sort=${sort}`),
     ]) {
       const res = await api.get(`/api/v1/vacancies?limit=100&${query}`).expect(200);
       parsesPage(vacancyPageSchema, res.body);
