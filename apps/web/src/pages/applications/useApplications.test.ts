@@ -315,6 +315,28 @@ describe('ApplicationsPage / useApplications', () => {
     release();
   });
 
+  it('keeps the old rows in their order until the default one arrives', async () => {
+    serve([
+      application({ id: 1, company: 'High Co', matchScore: 90, statusChangedAt: daysAgo(5) }),
+      application({ id: 2, company: 'Low Co', matchScore: 60, statusChangedAt: daysAgo(1) }),
+    ]);
+    renderApplications('/applications?sort=highestScore');
+    await screen.findByText('Low Co');
+    const hold = holdGet('/applications');
+    mswServer.use(hold.handler);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Date' }));
+    await waitFor(() =>
+      expect(screen.getByRole('columnheader', { name: 'Date' })).toHaveAttribute(
+        'aria-sort',
+        'descending',
+      ),
+    );
+    expect(companyOrder()).toEqual(['High Co', 'Low Co']);
+    hold.release();
+    await waitFor(() => expect(companyOrder()).toEqual(['Low Co', 'High Co']));
+  });
+
   it('falls back to the last move first on a ?sort= it does not offer', async () => {
     serve([application({ id: 1, company: 'Acme' })]);
     // An order of /vacancies, with no column here.
@@ -593,6 +615,21 @@ describe('ApplicationsPage / useApplications', () => {
 
       await user.click(button('Remove filter Score'));
       await screen.findByText('Fresh Co');
+    });
+
+    it('does not call the pipeline empty while the list without the filter loads', async () => {
+      serve([application({ id: 1, company: 'Acme', matchScore: 70 })]);
+      renderApplications('/applications?maxScore=10');
+      await screen.findByText('No applications match this filter.');
+      const hold = holdGet('/applications');
+      mswServer.use(hold.handler);
+
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Remove filter Score' }));
+      await waitFor(() => expect(filterChipTexts()).toEqual([]));
+      expect(screen.queryByText('No applications recorded yet.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Showing 0 of 0')).not.toBeInTheDocument();
+      hold.release();
+      expect(await screen.findByText('Acme')).toBeInTheDocument();
     });
 
     it('says outside the table that nothing is recorded, without a filter', async () => {

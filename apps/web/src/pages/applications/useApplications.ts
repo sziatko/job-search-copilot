@@ -69,7 +69,7 @@ export function useApplications() {
   // The server filters, sorts, counts and pages (ADR-0030); a new filter or order is a
   // new key, so a new list from its first page. Writes below go through the prefix. Search is the
   // search modal's, never this table's.
-  const { query, items, total, loadMore } = useInfiniteList(
+  const { query, loading, items, total, loadMore } = useInfiniteList(
     queryKeys.applications(filters, currentSort),
     (cursor) => {
       const { from: movedFrom, to: movedTo } = dateBounds(filters);
@@ -86,7 +86,6 @@ export function useApplications() {
       });
     },
   );
-  const loading = query.isPending;
   const loadError = query.error ? query.error.message : null;
 
   // The strip counts the whole pipeline on the server (ADR-0031), not the loaded rows —
@@ -99,17 +98,19 @@ export function useApplications() {
 
   // Under `newest`, the server's order — the last move first, `id` breaking a tie — kept
   // here so an optimistic move jumps to the top before the refetch lands. Under any other
-  // order the row waits in its place for the refetch.
+  // order the row waits in its place for the refetch, and so do the old rows while a new
+  // list loads.
+  const sortHere = currentSort === APPLICATION_SORT.newest && !query.isPlaceholderData;
   const visibleItems = useMemo(
     () =>
-      currentSort === APPLICATION_SORT.newest
+      sortHere
         ? [...items].sort(
             (a, b) =>
               new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime() ||
               b.id - a.id,
           )
         : items,
-    [items, currentSort],
+    [items, sortHere],
   );
 
   const statusMutation = useMutation({

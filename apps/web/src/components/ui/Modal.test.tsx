@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -79,5 +79,26 @@ describe('Modal', () => {
     await user.click(screen.getByRole('button', { name: 'opener' }));
     await user.click(screen.getByRole('button', { name: 'close elsewhere' }));
     expect(screen.getByRole('button', { name: 'other' })).toHaveFocus();
+  });
+
+  it('keeps Tab inside when the first field is a radio group: its one stop is the checked radio', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">outside</button>
+        <Modal onClose={() => {}}>
+          <input type="radio" name="period" aria-label="any" />
+          <input type="radio" name="period" aria-label="week" defaultChecked />
+          <button type="button">apply</button>
+        </Modal>
+      </>,
+    );
+    const week = screen.getByRole('radio', { name: 'week' });
+    act(() => week.focus());
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'apply' })).toHaveFocus();
+    await user.tab();
+    expect(week).toHaveFocus();
   });
 });

@@ -3,6 +3,16 @@ import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const isRadio = (element: HTMLElement): element is HTMLInputElement =>
+  element instanceof HTMLInputElement && element.type === 'radio';
+
+/** Where Tab stops in the dialog. A radio group is one stop, its checked radio. */
+function tabStops(dialog: HTMLElement): HTMLElement[] {
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+  const checkedGroups = focusable.filter(isRadio).flatMap((r) => (r.checked ? [r.name] : []));
+  return focusable.filter((el) => !isRadio(el) || el.checked || !checkedGroups.includes(el.name));
+}
+
 /** A modal dialog with a focus trap, Escape and a backdrop that close it (ADR-0013);
  * its content is built from the `Dialog` parts. */
 export function Modal({
@@ -48,7 +58,7 @@ export function Modal({
         return;
       }
       if (e.key !== 'Tab' || !dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const focusable = tabStops(dialog);
       if (focusable.length === 0) {
         e.preventDefault();
         return;
