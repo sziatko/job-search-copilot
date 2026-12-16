@@ -1,7 +1,7 @@
 import type { Recommendation, VacancyStatus } from '@prisma/client';
 import type { PipelineStatus } from '../domain/status';
 import type { TagRef } from '../tags/tag.types';
-import type { VacancyComment } from '../vacancies/vacancy.types';
+import type { VacancyComment, VacancySort } from '../vacancies/vacancy.types';
 
 /**
  * WEB path: the analyzed vacancy row already exists and the caller knows its id
@@ -55,8 +55,17 @@ export interface UpdateApplicationInput {
 }
 
 export interface ListApplicationsFilters {
-  /** One pipeline status; absent = all of them. */
-  status?: PipelineStatus;
+  /** Any of these (`IN`); absent or `[]` = the whole pipeline. */
+  status?: PipelineStatus[];
+  /** Any of these (`IN`); `[]` filters nothing. */
+  recommendation?: Recommendation[];
+  /** Both ends included; either one leaves out the applications without a score. */
+  minScore?: number;
+  maxScore?: number;
+  /** `statusChangedAt` from this instant, included. */
+  movedFrom?: Date;
+  /** `statusChangedAt` before this instant, excluded: the start of the day after the last one. */
+  movedTo?: Date;
   /** Matches Vacancy.company OR .title, ILIKE '%term%', case-insensitive, OR the id
    * when the term is `123` or `#123`. The search modal's term. */
   search?: string;
@@ -78,7 +87,22 @@ export interface ListApplicationsFilters {
   /** The paging (ADR-0030): the `id` of the last row the caller has — the previous
    * page's `nextCursor`. */
   cursor?: number;
+  /** Default `newest`. */
+  sort?: ApplicationSort;
 }
+
+/** `VACANCY_SORTS`' names without the recommendation pair: /applications has no such column.
+ * `newest` / `oldest` go by the last status move (`statusChangedAt`), not the applied date.
+ * Rows without a score go last under either score sort. */
+export const APPLICATION_SORTS = [
+  'newest',
+  'oldest',
+  'highestScore',
+  'lowestScore',
+  'statusAsc',
+  'statusDesc',
+] as const satisfies readonly VacancySort[];
+export type ApplicationSort = (typeof APPLICATION_SORTS)[number];
 
 /** `/applications`' Active / Timeout filter — the timeout rule in `status.ts`. */
 export const APPLICATION_STATES = ['active', 'timedOut'] as const;

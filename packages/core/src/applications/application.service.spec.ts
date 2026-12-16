@@ -1,4 +1,4 @@
-import type { VacancyStatus } from '@prisma/client';
+import type { Recommendation, VacancyStatus } from '@prisma/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createUser } from '../../tests/user';
 import { getPrisma } from '../db/prisma-client';
@@ -11,6 +11,7 @@ import {
 import { TagService } from '../tags/tag.service';
 import { VacancyService } from '../vacancies/vacancy.service';
 import { ApplicationService } from './application.service';
+import { APPLICATION_SORTS, type ListApplicationsFilters } from './application.types';
 
 /** Every call acts as this test's user (ADR-0038). */
 let userId: string;
@@ -327,10 +328,15 @@ describe('ApplicationService', () => {
       expect(await ids('Beta Corp')).toHaveLength(1);
     });
 
-    it('filters by status', async () => {
-      const { items, total } = await applications.list(userId, { status: 'REJECTED' });
+    it('filters by any of several statuses; none given is the whole pipeline', async () => {
+      const { items, total } = await applications.list(userId, { status: ['REJECTED'] });
       expect(total).toBe(1);
       expect(items[0].company).toBe('Beta Corp');
+
+      expect((await applications.list(userId, { status: ['REJECTED', 'APPLIED'] })).total).toBe(2);
+      expect((await applications.list(userId, { status: ['OFFER'] })).total).toBe(0);
+      // Not the two triage rows.
+      expect((await applications.list(userId, { status: [] })).total).toBe(2);
     });
 
     it('search matches company OR title, case-insensitively', async () => {
@@ -446,7 +452,7 @@ describe('ApplicationService', () => {
         // today. The closed one is never timed out, however old.
         const fresh = await seedVacancy({ company: 'Fresh Co' });
         await applications.record(userId, { vacancyId: fresh.id, status: 'INTERVIEW' });
-        const beta = (await applications.list(userId, { status: 'REJECTED' })).items[0];
+        const beta = (await applications.list(userId, { status: ['REJECTED'] })).items[0];
         await setLastMove(acmeId, 40);
         await setLastMove(beta.id, 40);
       });
@@ -476,13 +482,13 @@ describe('ApplicationService', () => {
 
       it('ANDs state with status', async () => {
         expect(
-          (await applications.list(userId, { status: 'APPLIED', state: 'timedOut' })).total,
+          (await applications.list(userId, { status: ['APPLIED'], state: 'timedOut' })).total,
         ).toBe(1);
         expect(
-          (await applications.list(userId, { status: 'INTERVIEW', state: 'timedOut' })).total,
+          (await applications.list(userId, { status: ['INTERVIEW'], state: 'timedOut' })).total,
         ).toBe(0);
         expect(
-          (await applications.list(userId, { status: 'REJECTED', state: 'active' })).total,
+          (await applications.list(userId, { status: ['REJECTED'], state: 'active' })).total,
         ).toBe(0);
       });
 
@@ -511,6 +517,150 @@ describe('ApplicationService', () => {
           cursor: first.nextCursor ?? undefined,
         });
         expect(companies(next.items)).toEqual(['Acme']);
+      });
+    });
+
+    describe('sorts and filters', () => {
+      const companies = (items: { company: string }[]) => items.map((item) => item.company);
+      const at = (day: number) => new Date(Date.UTC(2099, 0, day));
+
+      /** A pipeline row with its sort fields set by hand; no score = not analysed. */
+      async function row(
+        company: string,
+        status: VacancyStatus,
+        day: number,
+        analysis: { matchScore: number; recommendation: Recommendation } | null,
+      ) {
+        const { id } = await seedVacancy({ company });
+        await prisma.vacancy.update({
+          where: { id },
+          data: {
+            status,
+            statusChangedAt: at(day),
+            matchScore: analysis?.matchScore ?? null,
+            recommendation: analysis?.recommendation ?? null,
+          },
+        });
+      }
+
+      beforeEach(async () => {
+        await prisma.vacancy.deleteMany({ where: { userId } });
+        // Ties only `id` breaks in every order: B, C, D share a date, A and C a score, A and
+        // D a status, E and F have no score.
+        await row('A', 'APPLIED', 5, { matchScore: 70, recommendation: 'APPLY' });
+        await row('B', 'REJECTED', 3, { matchScore: 90, recommendation: 'APPLY' });
+        await row('C', 'INTERVIEW', 3, { matchScore: 70, recommendation: 'APPLY_WITH_CAVEATS' });
+        await row('D', 'APPLIED', 3, { matchScore: 20, recommendation: 'SKIP' });
+        await row('E', 'OFFER', 1, null);
+        await row('F', 'OFFER', 4, null);
+        // Triage: never listed, whatever the sort.
+        await row('Triage', 'DECLINED', 9, { matchScore: 100, recommendation: 'APPLY' });
+      });
+
+      describe.each(APPLICATION_SORTS)('%s', (sort) => {
+        const ORDER = {
+          newest: ['A', 'F', 'D', 'C', 'B', 'E'],
+          oldest: ['E', 'B', 'C', 'D', 'F', 'A'],
+          highestScore: ['B', 'C', 'A', 'D', 'F', 'E'],
+          lowestScore: ['D', 'C', 'A', 'B', 'F', 'E'],
+          statusAsc: ['D', 'A', 'C', 'F', 'E', 'B'],
+          statusDesc: ['B', 'F', 'E', 'C', 'D', 'A'],
+        }[sort];
+
+        /** Every page to the end; `leave` runs on each cursor row before the next page. */
+        async function allPages(
+          filters: ListApplicationsFilters,
+          leave?: (id: number) => Promise<unknown>,
+        ) {
+          const seen: string[] = [];
+          let cursor: number | undefined;
+          do {
+            const page = await applications.list(userId, { ...filters, sort, cursor });
+            seen.push(...companies(page.items));
+            cursor = page.nextCursor ?? undefined;
+            if (cursor) await leave?.(cursor);
+          } while (cursor !== undefined);
+          return seen;
+        }
+
+        it('orders every row, and pages without gaps or repeats', async () => {
+          expect(companies((await applications.list(userId, { sort })).items)).toEqual(ORDER);
+          expect(await allPages({ limit: 2 })).toEqual(ORDER);
+          // One a page: every row is a boundary once.
+          expect(await allPages({ limit: 1 })).toEqual(ORDER);
+        });
+
+        it('pages on when each cursor row has left the filter', async () => {
+          await prisma.vacancy.updateMany({ where: { userId }, data: { title: 'Listed' } });
+          const left = (id: number) =>
+            prisma.vacancy.update({ where: { id }, data: { title: 'Left' } });
+          expect(await allPages({ title: 'Listed', limit: 2 }, left)).toEqual(ORDER);
+        });
+      });
+
+      it('is the last move first without a sort', async () => {
+        const { items } = await applications.list(userId);
+        expect(items).toEqual((await applications.list(userId, { sort: 'newest' })).items);
+      });
+
+      it('pages on from a cursor row that has left the date range', async () => {
+        const filters = { movedFrom: at(2), minScore: 0, sort: 'highestScore', limit: 2 } as const;
+        const first = await applications.list(userId, filters);
+        expect(companies(first.items)).toEqual(['B', 'C']);
+
+        await prisma.vacancy.update({
+          where: { id: first.items[1].id },
+          data: { statusChangedAt: at(1) },
+        });
+
+        const next = await applications.list(userId, {
+          ...filters,
+          cursor: first.nextCursor ?? undefined,
+        });
+        expect(companies(next.items)).toEqual(['A', 'D']);
+        expect(next.total).toBe(3);
+      });
+
+      const listed = async (filters: ListApplicationsFilters) =>
+        companies((await applications.list(userId, filters)).items).sort();
+
+      it('filters by any of several recommendations', async () => {
+        expect(await listed({ recommendation: ['SKIP'] })).toEqual(['D']);
+        expect(await listed({ recommendation: ['SKIP', 'APPLY'] })).toEqual(['A', 'B', 'D']);
+        expect(await listed({ recommendation: [] })).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+      });
+
+      it('filters by score, both ends included, never an unscored one', async () => {
+        expect(await listed({ minScore: 0 })).toEqual(['A', 'B', 'C', 'D']);
+        expect(await listed({ minScore: 70 })).toEqual(['A', 'B', 'C']);
+        expect(await listed({ maxScore: 70 })).toEqual(['A', 'C', 'D']);
+        expect(await listed({ minScore: 21, maxScore: 89 })).toEqual(['A', 'C']);
+      });
+
+      it('filters by the last move: from is included, to is not', async () => {
+        expect(await listed({ movedFrom: at(3), movedTo: at(5) })).toEqual(['B', 'C', 'D', 'F']);
+        expect(await listed({ movedFrom: at(4) })).toEqual(['A', 'F']);
+        expect(await listed({ movedTo: at(3) })).toEqual(['E']);
+      });
+
+      it('ANDs state with the other filters, the date range included', async () => {
+        const old = (company: string, day: number) =>
+          prisma.vacancy.updateMany({
+            where: { userId, company },
+            data: { statusChangedAt: new Date(Date.UTC(2000, 0, day)) },
+          });
+        await old('A', 1);
+        await old('D', 2);
+        await old('B', 2); // REJECTED: closed, never timed out.
+
+        expect(await listed({ state: 'timedOut' })).toEqual(['A', 'D']);
+        expect(await listed({ state: 'timedOut', minScore: 50 })).toEqual(['A']);
+        expect(await listed({ state: 'timedOut', recommendation: ['SKIP'] })).toEqual(['D']);
+        expect(
+          await listed({ state: 'timedOut', movedFrom: new Date(Date.UTC(2000, 0, 2)) }),
+        ).toEqual(['D']);
+        expect(await listed({ state: 'active', movedTo: at(1) })).toEqual([]);
+        expect(await listed({ state: 'active', status: ['INTERVIEW', 'REJECTED'] })).toEqual(['C']);
       });
     });
   });

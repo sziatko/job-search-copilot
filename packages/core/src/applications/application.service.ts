@@ -1,7 +1,7 @@
 import type { CommentSource, Prisma, VacancyStatus } from '@prisma/client';
 import { forUser, orNotFound, type Unscoped, type UserDb, type UserTx } from '../db/for-user';
 import { textFilters } from '../db/like';
-import { cursorArgs, toCursorPage } from '../db/paging';
+import { cursorArgs, keepCursorRow, toCursorPage } from '../db/paging';
 import { getPrisma } from '../db/prisma-client';
 import { ALL_COMMENTS } from '../domain/comments';
 import { companyMatchCounts, sameCompanyNames } from '../domain/company';
@@ -24,6 +24,7 @@ import { VACANCY_TAGS, withTags } from '../domain/tags';
 import { applyUrlKey, normalizeApplyUrl } from '../domain/url';
 import type {
   ApplicationListItem,
+  ApplicationSort,
   ListApplicationsFilters,
   ListApplicationsResult,
   RecordApplicationInput,
@@ -62,6 +63,20 @@ type ApplicationRow = Prisma.VacancyGetPayload<{ select: typeof APPLICATION_SELE
 type Db = UserDb | UserTx;
 
 const PIPELINE: VacancyStatus[] = [...PIPELINE_STATUSES];
+
+/** Each sort ends on `id`, so the order is total — Prisma's cursor needs that (ADR-0030):
+ * rows can share one `statusChangedAt`. */
+const ORDER_BY = {
+  // The last move first — a fresh application tops the list; a comment or an edit does
+  // not reorder.
+  newest: [{ statusChangedAt: 'desc' }, { id: 'desc' }],
+  oldest: [{ statusChangedAt: 'asc' }, { id: 'asc' }],
+  // Postgres puts NULL first on `desc`, last on `asc`.
+  highestScore: [{ matchScore: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+  lowestScore: [{ matchScore: 'asc' }, { id: 'desc' }],
+  statusAsc: [{ status: 'asc' }, { id: 'desc' }],
+  statusDesc: [{ status: 'desc' }, { id: 'desc' }],
+} satisfies Record<ApplicationSort, Prisma.VacancyOrderByWithRelationInput[]>;
 
 /** `now` is the timeout clock's; a list passes the one its `where` used. */
 function flatten({ statusChanges, ...row }: ApplicationRow, now = new Date()): ApplicationListItem {
@@ -148,7 +163,14 @@ export class ApplicationService {
     }
 
     const where: Prisma.VacancyWhereInput = {
-      status: { in: filters.status ? [filters.status] : PIPELINE },
+      status: { in: filters.status?.length ? filters.status : PIPELINE },
+      ...(filters.recommendation?.length && { recommendation: { in: filters.recommendation } }),
+      ...((filters.minScore !== undefined || filters.maxScore !== undefined) && {
+        matchScore: { gte: filters.minScore, lte: filters.maxScore },
+      }),
+      ...((filters.movedFrom || filters.movedTo) && {
+        statusChangedAt: { gte: filters.movedFrom, lt: filters.movedTo },
+      }),
       ...(filters.applyUrl !== undefined && { applyUrl: applyUrlKey(filters.applyUrl) }),
       ...(vacancyFilters.length > 0 && { AND: vacancyFilters }),
     };
@@ -158,11 +180,8 @@ export class ApplicationService {
 
     const [rows, total] = await Promise.all([
       db.vacancy.findMany({
-        where,
-        // The last move first — a fresh application tops the list; a comment or an
-        // edit does not reorder. `statusChangedAt` alone is not a total order (rows
-        // can share one date), and Prisma's cursor needs one, so `id` breaks it (ADR-0030).
-        orderBy: [{ statusChangedAt: 'desc' }, { id: 'desc' }],
+        where: keepCursorRow(where, cursor),
+        orderBy: ORDER_BY[filters.sort ?? 'newest'],
         ...cursorArgs(cursor, limit),
         select: APPLICATION_SELECT,
       }),

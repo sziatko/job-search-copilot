@@ -3,6 +3,7 @@ export { CommentSource, Recommendation, TagTone, VacancyStatus } from '@prisma/c
 export { ApplicationService } from './applications/application.service';
 export type {
   ApplicationListItem,
+  ApplicationSort,
   ApplicationState,
   ListApplicationsFilters,
   ListApplicationsResult,
@@ -11,7 +12,7 @@ export type {
   RecordApplicationInput,
   UpdateApplicationInput,
 } from './applications/application.types';
-export { APPLICATION_STATES } from './applications/application.types';
+export { APPLICATION_SORTS, APPLICATION_STATES } from './applications/application.types';
 export { verifyApiKey } from './auth/api-key';
 export type { Auth, AuthConfig } from './auth/create-auth';
 export { createAuth } from './auth/create-auth';

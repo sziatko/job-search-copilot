@@ -18,12 +18,11 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  isISO8601,
-  isRFC3339,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { queryInstant, queryList, queryNumber } from '../../common/query-params';
 import { IsRowId } from '../../common/row-id';
 
 // One page holds every match of a full `applyUrl` batch: the extension never pages.
@@ -34,22 +33,6 @@ function queryBoolean(value: unknown): unknown {
   if (value === 'true') return true;
   if (value === 'false') return false;
   return value;
-}
-
-/** `A,B` as a list; a repeated `?x=A&x=B` gives the same one. */
-function queryList(value: unknown): unknown {
-  return value == null ? value : String(value).split(',');
-}
-
-/** A number; a blank string stays one for `@IsInt` to refuse, as `Number('')` is 0. */
-function queryNumber(value: unknown): unknown {
-  return String(value).trim() === '' ? value : Number(value);
-}
-
-/** An instant with its zone (`…Z`, `…+02:00`) as a Date; anything else, a bare day
- * included, is left for `@IsDate` to refuse. `strict` refuses 31 February. */
-function queryInstant(value: unknown): unknown {
-  return isRFC3339(value) && isISO8601(value, { strict: true }) ? new Date(String(value)) : value;
 }
 
 export class ListVacanciesQueryDto {

@@ -1,7 +1,7 @@
 import 'reflect-metadata';
-import { getPrisma, type SaveVacancyInput } from '@job-search-copilot/core';
+import { APPLICATION_SORTS, getPrisma, type SaveVacancyInput } from '@job-search-copilot/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type Api,
   analysedVacancy,
@@ -185,6 +185,66 @@ describe('Applications (e2e)', () => {
       await api.get('/api/v1/applications?limit=1000').expect(400);
       await api.get('/api/v1/applications?status=DECLINED').expect(400);
       await api.get('/api/v1/applications?state=TIMEOUT').expect(400);
+    });
+
+    it('takes every sort of its own; 400s on any other', async () => {
+      for (const sort of APPLICATION_SORTS) {
+        await api.get(`/api/v1/applications?sort=${sort}`).expect(200);
+      }
+      // A sort of /vacancies only: this table has no recommendation column.
+      await api.get('/api/v1/applications?sort=recommended').expect(400);
+    });
+
+    describe('?status= lists, ?recommendation=, the score and last-move ranges', () => {
+      const companies = async (query: string) => {
+        const { body } = await api.get(`/api/v1/applications?sort=oldest&${query}`).expect(200);
+        return body.items.map((item: { company: string }) => item.company);
+      };
+
+      beforeEach(async () => {
+        for (const [company, status, recommendation, matchScore, statusChangedAt] of [
+          ['Low', 'APPLIED', 'SKIP', 30, '2026-09-01T10:00:00.000Z'],
+          ['Mid', 'INTERVIEW', 'APPLY_WITH_CAVEATS', 60, '2026-09-02T10:00:00.000Z'],
+          ['High', 'REJECTED', 'APPLY', 90, '2026-09-03T10:00:00.000Z'],
+        ] as const) {
+          const id = await seedVacancy({
+            company,
+            recommendation,
+            matchScore,
+            applyUrl: `https://example.com/f/${company}`,
+          });
+          await apply(id, { status });
+          await prisma.vacancy.update({ where: { id }, data: { statusChangedAt } });
+        }
+      });
+
+      it('filters by one value, or any of a comma-separated list', async () => {
+        expect(await companies('status=INTERVIEW')).toEqual(['Mid']);
+        expect(await companies('status=APPLIED,REJECTED')).toEqual(['Low', 'High']);
+        expect(await companies('recommendation=SKIP')).toEqual(['Low']);
+        expect(await companies('recommendation=SKIP,APPLY')).toEqual(['Low', 'High']);
+      });
+
+      it('filters by the score and date bounds, beside state', async () => {
+        expect(await companies('minScore=60')).toEqual(['Mid', 'High']);
+        expect(await companies('minScore=30&maxScore=60')).toEqual(['Low', 'Mid']);
+        expect(await companies('movedFrom=2026-09-02T10:00:00.000Z')).toEqual(['Mid', 'High']);
+        expect(await companies('movedTo=2026-09-02T10:00:00.000Z')).toEqual(['Low']);
+        expect(await companies('state=timedOut&minScore=60')).toEqual(['Mid']);
+      });
+
+      it.each([
+        'status=',
+        'status=APPLIED,DECLINED',
+        'recommendation=SKIP,MAYBE',
+        'minScore=',
+        'minScore=-1',
+        'maxScore=101',
+        'movedFrom=2026-09-02',
+        'movedTo=',
+      ])('400 on ?%s', async (query) => {
+        await api.get(`/api/v1/applications?${query}`).expect(400);
+      });
     });
   });
 
