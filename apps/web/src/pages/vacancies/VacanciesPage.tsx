@@ -7,7 +7,7 @@ import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal'
 import { SearchModal } from '@/components/vacancies/SearchModal';
 import { VacancyRowDialogs } from '@/components/vacancies/VacancyRowDialogs';
 import { VacancyTable } from '@/components/vacancies/VacancyTable';
-import { STATUS_CONTEXT } from '@/lib/vacancies/types';
+import { STATUS_CONTEXT, vacancySortSchema } from '@/lib/vacancies/types';
 import { StatusFilterSelect } from './components/StatusFilterSelect';
 import { useVacancies } from './useVacancies';
 
@@ -27,7 +27,7 @@ function TableOrState({
 }
 
 export function VacanciesPage() {
-  const { statusFilter, setStatusFilter, ...rows } = useVacancies();
+  const { statusFilter, setStatusFilter, sort, ...rows } = useVacancies();
   const { loading, loadError, total, items } = rows;
 
   // Which company's history is open, if any — and which of its rows was clicked,
@@ -61,7 +61,9 @@ export function VacanciesPage() {
             loading={loading}
             items={items}
             onEndReached={rows.loadMore}
-            filterKey={statusFilter}
+            filterKey={`${statusFilter} ${sort.current}`}
+            sort={sort}
+            sorts={vacancySortSchema.options}
             savingIds={rows.savingIds}
             rowErrors={rows.rowErrors}
             onActionChange={rows.requestActionChange}

@@ -39,6 +39,7 @@ function renderVacancies(path = '/vacancies') {
   });
   return {
     client,
+    router,
     ...render(
       createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
     ),
@@ -466,6 +467,115 @@ describe('VacanciesPage / useVacancies', () => {
     );
   });
 
+  describe('sorting by the headers', () => {
+    const sortable = () => [
+      vacancy({ id: 1, company: 'Low Co', matchScore: 60, createdAt: daysAgo(1) }),
+      vacancy({ id: 2, company: 'High Co', matchScore: 95, createdAt: daysAgo(3) }),
+      vacancy({
+        id: 3,
+        company: 'Caveats Co',
+        matchScore: 70,
+        recommendation: 'APPLY_WITH_CAVEATS',
+        createdAt: daysAgo(2),
+      }),
+      vacancy({
+        id: 4,
+        company: 'Blank Co',
+        matchScore: null,
+        recommendation: null,
+        createdAt: daysAgo(4),
+      }),
+    ];
+    const sorted = () =>
+      screen
+        .getAllByRole('columnheader')
+        .filter((th) => th.hasAttribute('aria-sort'))
+        .map((th) => [th.textContent, th.getAttribute('aria-sort')]);
+
+    it('asks the server, keeps the order in the URL, and drops the default from it', async () => {
+      const sorts: (string | null)[] = [];
+      mswServer.events.on('request:start', ({ request }) => {
+        const url = new URL(request.url);
+        if (url.pathname.endsWith('/vacancies')) sorts.push(url.searchParams.get('sort'));
+      });
+      mswServer.use(...buildHandlers(sortable()));
+      const { router } = renderVacancies();
+      await screen.findByText('Low Co');
+      expect(sorted()).toEqual([['Rec.', 'descending']]);
+      expect(companyOrder()).toEqual(['High Co', 'Low Co', 'Caveats Co', 'Blank Co']);
+
+      const user = userEvent.setup();
+      const click = (name: string) => user.click(screen.getByRole('button', { name }));
+      const search = () => router.state.location.search;
+
+      await click('Score');
+      await waitFor(() =>
+        expect(companyOrder()).toEqual(['High Co', 'Caveats Co', 'Low Co', 'Blank Co']),
+      );
+      expect(sorted()).toEqual([['Score', 'descending']]);
+      expect(search()).toEqual({ sort: 'highestScore' });
+
+      await click('Score');
+      await waitFor(() =>
+        expect(companyOrder()).toEqual(['Low Co', 'Caveats Co', 'High Co', 'Blank Co']),
+      );
+      expect(sorted()).toEqual([['Score', 'ascending']]);
+      expect(search()).toEqual({ sort: 'lowestScore' });
+
+      await click('Score');
+      await waitFor(() => expect(search()).toEqual({}));
+      expect(sorted()).toEqual([['Rec.', 'descending']]);
+
+      await click('Added');
+      await waitFor(() =>
+        expect(companyOrder()).toEqual(['Low Co', 'Caveats Co', 'High Co', 'Blank Co']),
+      );
+      // Distinct: the third click may be answered from the cache, with a refetch behind it.
+      expect([...new Set(sorts)]).toEqual(['recommended', 'highestScore', 'lowestScore', 'newest']);
+    });
+
+    it('takes the order from the URL, and a filter change keeps it', async () => {
+      mswServer.use(...buildHandlers(sortable()));
+      const { router } = renderVacancies('/vacancies?sort=oldest');
+      await screen.findByText('Low Co');
+      expect(companyOrder()).toEqual(['Blank Co', 'High Co', 'Caveats Co', 'Low Co']);
+      expect(sorted()).toEqual([['Added', 'ascending']]);
+
+      await userEvent.setup().selectOptions(screen.getByLabelText('Status'), 'ALL');
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({ status: 'ALL', sort: 'oldest' }),
+      );
+    });
+
+    it('falls back to the default on a junk ?sort=', async () => {
+      mswServer.use(...buildHandlers(sortable()));
+      renderVacancies('/vacancies?sort=BOGUS');
+      await screen.findByText('Low Co');
+      expect(sorted()).toEqual([['Rec.', 'descending']]);
+    });
+
+    it('keeps a row in its place while its status is written under a sort by score', async () => {
+      const patch = gate();
+      mswServer.use(...buildHandlers(sortable()));
+      mswServer.use(
+        http.patch('http://localhost:3000/api/v1/vacancies/:id/status', async () => {
+          await patch.held;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderVacancies('/vacancies?status=ALL&sort=highestScore');
+      await screen.findByText('Low Co');
+
+      await userEvent
+        .setup()
+        .click(rowOf('Low Co').getByRole('button', { name: 'Mark unavailable' }));
+
+      expect(await rowOf('Low Co').findByText('Unavailable')).toBeInTheDocument();
+      expect(companyOrder()).toEqual(['High Co', 'Caveats Co', 'Low Co', 'Blank Co']);
+      patch.release();
+    });
+  });
+
   it("sends the status filter to the server, All as the page's statuses", async () => {
     const lists: URLSearchParams[] = [];
     const onRequest = ({ request }: { request: Request }) => {
@@ -550,8 +660,11 @@ describe('VacanciesPage / useVacancies', () => {
     await saveForLater(user, 'Co 1');
 
     const secondPage = () =>
-      client.getQueryData<InfiniteData<{ items: VacancyListItem[] }>>(['vacancies', 'NOT_REVIEWED'])
-        ?.pages[1].items;
+      client.getQueryData<InfiniteData<{ items: VacancyListItem[] }>>([
+        'vacancies',
+        'NOT_REVIEWED',
+        'recommended',
+      ])?.pages[1].items;
     await waitFor(() =>
       expect(secondPage()?.find((item) => item.id === 1)?.status).toBe('SAVED_FOR_LATER'),
     );
@@ -1012,7 +1125,7 @@ describe('VacanciesPage / useVacancies', () => {
     await waitFor(() => expect(gate.state.started).toBe(1));
     // Inside the window: the filter just picked has no cache entry, and the rows on
     // screen are the *older* filter's page, held by `keepPreviousData`.
-    expect(client.getQueryData(['vacancies', 'ALL'])).toBeUndefined();
+    expect(client.getQueryData(['vacancies', 'ALL', 'recommended'])).toBeUndefined();
 
     await saveForLater(user, 'Acme');
 
@@ -1022,9 +1135,11 @@ describe('VacanciesPage / useVacancies', () => {
     // freezes the placeholder to the result it first produced and never re-reads the
     // entry underneath (see the comment in useVacancies.ts).
     await waitFor(() =>
-      expect(cachedStatus(client, ['vacancies', 'NOT_REVIEWED'])).toBe('SAVED_FOR_LATER'),
+      expect(cachedStatus(client, ['vacancies', 'NOT_REVIEWED', 'recommended'])).toBe(
+        'SAVED_FOR_LATER',
+      ),
     );
-    expect(client.getQueryData(['vacancies', 'ALL'])).toBeUndefined();
+    expect(client.getQueryData(['vacancies', 'ALL', 'recommended'])).toBeUndefined();
     // …and the frozen page is still what is on screen, unchanged.
     expect(rowOf('Acme').getByText('Not reviewed')).toBeInTheDocument();
 
@@ -1063,14 +1178,14 @@ describe('VacanciesPage / useVacancies', () => {
     // Mid-flight: the optimistic write is *in* the cached page, which is what makes
     // the rollback below a real rollback rather than a no-op on an untouched entry.
     await waitFor(() => expect(patchState.started).toBe(1));
-    const cached = () => cachedStatus(client, ['vacancies', 'NOT_REVIEWED']);
+    const cached = () => cachedStatus(client, ['vacancies', 'NOT_REVIEWED', 'recommended']);
     expect(cached()).toBe('SAVED_FOR_LATER');
 
     // Now let it fail: the row says so, and the page it wrote is back to what it held.
     patch.release();
     await screen.findByText(/Failed to update vacancy 1/);
     expect(cached()).toBe('NOT_REVIEWED');
-    expect(client.getQueryData(['vacancies', 'ALL'])).toBeUndefined();
+    expect(client.getQueryData(['vacancies', 'ALL', 'recommended'])).toBeUndefined();
 
     list.state.release();
   });

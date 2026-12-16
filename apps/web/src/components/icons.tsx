@@ -252,3 +252,17 @@ export function IconExternal(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** A table's order: the chevron of its direction, both while the column is not the one sorted. */
+export function IconSort({
+  direction,
+  ...props
+}: SVGProps<SVGSVGElement> & { direction?: 'ascending' | 'descending' }) {
+  return (
+    <Icon {...props}>
+      {direction === 'ascending' && <path d="m6 15 6-6 6 6" />}
+      {direction === 'descending' && <path d="m6 9 6 6 6-6" />}
+      {!direction && <path d="m7 9 5-5 5 5M7 15l5 5 5-5" />}
+    </Icon>
+  );
+}

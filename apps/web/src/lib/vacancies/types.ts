@@ -97,6 +97,21 @@ export const statusFilterSchema = z.enum([...STATUS_CONTEXT.vacancies.options, S
 export type StatusFilterValue = z.infer<typeof statusFilterSchema>;
 export const statusFilterValues = statusFilterSchema.options;
 
+/** The list's orders: `GET /vacancies`' `sort`, and the page's `?sort=`. */
+export const vacancySortSchema = z.enum([
+  'newest',
+  'oldest',
+  'recommended',
+  'leastRecommended',
+  'highestScore',
+  'lowestScore',
+  'statusAsc',
+  'statusDesc',
+]);
+export type VacancySort = z.infer<typeof vacancySortSchema>;
+/** Named access to the values, e.g. `VACANCY_SORT.newest`. */
+export const VACANCY_SORT = vacancySortSchema.enum;
+
 export const vacancyListItemSchema = z.object({
   id: z.number(),
   createdAt: z.string(),

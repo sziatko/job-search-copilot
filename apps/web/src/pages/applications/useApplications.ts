@@ -1,12 +1,15 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useMemo } from 'react';
+import type { TableSort } from '@/components/ui/Table';
 import { listApplicationsPage } from '@/lib/applications/api';
-import type {
-  ApplicationListItem,
-  ApplicationStatus,
-  ApplicationStatusFilter,
-  UpdateApplicationInput,
+import {
+  APPLICATION_SORT,
+  type ApplicationListItem,
+  type ApplicationSort,
+  type ApplicationStatus,
+  type ApplicationStatusFilter,
+  type UpdateApplicationInput,
 } from '@/lib/applications/types';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import { fetchStats } from '@/lib/stats/api';
@@ -40,12 +43,20 @@ export function useApplications() {
     });
   };
 
-  // The server filters, counts and pages (ADR-0030); a new filter is a new key, so a
-  // new list from its first page. Writes below go through the prefix. Search is the
+  const initialSort = APPLICATION_SORT.newest;
+  const currentSort = search.sort ?? initialSort;
+  const sort: TableSort<ApplicationSort> = {
+    current: currentSort,
+    initial: initialSort,
+    onChange: (next) => void navigate({ search: (prev) => ({ ...prev, sort: next }) }),
+  };
+
+  // The server filters, sorts, counts and pages (ADR-0030); a new filter or order is a
+  // new key, so a new list from its first page. Writes below go through the prefix. Search is the
   // search modal's, never this table's.
   const { query, items, total, loadMore } = useInfiniteList(
-    queryKeys.applications(statusFilter),
-    (cursor) => listApplicationsPage({ filter: statusFilter, cursor }),
+    queryKeys.applications(statusFilter, currentSort),
+    (cursor) => listApplicationsPage({ filter: statusFilter, sort: currentSort, cursor }),
   );
   const loading = query.isPending;
   const loadError = query.error ? query.error.message : null;
@@ -58,16 +69,19 @@ export function useApplications() {
     queryKeys.applications(),
   );
 
-  // The server's order — the last move first, `id` breaking a tie — kept here so an
-  // optimistic move jumps to the top before the refetch lands.
+  // Under `newest`, the server's order — the last move first, `id` breaking a tie — kept
+  // here so an optimistic move jumps to the top before the refetch lands. Under any other
+  // order the row waits in its place for the refetch.
   const visibleItems = useMemo(
     () =>
-      [...items].sort(
-        (a, b) =>
-          new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime() ||
-          b.id - a.id,
-      ),
-    [items],
+      currentSort === APPLICATION_SORT.newest
+        ? [...items].sort(
+            (a, b) =>
+              new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime() ||
+              b.id - a.id,
+          )
+        : items,
+    [items, currentSort],
   );
 
   const statusMutation = useMutation({
@@ -147,6 +161,7 @@ export function useApplications() {
     rowErrors,
     statusFilter,
     setStatusFilter,
+    sort,
     writeTags: tagMutation.mutate,
     changeStatus: ({ id, title, company }: RowRef, status: ApplicationStatus) =>
       statusMutation.mutate({ id, title, company, status }),

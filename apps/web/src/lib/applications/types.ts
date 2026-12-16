@@ -12,6 +12,7 @@ import {
   type VacancyComment,
   type VacancyStatus,
   vacancyCommentSchema,
+  vacancySortSchema,
 } from '@/lib/vacancies/types';
 
 /** The pipeline: the statuses /applications shows — its context. */
@@ -44,6 +45,13 @@ export const applicationStatusFilterSchema = z.enum([
   ...extraFilterValues,
   ...applicationStatusSchema.options,
 ]);
+
+/** `GET /applications`' `sort`, and the page's `?sort=`: /vacancies' orders but the
+ * recommendation's. `newest` and `oldest` go by the last status move here. */
+export const applicationSortSchema = vacancySortSchema.exclude(['recommended', 'leastRecommended']);
+export type ApplicationSort = z.infer<typeof applicationSortSchema>;
+/** Named access to the values, e.g. `APPLICATION_SORT.newest`. */
+export const APPLICATION_SORT = applicationSortSchema.enum;
 
 // One comment schema for both views of a vacancy — it lives with the vacancy's (this
 // file imports that one, never the reverse).

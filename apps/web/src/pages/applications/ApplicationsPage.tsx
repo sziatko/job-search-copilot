@@ -26,6 +26,7 @@ export function ApplicationsPage() {
     rowErrors,
     statusFilter,
     setStatusFilter,
+    sort,
     changeStatus,
     editApplication,
     writeTags,
@@ -75,7 +76,8 @@ export function ApplicationsPage() {
             onAddTag={setAddingTag}
             onRemoveTag={(id, remove) => writeTags({ id, remove })}
             onEndReached={loadMore}
-            filterKey={statusFilter}
+            filterKey={`${statusFilter} ${sort.current}`}
+            sort={sort}
             emptyMessage={emptyMessage}
           />
         )}

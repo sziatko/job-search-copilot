@@ -110,7 +110,7 @@ describe('InboxPage', () => {
     }
     expect(rowOf('Queued Co').getByText('New')).toBeInTheDocument();
     expect(screen.getByText('Showing 1 of 1')).toBeInTheDocument();
-    expect(queries).toEqual([{ limit: '100', status: 'NEW', hasText: 'true' }]);
+    expect(queries).toEqual([{ limit: '100', status: 'NEW', hasText: 'true', sort: 'newest' }]);
   });
 
   it('switches to No text and Filtered out, keeping the tab in the URL', async () => {
@@ -133,8 +133,8 @@ describe('InboxPage', () => {
     expect(router.state.location.search).toEqual({ tab: 'filtered-out' });
 
     expect(queries.slice(1)).toEqual([
-      { limit: '100', status: 'NEW', hasText: 'false' },
-      { limit: '100', status: 'FILTERED_OUT' },
+      { limit: '100', status: 'NEW', hasText: 'false', sort: 'newest' },
+      { limit: '100', status: 'FILTERED_OUT', sort: 'newest' },
     ]);
   });
 
@@ -147,6 +147,68 @@ describe('InboxPage', () => {
   it('falls back to the Queue on a junk ?tab=', async () => {
     renderInbox(inbox(), '/inbox?tab=BOGUS');
     expect(await screen.findByText('Queued Co')).toBeInTheDocument();
+  });
+
+  describe('sorting by the headers', () => {
+    const table = () => within(screen.getByRole('table'));
+    const sortable = () =>
+      ['Added', 'Score', 'Rec.', 'Status'].filter((name) =>
+        table().queryByRole('button', { name }),
+      );
+    const tab = (name: string) => screen.getByRole('button', { name });
+
+    it('offers Added in every tab, Score and Rec. in Filtered out only', async () => {
+      const router = renderInbox(inbox());
+      await screen.findByText('Queued Co');
+      const user = userEvent.setup();
+      expect(sortable()).toEqual(['Added']);
+      expect(table().getByRole('columnheader', { name: 'Added' })).toHaveAttribute(
+        'aria-sort',
+        'descending',
+      );
+
+      await user.click(tab('No text'));
+      await screen.findByText('Textless Co');
+      expect(sortable()).toEqual(['Added']);
+
+      await user.click(tab('Filtered out'));
+      await screen.findByText('Mine Co');
+      expect(sortable()).toEqual(['Added', 'Score', 'Rec.']);
+
+      await user.click(table().getByRole('button', { name: 'Score' }));
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({ tab: 'filtered-out', sort: 'highestScore' }),
+      );
+    });
+
+    it('a tab switch keeps an order the new tab offers, and drops another', async () => {
+      const router = renderInbox(inbox(), '/inbox?sort=oldest');
+      await screen.findByText('Queued Co');
+      const user = userEvent.setup();
+
+      await user.click(tab('Filtered out'));
+      await screen.findByText('Mine Co');
+      expect(router.state.location.search).toEqual({ tab: 'filtered-out', sort: 'oldest' });
+
+      await user.click(table().getByRole('button', { name: 'Rec.' }));
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({ tab: 'filtered-out', sort: 'recommended' }),
+      );
+      await user.click(tab('Queue'));
+      await screen.findByText('Queued Co');
+      expect(router.state.location.search).toEqual({});
+    });
+
+    it('ignores an order the URL names and the tab does not offer', async () => {
+      const queries = recordListQueries();
+      renderInbox(inbox(), '/inbox?sort=highestScore');
+      await screen.findByText('Queued Co');
+      expect(queries.map((query) => query.sort)).toEqual(['newest']);
+      expect(table().getByRole('columnheader', { name: 'Added' })).toHaveAttribute(
+        'aria-sort',
+        'descending',
+      );
+    });
   });
 
   it('says so when a tab is empty', async () => {

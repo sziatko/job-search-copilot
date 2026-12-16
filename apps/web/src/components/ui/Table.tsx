@@ -1,15 +1,48 @@
 import { type ReactNode, useRef } from 'react';
+import { IconSort } from '../icons';
 import { useVirtualRows } from '../useVirtualRows';
 import { Skeleton } from './Skeleton';
 
-/** One column: its header, its width, and what its cell shows for a row. */
-export interface Column<T> {
+/** The two orders a column's header switches between. `desc` is the side with the most
+ * first (the newest, the highest score, APPLY), whatever the database calls it. */
+export interface ColumnSort<S extends string> {
+  desc: S;
+  asc: S;
+  /** The first click's side, when it is not `desc`. */
+  first?: 'asc';
+}
+
+/** The order a table is in. */
+export interface TableSort<S extends string> {
+  current: S;
+  /** The page's default, where a column's third click returns. */
+  initial: S;
+  /** `undefined` is the default: it stays out of the page's URL. */
+  onChange: (next: S | undefined) => void;
+}
+
+/** One column: its header, its width, and what its cell shows for a row. `S` is the
+ * table's sort values, for a table that sorts. */
+export interface Column<T, S extends string = never> {
   header: string;
+  /** Makes the header a button; the table then takes a `sort`. */
+  sort?: ColumnSort<S>;
   /** In px, the cell's 32px of padding included. Authoritative in a virtualized table
    * (fixed layout: content wraps rather than widening it), a hint otherwise. The
    * columns without one split what the others leave. */
   width?: number;
   cell: (item: T) => ReactNode;
+}
+
+/** A click on a column: its first side, its other side, then the page's default. */
+function nextSort<S extends string>(
+  { desc, asc, first }: ColumnSort<S>,
+  { current, initial }: TableSort<S>,
+): S | undefined {
+  const [once, twice] = first === 'asc' ? [asc, desc] : [desc, asc];
+  if (current === twice) return undefined;
+  const next = current === once ? twice : once;
+  return next === initial ? undefined : next;
 }
 
 const CELL = 'border-b border-border px-4 py-3 align-top text-body';
@@ -26,13 +59,58 @@ const HEADER =
 // window (the phone's bounce, pull-to-refresh).
 const FILL = 'min-h-80 flex-1 contain-size overscroll-contain scrollbar-gutter-stable';
 
+// `-my-2 py-2`: the button fills the header's height, a bigger target for a finger.
+// `uppercase` again: a browser resets it on a button.
+const SORT_BUTTON =
+  'group -my-2 flex cursor-pointer items-center gap-1 py-2 uppercase hover:text-ink-soft';
+// Where nothing hovers, the icon is the only sign that a column sorts.
+const SORT_HINT =
+  'opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100';
+
+/** A column's header: its name, a button when the column sorts. */
+function HeaderCell<T, S extends string>({
+  column,
+  sort,
+}: {
+  column: Column<T, S>;
+  sort: TableSort<S> | undefined;
+}) {
+  const { header, width, sort: sides } = column;
+  if (!sides || !sort) {
+    return (
+      <th className={HEADER} style={{ width }}>
+        {header}
+      </th>
+    );
+  }
+  let direction: 'ascending' | 'descending' | undefined;
+  if (sort.current === sides.desc) direction = 'descending';
+  if (sort.current === sides.asc) direction = 'ascending';
+  return (
+    <th className={HEADER} style={{ width }} aria-sort={direction}>
+      <button
+        type="button"
+        onClick={() => sort.onChange(nextSort(sides, sort))}
+        className={SORT_BUTTON}
+      >
+        {header}
+        <IconSort
+          direction={direction}
+          className={`size-3 flex-none ${direction ? 'text-ink' : SORT_HINT}`}
+        />
+      </button>
+    </th>
+  );
+}
+
 /**
  * A list of rows under a sticky header: skeleton rows under the real header while the
  * first page loads, `empty` in place of rows, and — `virtual` — only the rows in and
  * near the window in the DOM (`useVirtualRows`), in a box that fills a list page's card.
  */
-export function Table<T extends { id: number }>({
+export function Table<T extends { id: number }, S extends string = never>({
   columns,
+  sort,
   items,
   loading,
   skeletonRows = 8,
@@ -43,7 +121,9 @@ export function Table<T extends { id: number }>({
   currentId,
   className = '',
 }: {
-  columns: readonly Column<T>[];
+  columns: readonly Column<T, S>[];
+  /** For columns with a `sort`. The server sorts: the rows show as they come. */
+  sort?: TableSort<S>;
   items: readonly T[];
   /** The first page is on its way. `items` is empty until then, so `onEndReached`
    * cannot fire over the skeleton. */
@@ -60,7 +140,7 @@ export function Table<T extends { id: number }>({
   virtual?: {
     /** The next page, when the last loaded row enters the window (ADR-0030). */
     onEndReached?: () => void;
-    /** The list's filter: a change scrolls the box back to the top. */
+    /** The list's filter and order: a change scrolls the box back to the top. */
     resetKey: string;
   };
   /** The row to mark and scroll into view — the one whose button opened a dialog. */
@@ -119,9 +199,7 @@ export function Table<T extends { id: number }>({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.header} className={HEADER} style={{ width: column.width }}>
-                {column.header}
-              </th>
+              <HeaderCell key={column.header} column={column} sort={sort} />
             ))}
           </tr>
         </thead>

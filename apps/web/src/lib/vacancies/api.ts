@@ -4,6 +4,7 @@ import {
   type Recommendation,
   type VacancyDetail,
   type VacancyListItem,
+  type VacancySort,
   type VacancyStatus,
   vacancyDetailSchema,
   vacancyPageSchema,
@@ -26,7 +27,7 @@ export async function listVacanciesPage(
      * company modal and the vacancy page's other vacancies. */
     sameCompanyAs?: string;
     /** The server's order (ADR-0030); it defaults to `newest`. */
-    sort?: 'newest' | 'recommended';
+    sort?: VacancySort;
     /** The `id` of the last row loaded; the page starts after it. */
     cursor?: number;
   } = {},

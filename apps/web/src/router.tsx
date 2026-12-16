@@ -1,7 +1,10 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
-import { applicationStatusFilterSchema } from '@/lib/applications/types';
-import { statusFilterSchema as vacancyStatusFilterSchema } from '@/lib/vacancies/types';
+import { applicationSortSchema, applicationStatusFilterSchema } from '@/lib/applications/types';
+import {
+  vacancySortSchema,
+  statusFilterSchema as vacancyStatusFilterSchema,
+} from '@/lib/vacancies/types';
 import { RootLayout } from './components/RootLayout';
 import { authClient } from './lib/auth';
 import type { RouteMeta } from './lib/routeMeta';
@@ -102,11 +105,11 @@ const indexRoute = createRoute({
   staticData: DASHBOARD_META,
 });
 
-// Filters in the URL, so a view is shareable and the back button works. Values arrive
+// Filters and the order in the URL, so a view is shareable and the back button works. Values arrive
 // **JSON-parsed** by the router, and a value `validateSearch` throws on replaces the
 // whole page with "Something went wrong!" (there is no `errorComponent` anywhere in the
-// tree) — for a URL a user can trivially type. So junk falls back to "no filter", the
-// same state an absent value means. An unknown key (a stale `?q=`) is dropped by
+// tree) — for a URL a user can trivially type. So junk falls back to "no filter" or the
+// page's default order, the same state an absent value means. An unknown key (a stale `?q=`) is dropped by
 // `z.object`.
 const statusFilterSchema = applicationStatusFilterSchema.optional().catch(undefined);
 
@@ -115,6 +118,7 @@ const statusFilterSchema = applicationStatusFilterSchema.optional().catch(undefi
 // (`?status=APPLIED`).
 const vacanciesSearchSchema = z.object({
   status: vacancyStatusFilterSchema.optional().catch(undefined),
+  sort: vacancySortSchema.optional().catch(undefined),
 });
 
 const vacanciesRoute = createRoute({
@@ -134,9 +138,11 @@ const vacancyRoute = createRoute({
   staticData: VACANCY_META,
 });
 
-// /inbox's tab; junk falls back to the Queue, as an absent value does.
+// /inbox's tab; junk falls back to the Queue, as an absent value does. The page ignores an
+// order its tab does not offer.
 const inboxSearchSchema = z.object({
   tab: inboxTabSchema.optional().catch(undefined),
+  sort: vacancySortSchema.optional().catch(undefined),
 });
 
 const inboxRoute = createRoute({
@@ -161,10 +167,11 @@ const settingsRoute = createRoute({
   staticData: SETTINGS_META,
 });
 
-// The /applications status filter. Parsed / validated by zod on every navigation —
+// The /applications status filter and order. Parsed / validated by zod on every navigation —
 // see the note above on why it is lenient.
 const applicationsSearchSchema = z.object({
   status: statusFilterSchema,
+  sort: applicationSortSchema.optional().catch(undefined),
 });
 
 const applicationsRoute = createRoute({

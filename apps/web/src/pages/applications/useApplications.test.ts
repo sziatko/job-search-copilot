@@ -74,6 +74,7 @@ function renderApplications(path = '/applications') {
   // the cache, which is not observable through the DOM alone.
   return {
     client,
+    router,
     ...render(
       createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
     ),
@@ -245,6 +246,86 @@ describe('ApplicationsPage / useApplications', () => {
     );
 
     await waitFor(() => expect(companyOrder()).toEqual(['Older Co', 'Newer Co']));
+  });
+
+  it('sorts by Date, Score and Status through the server, the order in the URL', async () => {
+    const sorts: (string | null)[] = [];
+    mswServer.events.on('request:start', ({ request }) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith('/applications')) sorts.push(url.searchParams.get('sort'));
+    });
+    serve([
+      application({ id: 1, company: 'Offer Co', status: 'OFFER', matchScore: 60 }),
+      application({ id: 2, company: 'Applied Co', matchScore: 95, statusChangedAt: daysAgo(3) }),
+      application({
+        id: 3,
+        company: 'Unscored Co',
+        status: 'INTERVIEW',
+        matchScore: null,
+        statusChangedAt: daysAgo(1),
+      }),
+    ]);
+    const { router } = renderApplications();
+    await screen.findByText('Offer Co');
+    const user = userEvent.setup();
+    const header = (name: string) => screen.getByRole('columnheader', { name });
+    const click = (name: string) => user.click(within(header(name)).getByRole('button', { name }));
+    expect(header('Date')).toHaveAttribute('aria-sort', 'descending');
+    expect(companyOrder()).toEqual(['Unscored Co', 'Applied Co', 'Offer Co']);
+
+    await click('Date');
+    await waitFor(() => expect(companyOrder()).toEqual(['Offer Co', 'Applied Co', 'Unscored Co']));
+    expect(header('Date')).toHaveAttribute('aria-sort', 'ascending');
+    expect(router.state.location.search).toEqual({ sort: 'oldest' });
+
+    await click('Score');
+    await waitFor(() => expect(companyOrder()).toEqual(['Applied Co', 'Offer Co', 'Unscored Co']));
+    expect(header('Date')).not.toHaveAttribute('aria-sort');
+
+    // The lifecycle from its start.
+    await click('Status');
+    await waitFor(() => expect(companyOrder()).toEqual(['Applied Co', 'Unscored Co', 'Offer Co']));
+    expect(header('Status')).toHaveAttribute('aria-sort', 'ascending');
+    expect(router.state.location.search).toEqual({ sort: 'statusAsc' });
+
+    expect([...new Set(sorts)]).toEqual(['newest', 'oldest', 'highestScore', 'statusAsc']);
+  });
+
+  it('keeps a moved row in its place under a sort by score', async () => {
+    serve([
+      application({ id: 1, company: 'High Co', matchScore: 90 }),
+      application({ id: 2, company: 'Low Co', matchScore: 60 }),
+    ]);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mswServer.use(
+      http.patch('http://localhost:3000/api/v1/vacancies/:id/status', async () => {
+        await held;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApplications('/applications?sort=highestScore');
+    await screen.findByText('Low Co');
+    const select = () => screen.getByRole('combobox', { name: /^Status of .* at Low Co$/ });
+
+    await userEvent.setup().selectOptions(select(), 'OFFER');
+
+    await waitFor(() => expect(select()).toHaveValue('OFFER'));
+    expect(companyOrder()).toEqual(['High Co', 'Low Co']);
+    release();
+  });
+
+  it('falls back to the last move first on a ?sort= it does not offer', async () => {
+    serve([application({ id: 1, company: 'Acme' })]);
+    // An order of /vacancies, with no column here.
+    renderApplications('/applications?sort=recommended');
+    await screen.findByText('Acme');
+    expect(screen.getByRole('columnheader', { name: 'Date' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
   });
 
   it('filters by status', async () => {

@@ -2,17 +2,23 @@ import { HttpResponse, http } from 'msw';
 import { TIMEOUT_DAYS } from '@/lib/applications/constants';
 import {
   type ApplicationListItem,
+  applicationSortSchema,
   isPipelineStatus,
   type UpdateApplicationInput,
 } from '@/lib/applications/types';
 import type { Stats } from '@/lib/stats/types';
 import { type TagRef, type TagTone, tagKey } from '@/lib/tags/types';
-import type { VacancyDetail, VacancyListItem, VacancyStatus } from '@/lib/vacancies/types';
+import {
+  recommendationSchema,
+  type VacancyDetail,
+  type VacancyListItem,
+  type VacancySort,
+  type VacancyStatus,
+  vacancySortSchema,
+  vacancyStatusSchema,
+} from '@/lib/vacancies/types';
 
 export const API_URL = 'http://localhost:3000/api/v1';
-
-/** The Postgres enum's order, which `sort=recommended` sorts by — unanalysed last. */
-const RECOMMENDATION_RANK = { APPLY: 0, APPLY_WITH_CAVEATS: 1, SKIP: 2, null: 3 } as const;
 
 /** What the list endpoint derives per row, so the fake does too (`vacanciesResolver`),
  * never a fixture. */
@@ -57,6 +63,41 @@ export function fakeVacancy(overrides: Partial<FakeVacancy> = {}): FakeVacancy {
     sentCoverLetter: false,
     ...overrides,
   };
+}
+
+/** The server's orders (ADR-0030): each ends on `id`, and an empty score or recommendation
+ * goes last both ways. `date` is what `newest` goes by. */
+function sortRows(
+  rows: FakeVacancy[],
+  sort: VacancySort,
+  date: 'createdAt' | 'statusChangedAt',
+): FakeVacancy[] {
+  type Key = (row: FakeVacancy) => number | null;
+  const order = (key: Key, sign: 1 | -1) => (a: FakeVacancy, b: FakeVacancy) => {
+    const [x, y] = [key(a), key(b)];
+    if (x === null || y === null) return Number(x === null) - Number(y === null);
+    return sign * (x - y);
+  };
+  const at: Key = (row) => Date.parse(row[date]);
+  const id: Key = (row) => row.id;
+  const score: Key = (row) => row.matchScore;
+  // Both by the enum's order, as Postgres sorts them.
+  const status: Key = (row) => vacancyStatusSchema.options.indexOf(row.status);
+  const recommendation: Key = (row) =>
+    row.recommendation && recommendationSchema.options.indexOf(row.recommendation);
+  const orders = {
+    newest: [order(at, -1), order(id, -1)],
+    oldest: [order(at, 1), order(id, 1)],
+    recommended: [order(recommendation, 1), order(score, -1), order(id, -1)],
+    leastRecommended: [order(recommendation, -1), order(score, -1), order(id, -1)],
+    highestScore: [order(score, -1), order(id, -1)],
+    lowestScore: [order(score, 1), order(id, -1)],
+    statusAsc: [order(status, 1), order(id, -1)],
+    statusDesc: [order(status, -1), order(id, -1)],
+  } satisfies Record<VacancySort, unknown>;
+  return [...rows].sort((a, b) =>
+    orders[sort].reduce((result, compare) => result || compare(a, b), 0),
+  );
 }
 
 /** Core's timeout rule (ADR-0031), which the real endpoint sends as `timedOut`:
@@ -141,15 +182,7 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
     const sameCompanyAs = query.get('sameCompanyAs');
     const hasText = query.get('hasText');
     const cursor = query.get('cursor');
-    // The server's two orders (ADR-0030), each ending on `id`.
-    const byOrder =
-      query.get('sort') === 'recommended'
-        ? (a: FakeVacancy, b: FakeVacancy) =>
-            RECOMMENDATION_RANK[`${a.recommendation}`] -
-              RECOMMENDATION_RANK[`${b.recommendation}`] ||
-            (b.matchScore ?? -1) - (a.matchScore ?? -1) ||
-            b.id - a.id
-        : (a: FakeVacancy, b: FakeVacancy) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
+    const sort = vacancySortSchema.parse(query.get('sort') ?? 'newest');
     const matches = (row: FakeVacancy) =>
       (!statuses || statuses.includes(row.status)) &&
       (!recommendation || row.recommendation === recommendation) &&
@@ -166,7 +199,7 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
     // The cursor is a place in the whole order, not in the filtered rows: a cursor row
     // that has since left the filter still marks where the next page starts, as it
     // does on the server.
-    const sorted = [...rows].sort(byOrder);
+    const sorted = sortRows(rows, sort, 'createdAt');
     const after = cursor
       ? sorted.slice(sorted.findIndex((row) => row.id === Number(cursor)) + 1)
       : sorted;
@@ -352,9 +385,8 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       return new HttpResponse(null, { status: 204 });
     }),
     http.get(`${API_URL}/applications`, ({ request }) => {
-      // The pipeline rows, filtered, sorted and cursor-paged like the real endpoint —
-      // `statusChangedAt desc` with `id desc` as the tiebreaker — so a page that
-      // filtered client-side, or ignored `nextCursor`, would fail rather than pass.
+      // The pipeline rows, filtered, sorted and cursor-paged like the real endpoint, so a
+      // page that filtered client-side, or ignored `nextCursor`, would fail rather than pass.
       const query = new URL(request.url).searchParams;
       const limit = Number(query.get('limit') ?? 50);
       const cursor = query.get('cursor');
@@ -374,11 +406,8 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
           row.company.toLowerCase().includes(search) ||
           row.title.toLowerCase().includes(search) ||
           row.id === Number(search.replace(/^#/, '')));
-      const sorted = [...rows].sort(
-        (a, b) =>
-          new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime() ||
-          b.id - a.id,
-      );
+      const sort = applicationSortSchema.parse(query.get('sort') ?? 'newest');
+      const sorted = sortRows(rows, sort, 'statusChangedAt');
       const after = cursor
         ? sorted.slice(sorted.findIndex((row) => row.id === Number(cursor)) + 1)
         : sorted;

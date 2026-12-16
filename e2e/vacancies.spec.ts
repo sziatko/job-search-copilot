@@ -46,6 +46,59 @@ test('the Status select filters, and the URL keeps it', async ({ page }) => {
   await expect(page.getByText(showing(ofStatus('DECLINED')))).toBeVisible();
 });
 
+test('a header sorts the list, and its icon shows on hover', async ({ page, db }) => {
+  await page.goto('/vacancies');
+  const header = (name: string) => page.getByRole('columnheader', { name });
+  const score = header('Score').getByRole('button');
+  const firstBy = async (matchScore: 'asc' | 'desc') => {
+    const where = { status: 'NOT_REVIEWED' as const };
+    const { id } = await db.vacancy.findFirstOrThrow({
+      where,
+      orderBy: [{ matchScore }, { id: 'desc' }],
+    });
+    return `#${id}`;
+  };
+  const topId = rows(page).getByText(ID).first();
+  await expect(header('Rec.')).toHaveAttribute('aria-sort', 'descending');
+
+  await expect(score.locator('svg')).toHaveCSS('opacity', '0');
+  await score.hover();
+  await expect(score.locator('svg')).toHaveCSS('opacity', '1');
+
+  await score.click();
+  await expect(page).toHaveURL(/\?sort=highestScore$/);
+  await expect(header('Score')).toHaveAttribute('aria-sort', 'descending');
+  await expect(topId).toHaveText(await firstBy('desc'));
+
+  await score.click();
+  await expect(page).toHaveURL(/\?sort=lowestScore$/);
+  await expect(topId).toHaveText(await firstBy('asc'));
+  await score.click();
+  await expect(page).toHaveURL(/\/vacancies$/);
+  await expect(header('Rec.')).toHaveAttribute('aria-sort', 'descending');
+});
+
+test('a sortable header fits its column', async ({ page }) => {
+  for (const path of ['/vacancies', '/inbox?tab=filtered-out', '/applications']) {
+    await page.goto(path);
+    const buttons = page.getByRole('columnheader').getByRole('button');
+    await expect(buttons).not.toHaveCount(0);
+    for (const button of await buttons.all()) {
+      // The cell's content box, its padding left out.
+      const spare = await button.evaluate((el) => {
+        const cell = el.parentElement as HTMLElement;
+        const { paddingLeft, paddingRight } = getComputedStyle(cell);
+        const room =
+          cell.getBoundingClientRect().width -
+          Number.parseFloat(paddingLeft) -
+          Number.parseFloat(paddingRight);
+        return room - el.scrollWidth;
+      });
+      expect(spare, `${path}: ${await button.textContent()}`).toBeGreaterThanOrEqual(0);
+    }
+  }
+});
+
 test('infinite scroll past 100 rows, and a filter change scrolls back up', async ({ page, db }) => {
   // The seed's /vacancies context is under 100 rows: these push Not reviewed past it.
   const extra = 50;
