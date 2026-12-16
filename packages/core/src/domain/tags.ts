@@ -60,6 +60,13 @@ export async function lockVacancies(
   return new Set(rows.map((row) => row.id));
 }
 
+/** A sort comparator by UTF-16 code units — the same order for every caller, unlike a locale's. */
+function byCodeUnits(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
 /**
  * Creates the names not taken yet; returns their keys. A P2002 inside an interactive
  * transaction aborts it, so catching one cannot recover: `skipDuplicates` instead. Sorted
@@ -69,9 +76,7 @@ export async function lockVacancies(
  */
 export async function createTags(db: UserTx, userId: string, names: string[]): Promise<string[]> {
   if (names.length === 0) return [];
-  const tags = names
-    .map(parseTagName)
-    .sort((x, y) => (x.nameKey < y.nameKey ? -1 : x.nameKey > y.nameKey ? 1 : 0));
+  const tags = names.map(parseTagName).sort((x, y) => byCodeUnits(x.nameKey, y.nameKey));
   await db.tag.createMany({
     data: tags.map((tag) => ({ ...tag, userId })),
     skipDuplicates: true,

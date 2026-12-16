@@ -26,8 +26,8 @@ const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
 
 /**
  * Page-level, not `renderHook`: the status filter lives in the route's search
- * params, so `useVacancies` calls `useSearch` and throws without a router above
- * it. Same shape as `renderApplications` in /applications' test.
+ * params, so `useVacancies` reads them through `getRouteApi` and throws without a
+ * router above it. Same shape as `renderApplications` in /applications' test.
  */
 function renderVacancies(path = '/vacancies') {
   const router = createRouter({

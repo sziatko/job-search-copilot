@@ -68,6 +68,8 @@ collectors, which score nothing twice on purpose.
   to the same status. So a vacancy filtered out by hand, then scored `SKIP`, goes to
   `NOT_REVIEWED` when a re-analysis says otherwise; and one scored `APPLY`, declined or
   saved, then set back to `NOT_REVIEWED`, goes to `FILTERED_OUT` when it says `SKIP`.
+- Only the last recommendation is remembered, so a `SKIP` the user overruled, re-analysed
+  as `APPLY` and then as `SKIP` again, goes back to `FILTERED_OUT`.
 - `updatedAt` moves with a re-analysis too; the date of a status move is
   `statusChangedAt`.
 - The `(userId, applyUrl)` unique constraint is the real guard against a second row.

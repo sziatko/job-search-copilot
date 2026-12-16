@@ -8,6 +8,7 @@ import { cursorPageSchema } from '@/lib/api';
 import { tagRefSchema } from '@/lib/tags/types';
 import {
   STATUS_CONTEXT,
+  STATUS_FILTER_ALL,
   type VacancyComment,
   type VacancyStatus,
   vacancyCommentSchema,
@@ -24,7 +25,6 @@ export function isPipelineStatus(status: VacancyStatus): status is ApplicationSt
 // Extra dropdown options — UI only, never sent as a `status`. ACTIVE and TIMEOUT are
 // derived from dates, not stored: the server owns the rule, and api.ts sends them as
 // `state` (ADR-0031).
-export const STATUS_FILTER_ALL = 'ALL' as const;
 export const STATUS_FILTER_ACTIVE = 'ACTIVE' as const;
 export const STATUS_FILTER_TIMEOUT = 'TIMEOUT' as const;
 export type ApplicationStatusFilter =

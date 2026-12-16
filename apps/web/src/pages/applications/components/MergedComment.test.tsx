@@ -35,14 +35,14 @@ describe('MergedComment', () => {
     );
 
     expect(partsOf(container)).toEqual([
-      ['ANALYZER', 'Sep 10: Strong match.'],
-      ['USER', 'Sep 12: My own note'],
-      ['AGENT', 'Sep 14: Recruiter called'],
+      ['ANALYZER', '10 Sept: Strong match.'],
+      ['USER', '12 Sept: My own note'],
+      ['AGENT', '14 Sept: Recruiter called'],
     ]);
     // Collapsed, the parts are joined on one line — so the separator is the only
     // thing marking where one comment stops and the next begins.
     expect(clampedTextOf(container)).toBe(
-      'Sep 10: Strong match. — Sep 12: My own note — Sep 14: Recruiter called',
+      '10 Sept: Strong match. — 12 Sept: My own note — 14 Sept: Recruiter called',
     );
   });
 
@@ -59,7 +59,7 @@ describe('MergedComment', () => {
     );
 
     expect(clampedTextOf(container)).toBe(
-      'Sep 11: My own note — Sep 12: Strong match. — Sep 14: Recruiter called',
+      '11 Sept: My own note — 12 Sept: Strong match. — 14 Sept: Recruiter called',
     );
   });
 
@@ -77,8 +77,8 @@ describe('MergedComment', () => {
       'Stack: 85%',
     ]);
     expect(partsOf(container)).toEqual([
-      ['ANALYZER', 'Sep 10: Stack: 85%'],
-      ['USER', 'Sep 12: **My note**'],
+      ['ANALYZER', '10 Sept: Stack: 85%'],
+      ['USER', '12 Sept: **My note**'],
     ]);
   });
 
@@ -88,7 +88,7 @@ describe('MergedComment', () => {
     );
 
     const part = screen.getByText(/first/i);
-    expect(part.textContent).toBe('Sep 14: First\nSecond');
+    expect(part.textContent).toBe('14 Sept: First\nSecond');
     expect(part.parentElement?.parentElement).toHaveClass('whitespace-pre-line');
   });
 

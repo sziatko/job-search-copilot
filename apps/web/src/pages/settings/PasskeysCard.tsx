@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/Button';
 import { Card, CardHead, CardTitle } from '@/components/ui/Card';
+import { date } from '@/lib/dates';
 import { usePasskeys } from './useSettings';
 
 /**
@@ -30,10 +31,7 @@ export function PasskeysCard() {
               <li key={key.id} className="flex items-center justify-between gap-3">
                 <span>
                   {key.name || 'Passkey'}
-                  <span className="text-ink-muted">
-                    {' '}
-                    · added {new Date(key.createdAt).toLocaleDateString()}
-                  </span>
+                  <span className="text-ink-muted"> · added {date(key.createdAt)}</span>
                 </span>
                 <Button disabled={remove.isPending} onClick={() => remove.mutate(key.id)}>
                   Remove

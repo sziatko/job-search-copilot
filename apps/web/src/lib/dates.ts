@@ -1,3 +1,22 @@
+/** Every date the app shows, in one locale (`en-GB`) — a component never builds its own
+ * `Intl.DateTimeFormat` or calls `toLocaleDateString()`. A string is an API timestamp. */
+const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const DATE = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const DATE_TIME = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** "1 Dec" — a row in a list, where the year is the current one more often than not. */
+export const shortDate = (value: string | Date): string => SHORT_DATE.format(new Date(value));
+/** "01 Dec 2026". */
+export const date = (value: string | Date): string => DATE.format(new Date(value));
+/** "01 Dec 2026, 14:05". */
+export const dateTime = (value: string | Date): string => DATE_TIME.format(new Date(value));
+
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

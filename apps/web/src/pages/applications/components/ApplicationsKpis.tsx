@@ -9,10 +9,10 @@ import {
   type ApplicationStatusFilter,
   applicationStatusSchema,
   STATUS_FILTER_ACTIVE,
-  STATUS_FILTER_ALL,
   STATUS_FILTER_TIMEOUT,
 } from '@/lib/applications/types';
 import { STATUS_TAGS } from '@/lib/vacancies/constants';
+import { STATUS_FILTER_ALL } from '@/lib/vacancies/types';
 
 // Which tiles get a coloured value, in their status's tone.
 const TONED: ApplicationStatus[] = ['OFFER', 'INTERVIEW', 'REJECTED'];

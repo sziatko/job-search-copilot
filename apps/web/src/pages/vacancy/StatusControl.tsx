@@ -8,6 +8,8 @@ import { actionsFor } from '@/components/vacancies/VacancyTable';
 import { isPipelineStatus } from '@/lib/applications/types';
 import { STATUS_LABELS } from '@/lib/vacancies/constants';
 import {
+  type DialogAction,
+  isDialogAction,
   ROW_ACTION,
   type RowAction,
   VACANCY_ACTION,
@@ -35,7 +37,7 @@ export function StatusControl({
   vacancy: VacancyDetail;
   page: ReturnType<typeof useVacancyPage>;
 }) {
-  const [pending, setPending] = useState<'apply' | 'decline' | 'save' | null>(null);
+  const [pending, setPending] = useState<DialogAction | null>(null);
   const { status } = vacancy;
 
   if (isPipelineStatus(status)) {
@@ -49,24 +51,16 @@ export function StatusControl({
   }
 
   function change(next: RowAction) {
-    if (next === VACANCY_ACTION.APPLIED) setPending('apply');
-    else if (next === VACANCY_ACTION.DECLINED) setPending('decline');
-    else if (next === VACANCY_ACTION.SAVED_FOR_LATER) setPending('save');
+    if (isDialogAction(next)) setPending(next);
     else page.moveTriage(next);
   }
 
-  const rowOptions = [status, ...actionsFor(vacancy)].map((value) => ({
-    value,
-    label: STATUS_LABELS[value],
-  }));
-  // An analysed row's buttons are /vacancies actions too: each is listed once.
-  const beforeTriage = rowOptions.filter(({ value }) => !(value in VACANCY_ACTION));
+  // A /vacancies action is in TRIAGE_OPTIONS already: each is listed once.
+  const rowOptions = [status, ...actionsFor(vacancy)]
+    .filter((value) => !(value in VACANCY_ACTION))
+    .map((value) => ({ value, label: STATUS_LABELS[value] }));
   const options: readonly SelectOption<RowAction>[] =
-    status === ROW_ACTION.NEW
-      ? rowOptions
-      : status === ROW_ACTION.FILTERED_OUT
-        ? [...beforeTriage, ...TRIAGE_OPTIONS]
-        : TRIAGE_OPTIONS;
+    status === ROW_ACTION.NEW ? rowOptions : [...rowOptions, ...TRIAGE_OPTIONS];
 
   return (
     <>
@@ -77,7 +71,7 @@ export function StatusControl({
         disabled={page.statusSaving}
         onChange={change}
       />
-      {pending === 'apply' && (
+      {pending === VACANCY_ACTION.APPLIED && (
         <ApplyDialog
           company={vacancy.company}
           title={vacancy.title}
@@ -88,7 +82,7 @@ export function StatusControl({
           }}
         />
       )}
-      {pending === 'decline' && (
+      {pending === VACANCY_ACTION.DECLINED && (
         <ConfirmDialog
           title="Decline this vacancy?"
           description={`${vacancy.title} — ${vacancy.company}`}
@@ -100,7 +94,7 @@ export function StatusControl({
           }}
         />
       )}
-      {pending === 'save' && (
+      {pending === VACANCY_ACTION.SAVED_FOR_LATER && (
         <SaveForLaterDialog
           company={vacancy.company}
           title={vacancy.title}

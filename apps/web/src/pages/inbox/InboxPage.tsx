@@ -1,5 +1,5 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { getRouteApi } from '@tanstack/react-router';
+import { type ReactNode, useState } from 'react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -13,6 +13,8 @@ import { VacancyTable } from '@/components/vacancies/VacancyTable';
 import { listVacanciesPage } from '@/lib/vacancies/api';
 import { STATUS_CONTEXT } from '@/lib/vacancies/types';
 import { useVacancyRows } from '@/lib/vacancies/useVacancyRows';
+
+const route = getRouteApi('/_app/inbox');
 
 /** The inbox's tabs, in the URL as `?tab=` — Queue being the absent value. */
 export const inboxTabSchema = z.enum(['queue', 'no-text', 'filtered-out']);
@@ -51,11 +53,28 @@ const TABS: Record<
 
 const TAB_OPTIONS = inboxTabSchema.options.map((value) => ({ value, label: TABS[value].label }));
 
+/** The table's place: why it failed to load, the tab's empty line, or the table. */
+function TableOrState({
+  loadError,
+  empty,
+  emptyLine,
+  children,
+}: {
+  loadError: string | null;
+  empty: boolean;
+  emptyLine: string;
+  children: ReactNode;
+}) {
+  if (loadError) return <EmptyState>Failed to load the inbox: {loadError}</EmptyState>;
+  if (empty) return <EmptyState>{emptyLine}</EmptyState>;
+  return children;
+}
+
 /** `/inbox` — the vacancies before triage: the analysis queue, the ones still without
  * text, and the ones screened out. Newest first, paged by the server (ADR-0030). */
 export function InboxPage() {
-  const search = useSearch({ from: '/_app/inbox' });
-  const navigate = useNavigate({ from: '/inbox' });
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
   const tab = search.tab ?? INBOX_TAB.queue;
   const { status, hasText, empty } = TABS[tab];
 
@@ -91,11 +110,11 @@ export function InboxPage() {
           </>
         }
       >
-        {loadError ? (
-          <EmptyState>Failed to load the inbox: {loadError}</EmptyState>
-        ) : !loading && items.length === 0 ? (
-          <EmptyState>{empty}</EmptyState>
-        ) : (
+        <TableOrState
+          loadError={loadError}
+          empty={!loading && items.length === 0}
+          emptyLine={empty}
+        >
           <VacancyTable
             loading={loading}
             items={items}
@@ -108,7 +127,7 @@ export function InboxPage() {
             onAddTag={rows.requestAddTag}
             onRemoveTag={rows.removeTag}
           />
-        )}
+        </TableOrState>
       </ListFrame>
 
       {companyHistory && (

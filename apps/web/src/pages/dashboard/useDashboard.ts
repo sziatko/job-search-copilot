@@ -26,7 +26,7 @@ export function useDashboard() {
 
   return {
     loading: stats.isPending || reviewQueue.isPending,
-    loadError: error ? (error instanceof Error ? error.message : String(error)) : null,
+    loadError: error ? error.message : null,
     stats: stats.data,
     /** Of the applied, the share that ever got a response; 0, not NaN, before the first. */
     responseRate: applied > 0 ? Math.round((responded / applied) * 1000) / 10 : 0,
