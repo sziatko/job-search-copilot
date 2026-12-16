@@ -27,6 +27,7 @@ export {
   InvalidIntakeEntryError,
   InvalidRecommendationError,
   InvalidTagsError,
+  NotAnalysedError,
   RateLimitedError,
   SameStatusError,
   TagNameTakenError,

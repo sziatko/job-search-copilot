@@ -104,6 +104,20 @@ const cases: [string, () => Promise<unknown>][] = [
       ),
   ],
   [
+    'VacancyService.reanalyze — an analysed row of A',
+    () =>
+      expect(vacancies.reanalyze(b, [{ id: ids.analysed, ...analysis }])).rejects.toBeInstanceOf(
+        VacancyNotFoundError,
+      ),
+  ],
+  [
+    'VacancyService.reanalyze — a NEW row of A is not found, not "not analysed"',
+    () =>
+      expect(vacancies.reanalyze(b, [{ id: ids.queued, ...analysis }])).rejects.toBeInstanceOf(
+        VacancyNotFoundError,
+      ),
+  ],
+  [
     "VacancyService.save — A's applyUrl creates B's own row",
     async () =>
       expect(await vacancies.save(b, posting(ANALYSED_URL, 'Backend Dev'))).toMatchObject({

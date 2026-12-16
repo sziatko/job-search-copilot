@@ -4,7 +4,7 @@
 
 ## Context
 `applyUrl` is a vacancy's natural key (`@@unique([userId, applyUrl])`) and what
-analyze-once rests on ([ADR-0005](0005-analyze-once.md)). But it is scraped text: one
+analyze-once rests on ([ADR-0046](0046-reanalysis-is-explicit.md)). But it is scraped text: one
 posting reached through two links arrives as two strings —
 
 ```
@@ -75,5 +75,5 @@ Every write path (intake, `save()`, `record()`) and every lookup by url run it.
   discarded analysis.
 
 ## Related
-[ADR-0005](0005-analyze-once.md), [ADR-0027](0027-linkedin-site-rule.md),
+[ADR-0046](0046-reanalysis-is-explicit.md), [ADR-0027](0027-linkedin-site-rule.md),
 `packages/core/src/domain/url.spec.ts`.

@@ -95,9 +95,9 @@ deleted or hidden.
 ### Score breakdown per criterion
 
 Store each part of `matchScore` (technical match, location, growth, deal-breakers)
-0–100: a child table written once with the analysis (invariant 2); `matchScore` /
-`recommendation` stay the headline. Touches the analyzer skill, the MCP and REST
-analysis inputs, a web view.
+0–100: a child table written with the analysis, and replaced by a re-analysis
+(invariant 2); `matchScore` / `recommendation` stay the headline. Touches the analyzer
+skill, the MCP and REST analysis inputs, a web view.
 
 ### Filters per column, in a modal
 

@@ -11,7 +11,7 @@ over a vacancy table and a 1:1 application table, with two status enums cut at
 on every read.
 
 ## Decision
-- **One table, `Vacancy`**: the analyzer's fields, written once; the current state —
+- **One table, `Vacancy`**: the analyzer's fields; the current state —
   `status`, `statusChangedAt`, `salaryInApplication`, `usedTailoredResume`. An
   *application* is a vacancy whose status is in the pipeline.
 - **One status enum, `VacancyStatus`**: triage, then the pipeline
@@ -28,7 +28,7 @@ on every read.
     offer a row's current status.
 - **`Comment`** `(vacancyId, source, body, createdAt)` holds every note; `source` is
   `ANALYZER | USER | AGENT`. Append-only. Reads still return `estimationComment`,
-  derived from the first `ANALYZER` row.
+  derived from the latest `ANALYZER` row ([ADR-0046](0046-reanalysis-is-explicit.md)).
 
 The rule behind the split: a fact with one value per vacancy is a column; a fact with
 many values is a 1:N table.

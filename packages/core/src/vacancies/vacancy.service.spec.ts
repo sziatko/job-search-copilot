@@ -1,16 +1,21 @@
+import type { VacancyStatus } from '@prisma/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createUser } from '../../tests/user';
 import { ApplicationService } from '../applications/application.service';
+import { forUser } from '../db/for-user';
 import { getPrisma } from '../db/prisma-client';
 import {
   AlreadyAnalysedError,
   AnalysedNotNewError,
+  InvalidApplicationInputError,
   InvalidRecommendationError,
   InvalidTagsError,
+  NotAnalysedError,
   SameStatusError,
   VacancyNotFoundError,
 } from '../domain/errors';
 import { companyGroupKey } from '../domain/identity';
+import { writeStatus } from '../domain/status';
 import { VacancyIntakeService } from '../intake/vacancy-intake.service';
 import { TagService } from '../tags/tag.service';
 import { TAGS_PER_VACANCY_MAX } from '../tags/tag.types';
@@ -507,6 +512,203 @@ describe('VacancyService', () => {
         recommendation: null,
       });
       expect(await journal(a)).toEqual(['NEW']);
+    });
+  });
+
+  describe('fullText with an analysis', () => {
+    const OTHER_TEXT = 'Another text of this posting. '.padEnd(200, 'y');
+
+    it('fills an empty text, alone and in a batch', async () => {
+      const [a, b] = [await queued(1), await queued(2)];
+      await service.submitAnalysis(userId, { id: a, ...analysis, fullText: FULL_TEXT });
+      await service.submitAnalyses(userId, [
+        { id: b, ...analysis, recommendation: 'SKIP', fullText: FULL_TEXT },
+      ]);
+      expect((await service.getById(userId, a))?.fullText).toBe(FULL_TEXT);
+      expect((await service.getById(userId, b))?.fullText).toBe(FULL_TEXT);
+    });
+
+    it('never replaces a stored text, in a re-analysis either', async () => {
+      const id = await queued(1);
+      await intake.saveTexts(userId, [{ id, fullText: FULL_TEXT }]);
+      await service.submitAnalysis(userId, { id, ...analysis, fullText: OTHER_TEXT });
+      await service.reanalyze(userId, [{ id, ...analysis, fullText: OTHER_TEXT }]);
+      expect((await service.getById(userId, id))?.fullText).toBe(FULL_TEXT);
+    });
+
+    it('is ignored under 200 characters, and filled in by a later re-analysis', async () => {
+      const id = await queued(1);
+      await service.submitAnalysis(userId, { id, ...analysis, fullText: 'Log in to see it.' });
+      expect((await service.getById(userId, id))?.fullText).toBeNull();
+
+      await service.reanalyze(userId, [{ id, ...analysis, fullText: FULL_TEXT }]);
+      expect((await service.getById(userId, id))?.fullText).toBe(FULL_TEXT);
+    });
+  });
+
+  describe('reanalyze', () => {
+    const again = { matchScore: 35, recommendation: 'SKIP', estimationComment: 'Second look.' };
+
+    /** Analysed with `recommendation`, then moved to `status` if the rule left it elsewhere. */
+    async function analysed(
+      n: number,
+      recommendation = 'APPLY',
+      status?: VacancyStatus,
+    ): Promise<number> {
+      const id = await queued(n);
+      const row = await service.submitAnalysis(userId, { id, ...analysis, recommendation });
+      if (status && row.status !== status) await service.updateStatus(userId, id, status);
+      return id;
+    }
+
+    /** Everything a rejected re-analysis must leave as it was. */
+    const stored = (ids: number[]) => service.getMany(userId, ids);
+
+    it.each<[VacancyStatus, string, string, VacancyStatus]>([
+      // The analyzer's own SKIP, taken back.
+      ['FILTERED_OUT', 'SKIP', 'APPLY', 'NOT_REVIEWED'],
+      ['FILTERED_OUT', 'SKIP', 'APPLY_WITH_CAVEATS', 'NOT_REVIEWED'],
+      ['FILTERED_OUT', 'SKIP', 'SKIP', 'FILTERED_OUT'],
+      // Put there by someone despite the score.
+      ['FILTERED_OUT', 'APPLY', 'APPLY_WITH_CAVEATS', 'FILTERED_OUT'],
+      ['FILTERED_OUT', 'APPLY', 'SKIP', 'FILTERED_OUT'],
+      ['NOT_REVIEWED', 'APPLY', 'SKIP', 'FILTERED_OUT'],
+      ['NOT_REVIEWED', 'APPLY_WITH_CAVEATS', 'SKIP', 'FILTERED_OUT'],
+      ['NOT_REVIEWED', 'APPLY', 'APPLY_WITH_CAVEATS', 'NOT_REVIEWED'],
+      // The user overruled a SKIP: a second one does not hide it again.
+      ['NOT_REVIEWED', 'SKIP', 'SKIP', 'NOT_REVIEWED'],
+      ['NOT_REVIEWED', 'SKIP', 'APPLY', 'NOT_REVIEWED'],
+      // Acted on: never moved, either way.
+      ['SAVED_FOR_LATER', 'APPLY', 'SKIP', 'SAVED_FOR_LATER'],
+      ['DECLINED', 'SKIP', 'APPLY', 'DECLINED'],
+      ['UNAVAILABLE', 'SKIP', 'APPLY', 'UNAVAILABLE'],
+      ['APPLIED', 'APPLY', 'SKIP', 'APPLIED'],
+      ['REJECTED', 'SKIP', 'APPLY', 'REJECTED'],
+    ])('%s, scored %s, now %s → %s', async (status, before, after, expected) => {
+      const id = await analysed(1, before, status);
+      const journalBefore = await journal(id);
+
+      const [row] = await service.reanalyze(userId, [{ id, ...again, recommendation: after }]);
+
+      expect(row).toMatchObject({ id, status: expected, matchScore: 35, recommendation: after });
+      expect(await journal(id)).toEqual(
+        expected === status ? journalBefore : [...journalBefore, expected],
+      );
+    });
+
+    it('shows the new comment in the list and the detail, and keeps the old one', async () => {
+      const id = await analysed(1);
+      await service.reanalyze(userId, [{ id, ...again }]);
+
+      const detail = await service.getById(userId, id);
+      expect(detail?.estimationComment).toBe('Second look.');
+      expect(detail?.comments.map((c) => [c.source, c.body])).toEqual([
+        ['ANALYZER', 'Good.'],
+        ['ANALYZER', 'Second look.'],
+      ]);
+      expect((await service.list(userId)).items[0].estimationComment).toBe('Second look.');
+    });
+
+    it('twice in a row: each starts from the analysis before it', async () => {
+      const id = await analysed(1);
+      await service.reanalyze(userId, [{ id, ...again }]);
+      await service.reanalyze(userId, [
+        { id, matchScore: 90, recommendation: 'APPLY', estimationComment: 'Third look.' },
+      ]);
+
+      expect(await service.getById(userId, id)).toMatchObject({
+        matchScore: 90,
+        recommendation: 'APPLY',
+        estimationComment: 'Third look.',
+        status: 'NOT_REVIEWED',
+      });
+      expect(await journal(id)).toEqual(['NEW', 'NOT_REVIEWED', 'FILTERED_OUT', 'NOT_REVIEWED']);
+    });
+
+    it('writes several, in input order', async () => {
+      const [a, b] = [await analysed(1), await analysed(2)];
+      const rows = await service.reanalyze(userId, [
+        { id: b, ...again },
+        { id: a, ...again, recommendation: 'APPLY' },
+      ]);
+      expect(rows.map((row) => [row.id, row.status])).toEqual([
+        [b, 'FILTERED_OUT'],
+        [a, 'NOT_REVIEWED'],
+      ]);
+    });
+
+    it('rejects the whole batch for one vacancy without an analysis', async () => {
+      const [a, b] = [await analysed(1), await queued(2)];
+      const before = await stored([a, b]);
+      await expect(
+        service.reanalyze(userId, [
+          { id: a, ...again },
+          { id: b, ...again },
+        ]),
+      ).rejects.toThrow(NotAnalysedError);
+      expect(await stored([a, b])).toEqual(before);
+    });
+
+    it('rejects the whole batch for one unknown id', async () => {
+      const a = await analysed(1);
+      const before = await stored([a]);
+      await expect(
+        service.reanalyze(userId, [
+          { id: a, ...again },
+          { id: 999_999, ...again },
+        ]),
+      ).rejects.toThrow(VacancyNotFoundError);
+      expect(await stored([a])).toEqual(before);
+    });
+
+    it('rejects the whole batch for one blank comment: the old one would stay beside the new score', async () => {
+      const [a, b] = [await analysed(1), await analysed(2)];
+      const before = await stored([a, b]);
+      await expect(
+        service.reanalyze(userId, [
+          { id: a, ...again },
+          { id: b, ...again, estimationComment: '  ' },
+        ]),
+      ).rejects.toThrow(InvalidApplicationInputError);
+      expect(await stored([a, b])).toEqual(before);
+    });
+
+    it('adds tags to those the vacancy has, and over the limit rejects the whole batch', async () => {
+      const [a, b] = [await analysed(1), await analysed(2)];
+      await service.reanalyze(userId, [{ id: a, ...again, tags: ['Remote'] }]);
+      await service.reanalyze(userId, [{ id: a, ...again, tags: ['Poland'] }]);
+      expect((await service.getById(userId, a))?.tags.map((tag) => tag.name)).toEqual([
+        'Poland',
+        'Remote',
+      ]);
+
+      const before = await stored([a, b]);
+      const tags = Array.from({ length: TAGS_PER_VACANCY_MAX - 1 }, (_, i) => `tag ${i}`);
+      await expect(
+        service.reanalyze(userId, [
+          { id: b, ...again },
+          { id: a, ...again, tags },
+        ]),
+      ).rejects.toThrow(InvalidTagsError);
+      expect(await stored([a, b])).toEqual(before);
+    });
+
+    it('waits for a move by the user, and leaves it standing', async () => {
+      const id = await analysed(1);
+      let running: Promise<unknown> | undefined;
+      await forUser(getPrisma(), userId).$transaction(async (db) => {
+        await writeStatus(db, id, 'DECLINED');
+        running = service.reanalyze(userId, [{ id, ...again }]);
+        // Long enough for it to reach the row this transaction holds.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      await running;
+
+      expect(await service.getById(userId, id)).toMatchObject({
+        status: 'DECLINED',
+        recommendation: 'SKIP',
+      });
+      expect(await journal(id)).toEqual(['NEW', 'NOT_REVIEWED', 'DECLINED']);
     });
   });
 

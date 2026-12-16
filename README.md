@@ -79,7 +79,7 @@ Vacancies get in two ways:
 ```
 
 A vacancy has two independent fields: the **recommendation** is Claude's opinion and
-never changes after the analysis; the **status** is mine. A vacancy is analysed once.
+changes only when I ask for a re-analysis; the **status** is mine.
 More in [`docs/domain-model.md`](docs/domain-model.md); the words the docs use are in its
 [glossary](docs/domain-model.md#glossary).
 

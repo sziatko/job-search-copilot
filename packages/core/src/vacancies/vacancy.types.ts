@@ -18,14 +18,19 @@ export interface SaveVacancyResult {
   vacancy: Vacancy;
 }
 
-/** An analysis for a vacancy that exists, written once (ADR-0033). */
+/** An analysis for a vacancy that exists: its first (ADR-0033), or the one a re-analysis
+ * replaces it with (ADR-0046). */
 export interface SubmitAnalysisInput {
   id: number;
   matchScore: number;
   /** `APPLY` | `APPLY_WITH_CAVEATS` | `SKIP`, exact — checked by `parseRecommendation`. */
   recommendation: string;
-  /** Written as the vacancy's `ANALYZER` comment; a blank one writes none. */
+  /** Written as the vacancy's `ANALYZER` comment; a blank one writes none, and a
+   * re-analysis refuses it. */
   estimationComment: string;
+  /** Stored when the vacancy has no text yet; never replaces one, and one under
+   * MIN_TEXT_LENGTH is ignored (`usablePostingText`). */
+  fullText?: string;
   /** Names to put on the vacancy, in the analysis's transaction: a bad one rejects the
    * analysis too (`attachTags`). */
   tags?: string[];
@@ -53,7 +58,7 @@ export const MAX_LENGTH = {
 } as const;
 
 /** getById / updateStatus: the whole row and every comment, oldest first, plus the
- * analyzer's (the first `ANALYZER` one), or null when there is none; `timeline` is
+ * analyzer's (the latest `ANALYZER` one), or null when there is none; `timeline` is
  * every `StatusChange`, oldest first; `tags` by name. */
 export type VacancyDetail = Vacancy & {
   comments: VacancyComment[];
@@ -134,7 +139,7 @@ export type VacancyListItem = {
   /** Both null when the vacancy has no analysis yet. */
   matchScore: number | null;
   recommendation: Recommendation | null;
-  /** The first `ANALYZER` comment's body; null when there is none. */
+  /** The latest `ANALYZER` comment's body; null when there is none. */
   estimationComment: string | null;
   status: VacancyStatus;
   statusChangedAt: Date;

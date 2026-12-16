@@ -82,7 +82,7 @@ function normalizeIndeed(parsed: URL): void {
  * Neutralize an incoming `applyUrl` and reduce it to its canonical form.
  *
  * Two jobs, both about the same value being the row's identity — it is the
- * per-user unique key (`userId, applyUrl`) that analyze-once rests on (ADR-0005), and
+ * per-user unique key (`userId, applyUrl`) that analyze-once rests on (ADR-0046), and
  * it is what the web app writes into an `href`.
  *
  * **Neutralize.** Only http(s) can be a real listing link, and the rest is not

@@ -11,7 +11,6 @@ choice (a status code, an index type) is a section of
 | [0002](0002-core-shared-domain-layer.md) | `packages/core` as a framework-agnostic shared domain layer |
 | [0003](0003-core-consumed-as-dist.md) | Apps consume `core` as compiled `dist/` (known friction) |
 | [0004](0004-one-service-two-transports.md) | One domain service, two transports (REST + MCP) |
-| [0005](0005-analyze-once.md) | Analyze-once: an analysis is written once, never overwritten |
 | [0006](0006-nest-di-prisma-lifecycle.md) | Nest DI end-to-end + `PrismaService` connection lifecycle |
 | [0007](0007-env-config-and-loading.md) | Validated fail-fast env config + `load-env.ts` loading |
 | [0008](0008-api-prefix-and-versioning.md) | `/api/v1` prefix, URI versioning, version-neutral `/health` |
@@ -45,8 +44,9 @@ choice (a status code, an index type) is a section of
 | [0043](0043-one-merge-gate-by-kind-of-change.md) | One merge gate: CI by what a change is, a review as a status on the SHA |
 | [0044](0044-writes-on-the-vacancy-answer-204.md) | Writes live under `/vacancies` and answer 204; `/applications` is a read view |
 | [0045](0045-record-finds-never-creates.md) | Recording an application finds the `Vacancy`, never creates one |
+| [0046](0046-reanalysis-is-explicit.md) | Analyze-once: a stored analysis is replaced only by an explicit re-analysis |
 
-A missing number (0017, 0018, 0019, 0021, 0026, 0028, 0036) is a deleted or unused one. A
+A missing number (0005, 0017, 0018, 0019, 0021, 0026, 0028, 0036) is a deleted or unused one. A
 replaced ADR is named on its successor's `Replaces:` line, and `git log --all --
 'docs/decisions/NNNN-*'` shows its text where it was committed (0026 never was; 0021
 was never used).

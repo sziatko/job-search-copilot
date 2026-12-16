@@ -10,8 +10,8 @@ suite that wires its own pipes drifts from production.
 ## Decision
 - **`DomainError`** (`packages/core/src/domain/errors.ts`) is the base of every
   caller-mistake error core throws: `InvalidRecommendationError`, `SameStatusError`,
-  `AnalysedNotNewError`, `AlreadyAnalysedError`, `AlreadyAppliedError`,
-  `AmbiguousVacancyMatchError`, `VacancyNotFoundError`, … Not bugs, not infra failures.
+  `AnalysedNotNewError`, `AlreadyAnalysedError`, `NotAnalysedError`,
+  `AlreadyAppliedError`, `AmbiguousVacancyMatchError`, `VacancyNotFoundError`, … Not bugs, not infra failures.
 - **REST** — `DomainExceptionFilter` (`@Catch(DomainError)`) answers
   `{ statusCode, error: <name>, message }`: `422`, unless its `STATUS_OF` map says
   otherwise (`AlreadyAnalysedError` → `409`, `VacancyNotFoundError` → `404`,

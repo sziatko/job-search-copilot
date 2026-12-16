@@ -26,10 +26,11 @@ where intake found the posting.
   Not `DECLINED`, which is "I read the analysis and chose not to apply".
 
 **An exception to "`recommendation` is the analyzer's, `status` the user's":** the
-analysis moves a status only out of `NEW`, in the transaction that writes it: `SKIP` →
-`FILTERED_OUT`, anything else → `NOT_REVIEWED` (`statusAfterAnalysis` in `status.ts`;
-the rule is core's, never an agent's). Only from `NEW`, so it never clobbers the user's
-progress. (The other machine move, a closed posting to `UNAVAILABLE`, is
+first analysis moves a status only out of `NEW`, in the transaction that writes it:
+`SKIP` → `FILTERED_OUT`, anything else → `NOT_REVIEWED` (`statusAfterAnalysis` in
+`status.ts`; the rule is core's, never an agent's). Only from `NEW`, so it never clobbers
+the user's progress. (The other machine moves: a re-analysis between those two statuses is
+[ADR-0046](0046-reanalysis-is-explicit.md)'s, a closed posting to `UNAVAILABLE`
 [ADR-0040](0040-machine-moves-queue-to-unavailable.md)'s.)
 
 **Two DB CHECKs** (hand-written, invisible to Prisma): the analysis is both fields or
@@ -46,7 +47,7 @@ only: [`domain-model.md` § Intake](../domain-model.md#intake).
   are the inbox's.
 - **`@@unique(userId, applyUrl)` as the only guard** — it stops a second row, not a
   second analysis of the same row; the conditional write does
-  ([ADR-0005](0005-analyze-once.md)).
+  ([ADR-0046](0046-reanalysis-is-explicit.md)).
 - **`NOT NULL` analysis fields with placeholder values** (`0` / `APPLY`) — `APPLY` would
   sort unscored rows to the top of `sort=recommended`, and every reader would have to
   know the sentinel.
@@ -78,9 +79,9 @@ only: [`domain-model.md` § Intake](../domain-model.md#intake).
 - A vacancy created without `matchKeys` → `record()` does not find it by name.
 - A match by name back in intake → a different posting is lost, and its text lands on
   another row; `vacancy-intake.service.spec.ts`' "a second vacancy" fails.
-- A status moved by the analysis from anything but `NEW` → the analyzer clobbers the
+- A status moved by a first analysis from anything but `NEW` → the analyzer clobbers the
   user's progress.
 
 ## Related
-[ADR-0005](0005-analyze-once.md), [ADR-0029](0029-one-vacancy-table.md),
+[ADR-0046](0046-reanalysis-is-explicit.md), [ADR-0029](0029-one-vacancy-table.md),
 `packages/core/src/intake/vacancy-intake.service.ts`, `packages/core/src/domain/status.ts`.

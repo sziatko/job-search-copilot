@@ -12,8 +12,8 @@ Source of truth: [`packages/core/prisma/schema.prisma`](../packages/core/prisma/
 | --- | --- |
 | **vacancy** | One job posting the user tracks, one row per posting and user, from intake to an offer — [`Vacancy`](#vacancy). |
 | **analyzer** | Claude, scoring a vacancy through the MCP tools, driven by the owner's skills (not in this repo) — [Analyze-once](#analyze-once). |
-| **analysis** | What the analyzer writes once: `matchScore`, `recommendation`, and its reasoning as an `ANALYZER` comment (read back as `estimationComment`) — [Analyze-once](#analyze-once). |
-| **recommendation** | The analyzer's call, `APPLY` \| `APPLY_WITH_CAVEATS` \| `SKIP`, never changed after the analysis and never the user's — [Two independent axes](#two-independent-axes-recommendation-vs-status). |
+| **analysis** | What the analyzer writes, replaced only by an explicit re-analysis: `matchScore`, `recommendation`, and its reasoning as an `ANALYZER` comment (read back as `estimationComment`) — [Analyze-once](#analyze-once). |
+| **recommendation** | The analyzer's call, `APPLY` \| `APPLY_WITH_CAVEATS` \| `SKIP`, changed only by a re-analysis and never the user's — [Two independent axes](#two-independent-axes-recommendation-vs-status). |
 | **intake** | Taking a posting in before any analysis, through n8n's `POST /vacancies/intake` or the MCP `intake_*` tools, so it lands in `NEW` — [Intake](#intake). |
 | **queue** | The analysis queue is `NEW`, the triage queue is `NOT_REVIEWED`, and "the queue" alone (`OPEN_QUEUE`) is the three the user has not acted on: those two and `SAVED_FOR_LATER` — [the statuses](#two-independent-axes-recommendation-vs-status). |
 | **triage** | The user's first decision on an analysed vacancy (apply, decline, save for later), and the statuses before the pipeline — [the statuses](#two-independent-axes-recommendation-vs-status). |
@@ -30,7 +30,7 @@ Source of truth: [`packages/core/prisma/schema.prisma`](../packages/core/prisma/
 ## `Vacancy`
 
 One table. One row per vacancy, keyed for the outside world by `applyUrl` — the
-analyzer's fields, written once, and the user's current state beside them. A vacancy
+analyzer's fields and the user's current state beside them. A vacancy
 can exist before its analysis: intake takes a posting in as `NEW`, both analysis fields
 `null` ([ADR-0033](decisions/0033-unscored-vacancies-in-one-table.md)). An
 "application" is not a row of its own: it is a vacancy whose `status` is in the
@@ -85,13 +85,13 @@ The statuses — triage (`TRIAGE_STATUSES` in `status.ts`), then the pipeline
 ### Field notes
 
 - **`id`** — server-assigned; the URI for a row.
-- **`updatedAt`** — a status, salary, CV or letter change bumps it; analysis fields are never
-  updated (analyze-once). For a semantic date read `statusChangedAt` or the journal.
+- **`updatedAt`** — a status, salary, CV or letter change bumps it, and an analysis or a
+  re-analysis. For a semantic date read `statusChangedAt` or the journal.
 - **`userId`** — every query reaches the row through `forUser` (core), which adds it;
   `Comment` and `StatusChange` are owned through their vacancy. It leads the list indexes.
   → [ADR-0038](decisions/0038-multi-user-shared-schema.md)
-- **`applyUrl`** — two users may track one posting. The unique constraint is what enforces
-  analyze-once at the DB level. `normalizeApplyUrl()` drops the query string, the fragment
+- **`applyUrl`** — two users may track one posting. The unique constraint keeps one
+  row per posting, which [analyze-once](#analyze-once) rests on. `normalizeApplyUrl()` drops the query string, the fragment
   and a trailing slash, so the spellings one posting arrives in share one row. Exception:
   a domain with a site rule keeps the param that *is* the vacancy id — Indeed is stored as
   `<locale>.indeed.com/viewjob?jk=…`, locale and all. The raw listing URL is not kept.
@@ -105,7 +105,7 @@ The statuses — triage (`TRIAGE_STATUSES` in `status.ts`), then the pipeline
   is not stored (`identity.ts` says why the two differ).
 - **`source`** — free text, so a new source needs no migration; `null` on rows from
   `save()` and on placeholders.
-- **`fullText`** — `null` after intake until `saveTexts` writes it, and on a placeholder. Text too short to be
+- **`fullText`** — `null` after intake until `saveTexts` or an analysis writes it, and on a placeholder. Text too short to be
   a posting is stored as `null` on every path (`posting-text.ts`). A list item carries
   `hasText` (`fullText !== null`, derived) and `list({ hasText })` filters on it. It can be
   large, and is kept on the row, not a side table:
@@ -114,9 +114,10 @@ The statuses — triage (`TRIAGE_STATUSES` in `status.ts`), then the pipeline
   [DB-level rules](#db-level-rules-not-expressible-in-the-prisma-schema-dsl).
 - **`recommendation`** — with `matchScore`, both or neither (a CHECK).
 - **`comments`** — the analyzer's reasoning is its `ANALYZER` row: reads still return it as
-  `estimationComment` (`string | null`), derived from the first one.
-- **`status`** — two machine moves from the queue: the analysis's out of `NEW`, a closed
-  posting's to `UNAVAILABLE`
+  `estimationComment` (`string | null`), derived from the latest one.
+- **`status`** — three machine moves: a first analysis's out of `NEW`, a re-analysis's
+  between `NOT_REVIEWED` and `FILTERED_OUT`, a closed posting's from the queue to
+  `UNAVAILABLE`
   ([Two independent axes](#two-independent-axes-recommendation-vs-status)). The values are
   in the table above.
 - **`statusChangedAt`** — timeout and the `/applications` sort read it.
@@ -126,14 +127,17 @@ The statuses — triage (`TRIAGE_STATUSES` in `status.ts`), then the pipeline
 This is the central modelling decision. The analyzer's suggestion and the user's
 decision are **different things on different axes**:
 
-- `recommendation` — set once, with `matchScore`, from the analyzer (`save()`,
-  `submitAnalysis()`). Never changed afterwards; `null` until then.
+- `recommendation` — set with `matchScore`, from the analyzer (`save()`,
+  `submitAnalysis()`), and changed only by an explicit re-analysis (`reanalyze()`);
+  `null` until the first.
 - `status` — set only through `writeStatus()`, from the user (or an agent acting for
-  them). Starts at `NEW`. Never inferred from `recommendation` — **with one exception**:
-  the analysis moves a vacancy out of `NEW` in the transaction that writes it, `SKIP` →
+  them). Starts at `NEW`. Never inferred from `recommendation` — **with two exceptions**:
+  a first analysis moves a vacancy out of `NEW` in the transaction that writes it, `SKIP` →
   `FILTERED_OUT`, anything else → `NOT_REVIEWED` (`statusAfterAnalysis` in `status.ts`;
   the rule is `core`'s, never an agent's). It only fires from `NEW`, so it never
   clobbers the user's progress ([ADR-0033](decisions/0033-unscored-vacancies-in-one-table.md)).
+  And a re-analysis moves it between those two statuses, only when it is in the
+  one the old recommendation gives ([the table](decisions/0046-reanalysis-is-explicit.md#decision)).
   One more machine move, not from `recommendation`: a posting found closed goes from
   [the queue](#glossary) to `UNAVAILABLE`, any other row untouched
   ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)).
@@ -155,6 +159,8 @@ NEW ─────────────────▶ NOT_REVIEWED ──�
  │ │ (no analysis only)
  ▼ │
 FILTERED_OUT ◀── analysis SKIP, or the user   (its page: any /vacancies action)
+
+NOT_REVIEWED ◀── re-analysis ──▶ FILTERED_OUT   (a SKIP taken back, or a new one)
 ```
 
 `NEW`'s only exits: an analysis (by the rule), or the user's `FILTERED_OUT`. A
@@ -175,9 +181,10 @@ table:
   with posting text), No text (`NEW` without), Filtered out (`FILTERED_OUT`).
 
 > **What this constrains — breaks if you change it**
-> - Making the analysis move a status from anything but `NEW`, or a status write touch
->   analysis fields → the analyzer would clobber the user's progress (or vice-versa).
->   The two writers overlap only in the move out of `NEW`.
+> - Making a first analysis move a status from anything but `NEW`, a re-analysis move one
+>   outside [its table](decisions/0046-reanalysis-is-explicit.md#decision), or a status
+>   write touch analysis fields → the analyzer would clobber the user's progress (or
+>   vice-versa). The two writers overlap only in those moves.
 > - Adding a `Recommendation` value → a migration (`ADD VALUE … BEFORE`/`AFTER`: the
 >   enum's order is `sort=recommended`'s order, ADR-0030). Core, the MCP enum and the
 >   API DTOs follow the Prisma enum; the web does not — `recommendationSchema`
@@ -297,9 +304,10 @@ One note on a `Vacancy`, whoever wrote it — [ADR-0029](decisions/0029-one-vaca
 
 The writers, by source:
 
-- **`ANALYZER`** — with the analysis, through `writeAnalysis` (`VacancyService.save()`
-  and `submitAnalysis()`; a save on an analysed row writes nothing: analyze-once). At
-  most one per vacancy; reads take the first.
+- **`ANALYZER`** — with each analysis, through `storeAnalysis` (`VacancyService.save()`,
+  `submitAnalysis()`, `reanalyze()`; a save on an analysed row writes nothing:
+  [analyze-once](#analyze-once)). Reads of `estimationComment` take the latest; the older
+  ones stay.
 - **`USER`** or **`AGENT`**, by the caller: over REST a session writes `USER` and an API
   key `AGENT` (`@CallerSource()`) — `record()`'s and `update()`'s `comment`, the note of
   `updateStatus()`, `markUnavailable()`'s `reason`. Over MCP, each tool's description says
@@ -342,13 +350,13 @@ How a posting enters `Vacancy` before any analysis — `VacancyIntakeService`
 
 ## Analyze-once
 
-A vacancy can exist before its analysis, so the rule is "the analysis is written
-once". `save()` and `submitAnalysis()` write it through `writeAnalysis`
-(`vacancy.service.ts`), in the caller's transaction: first a conditional write
+A vacancy can exist before its analysis, so the rule is "a stored analysis is never
+replaced, except by an explicit re-analysis". `save()` and `submitAnalysis()` write a
+first one through `writeAnalysis` (`vacancy.service.ts`), in the caller's transaction: first a conditional write
 (`WHERE recommendation IS NULL`, which takes the row lock — a concurrent analysis waits,
 then finds the row analysed), then from `NEW` the rule's status through `writeStatus`,
 then the analysis and its `ANALYZER` comment. Any status but `NEW` is left as it is (a
-vacancy applied to before its analysis). There is no other writer.
+vacancy applied to before its analysis). `reanalyze()` is the only other writer.
 
 - `save()`: *find by the user's `applyUrl`* — none → create it in `NEW` and write the analysis
   (`created: true`); found without an analysis (intake took it in) → attach this one,
@@ -360,12 +368,18 @@ vacancy applied to before its analysis). There is no other writer.
   one transaction — one failure writes none): a vacancy that has an analysis →
   `AlreadyAnalysedError` (REST `409`, MCP `isError`), an unknown id →
   `VacancyNotFoundError` (`404`).
+- `reanalyze([...])` (one transaction, one failure writes none): replaces the score and the
+  recommendation, adds its `ANALYZER` comment and tags, moves the status by
+  `statusAfterReanalysis`. A vacancy without an analysis → `NotAnalysedError`, an unknown
+  id → `VacancyNotFoundError`, a blank comment → `InvalidApplicationInputError`.
 
-Rationale and the HTTP consequences (POST → `201 + Location` / `200`):
-[ADR-0005](decisions/0005-analyze-once.md).
+A `fullText` sent with any of them only fills an empty text.
+
+Rationale and the status table:
+[ADR-0046](decisions/0046-reanalysis-is-explicit.md).
 
 > **Breaks if you change it:**
-> [ADR-0005](decisions/0005-analyze-once.md#what-this-constrains--breaks-if-you-change-it).
+> [ADR-0046](decisions/0046-reanalysis-is-explicit.md#what-this-constrains--breaks-if-you-change-it).
 
 ## `recommendation` input
 

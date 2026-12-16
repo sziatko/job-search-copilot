@@ -214,34 +214,36 @@ The load-bearing assumptions. Each links to the section or ADR that owns it.
    apps mount it, never build their own.
    → [ADR-0002](decisions/0002-core-shared-domain-layer.md),
    [ADR-0034](decisions/0034-auth-better-auth-in-core.md)
-2. **A vacancy is analysed once.** A vacancy can exist before its analysis (status
-   `NEW`, `matchScore` and `recommendation` both `null`); the analysis is written once
-   and never overwritten — `writeAnalysis` in `vacancy.service.ts` (`save()`,
-   `submitAnalysis`) is a conditional write (`recommendation IS NULL`), the only writer
-   of one; `save()` returns an analysed row for a
-   given `applyUrl` untouched, `submitAnalysis` refuses one (`AlreadyAnalysedError`).
+2. **A stored analysis is replaced only by an explicit re-analysis.** A vacancy can exist
+   before its analysis (status `NEW`, `matchScore` and `recommendation` both `null`). A
+   first analysis never overwrites one — `writeAnalysis` in `vacancy.service.ts`
+   (`save()`, `submitAnalysis`) is a conditional write (`recommendation IS NULL`);
+   `save()` returns an analysed row for a given `applyUrl` untouched, `submitAnalysis`
+   refuses one (`AlreadyAnalysedError`). `reanalyze` alone replaces one, and refuses a
+   vacancy without (`NotAnalysedError`): a queue run or a retry must never reach it.
    Both fields or neither, and never on a `NEW` row: two DB CHECKs.
-   Anything that expects re-analysis to update stored fields is wrong.
-   → [ADR-0005](decisions/0005-analyze-once.md),
+   → [ADR-0046](decisions/0046-reanalysis-is-explicit.md),
    [ADR-0033](decisions/0033-unscored-vacancies-in-one-table.md),
    [`domain-model.md`](domain-model.md)
 3. **`recommendation` is the analyzer's; `status` is the user's.** They are
    independent axes and neither is derived from the other, and they have disjoint
-   writers: `save()` / `submitAnalysis()` (through `writeAnalysis`) alone write the
-   analysis fields — `record()` creates no vacancy
+   writers: `save()` / `submitAnalysis()` / `reanalyze()` (through `storeAnalysis`) alone
+   write the analysis fields — `record()` creates no vacancy
    ([ADR-0045](decisions/0045-record-finds-never-creates.md)); `writeStatus()` alone
    writes `status` + `statusChangedAt` and the `StatusChange` journal, in one
-   transaction, a new vacancy's first `NEW` (`firstStatus`) aside. **Two
-   exceptions**, both only from statuses the user has not acted on, so neither clobbers
-   the user's progress: the analysis moves a vacancy out of `NEW`, through
+   transaction, a new vacancy's first `NEW` (`firstStatus`) aside. **Three
+   exceptions**, all only from the statuses before the user's decision, so none clobbers
+   the user's progress: a first analysis moves a vacancy out of `NEW`, through
    `writeStatus()` in the transaction that writes it — `SKIP` → `FILTERED_OUT`, else
-   `NOT_REVIEWED` (`statusAfterAnalysis`, in `core`, never in an agent); and
-   `markUnavailable` moves a closed posting from
+   `NOT_REVIEWED` (`statusAfterAnalysis`, in `core`, never in an agent); a re-analysis
+   moves it between those two, only when it is where the old recommendation puts one
+   (`statusAfterReanalysis`); and `markUnavailable` moves a closed posting from
    [the queue](domain-model.md#glossary) to `UNAVAILABLE`, any other row skipped
    ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)).
    → [`domain-model.md`](domain-model.md),
    [ADR-0029](decisions/0029-one-vacancy-table.md),
-   [ADR-0033](decisions/0033-unscored-vacancies-in-one-table.md)
+   [ADR-0033](decisions/0033-unscored-vacancies-in-one-table.md),
+   [ADR-0046](decisions/0046-reanalysis-is-explicit.md)
 4. **`recommendation` is stored canonical-English.** Only the English enum is
    accepted on the way in (`parseRecommendation`, the MCP and REST validators). Every
    filter/enum downstream assumes English. → [`domain-model.md`](domain-model.md)
