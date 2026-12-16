@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -52,6 +52,23 @@ const TABS: Record<
 };
 
 const TAB_OPTIONS = inboxTabSchema.options.map((value) => ({ value, label: TABS[value].label }));
+
+/** The table's place: why it failed to load, the tab's empty line, or the table. */
+function TableOrState({
+  loadError,
+  empty,
+  emptyLine,
+  children,
+}: {
+  loadError: string | null;
+  empty: boolean;
+  emptyLine: string;
+  children: ReactNode;
+}) {
+  if (loadError) return <EmptyState>Failed to load the inbox: {loadError}</EmptyState>;
+  if (empty) return <EmptyState>{emptyLine}</EmptyState>;
+  return children;
+}
 
 /** `/inbox` — the vacancies before triage: the analysis queue, the ones still without
  * text, and the ones screened out. Newest first, paged by the server (ADR-0030). */
@@ -106,15 +123,16 @@ export function InboxPage() {
           </>
         }
       >
-        {loadError ? (
-          <EmptyState>Failed to load the inbox: {loadError}</EmptyState>
-        ) : (
+        <TableOrState
+          loadError={loadError}
+          empty={!loading && items.length === 0}
+          emptyLine={empty}
+        >
           <VacancyTable
             loading={loading}
             items={items}
             onEndReached={loadMore}
             filterKey={tab}
-            emptyMessage={empty}
             savingIds={savingIds}
             rowErrors={rowErrors}
             onActionChange={requestActionChange}
@@ -122,7 +140,7 @@ export function InboxPage() {
             onAddTag={requestAddTag}
             onRemoveTag={removeTag}
           />
-        )}
+        </TableOrState>
       </ListFrame>
 
       {companyHistory && (
