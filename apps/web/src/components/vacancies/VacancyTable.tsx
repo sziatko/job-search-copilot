@@ -55,19 +55,29 @@ const VACANCY_ACTIONS = (Object.keys(ROW_BUTTONS) as RowAction[]).filter(
   (action): action is VacancyAction => action in VACANCY_ACTION,
 );
 
+/** What overrules a SKIP from the table, in ROW_BUTTONS' order. */
+const OVERRULE_ACTIONS: RowAction[] = [
+  ROW_ACTION.APPLIED,
+  ROW_ACTION.SAVED_FOR_LATER,
+  ROW_ACTION.NOT_REVIEWED,
+];
+
 /** The status buttons a row gets — the lifecycle the UI enforces (ADR-0033); the
- * vacancy page's select offers the same, and on FILTERED_OUT the /vacancies actions
- * after them (`StatusControl`). A NEW row leaves only for FILTERED_OUT (its
- * other exit is an analysis); a FILTERED_OUT one goes back to the queue only while it
- * has no analysis (the server refuses it otherwise). Any other row gets every /vacancies
- * action but its own — a triage repeat carries no event, and the server refuses it — a
- * pipeline row (one just applied to, until the refetch drops it) counting as Applied. */
+ * vacancy page's select offers the same, and on FILTERED_OUT every /vacancies action
+ * (`StatusControl`). A NEW row leaves only for FILTERED_OUT (its other exit is an
+ * analysis); a FILTERED_OUT one goes back to the queue while it has no analysis (the
+ * server refuses it otherwise), and on to triage once it has one. Any other row gets
+ * every /vacancies action but its own — a triage repeat carries no event, and the server
+ * refuses it — a pipeline row (one just applied to, until the refetch drops it) counting
+ * as Applied. */
 export function actionsFor({
   status,
   recommendation,
 }: Pick<VacancyListItem, 'status' | 'recommendation'>): RowAction[] {
   if (status === ROW_ACTION.NEW) return [ROW_ACTION.FILTERED_OUT];
-  if (status === ROW_ACTION.FILTERED_OUT) return recommendation === null ? [ROW_ACTION.NEW] : [];
+  if (status === ROW_ACTION.FILTERED_OUT) {
+    return recommendation === null ? [ROW_ACTION.NEW] : OVERRULE_ACTIONS;
+  }
   const own = isPipelineStatus(status) ? VACANCY_ACTION.APPLIED : status;
   return VACANCY_ACTIONS.filter((action) => action !== own);
 }

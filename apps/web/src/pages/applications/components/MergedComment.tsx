@@ -13,20 +13,26 @@ const SOURCE_CLASS: Record<CommentSource, string> = {
 };
 
 /**
- * Every comment on the vacancy in one cell, in the order the API sends them (oldest
- * first), each with its date and styled by its source: run together, joined by dashes,
- * while clamped; one under another, ruled, once expanded. A comment's own line breaks
- * show in both.
+ * The vacancy's comments in one cell, in the order the API sends them (oldest first) —
+ * of the analyzer's only the latest: a re-analysis replaces the one before it (ADR-0046),
+ * which stays on the vacancy page. Each comes with its date, styled by its source: run
+ * together, joined by dashes, while clamped; one under another, ruled, once expanded. A
+ * comment's own line breaks show in both.
  */
 export function MergedComment({ comments }: { comments: ApplicationComment[] }) {
   if (comments.length === 0) {
     return <span className="text-ink-faint">—</span>;
   }
 
+  const latestAnalysis = comments.findLast(({ source }) => source === 'ANALYZER');
+  const shown = comments.filter(
+    (comment) => comment.source !== 'ANALYZER' || comment === latestAnalysis,
+  );
+
   return (
     <ExpandableText>
       {(expanded) =>
-        comments.map((comment, i) => (
+        shown.map((comment, i) => (
           <span key={comment.id}>
             {i > 0 && (expanded ? <hr className="my-1 border-t border-border" /> : ' — ')}
             <span className={SOURCE_CLASS[comment.source]} data-source={comment.source}>

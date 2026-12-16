@@ -154,7 +154,7 @@ describe('InboxPage', () => {
     expect(await screen.findByText('Nothing has been filtered out.')).toBeInTheDocument();
   });
 
-  it('offers Filter out on a NEW row, Back to queue only on an unanalysed FILTERED_OUT one', async () => {
+  it('offers Filter out on a NEW row, and on a FILTERED_OUT one Back to queue or, analysed, triage', async () => {
     renderInbox(inbox());
     await screen.findByText('Queued Co');
     expect(offered('Queued Co')).toEqual(['Filter out']);
@@ -163,7 +163,7 @@ describe('InboxPage', () => {
     await screen.findByText('Mine Co');
     expect(offered('Mine Co')).toEqual(['Back to queue']);
     // The server refuses NEW on an analysed row, so it is not offered.
-    expect(offered('Skipped Co')).toEqual([]);
+    expect(offered('Skipped Co')).toEqual(['Apply', 'Save for later', 'Mark not reviewed']);
   });
 
   it('filters a NEW row out, says so, and the row leaves the queue', async () => {
@@ -194,5 +194,51 @@ describe('InboxPage', () => {
     expect(success).toHaveBeenCalledWith('Moved to New', {
       description: 'Backend Engineer — Mine Co',
     });
+  });
+
+  it('moves an analysed filtered-out row to Not reviewed at once, and it leaves the tab', async () => {
+    const rows = inbox();
+    renderInbox(rows, '/inbox?tab=filtered-out');
+    await screen.findByText('Skipped Co');
+
+    await userEvent
+      .setup()
+      .click(rowOf('Skipped Co').getByRole('button', { name: 'Mark not reviewed' }));
+
+    await waitFor(() => expect(screen.queryByText('Skipped Co')).not.toBeInTheDocument());
+    expect(rows[3].status).toBe('NOT_REVIEWED');
+    expect(screen.getByText('Mine Co')).toBeInTheDocument();
+  });
+
+  it('saves an analysed filtered-out row for later through its dialog', async () => {
+    const rows = inbox();
+    renderInbox(rows, '/inbox?tab=filtered-out');
+    await screen.findByText('Skipped Co');
+    const user = userEvent.setup();
+
+    await user.click(rowOf('Skipped Co').getByRole('button', { name: 'Save for later' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(rows[3].status).toBe('FILTERED_OUT');
+    await user.type(dialog.getByRole('textbox', { name: 'Comment' }), 'Worth a look.');
+    await user.click(dialog.getByRole('button', { name: 'Save for later' }));
+
+    await waitFor(() => expect(screen.queryByText('Skipped Co')).not.toBeInTheDocument());
+    expect(rows[3].status).toBe('SAVED_FOR_LATER');
+    expect(rows[3].comments.at(-1)?.body).toBe('Worth a look.');
+  });
+
+  it('applies to an analysed filtered-out row through its dialog', async () => {
+    const rows = inbox();
+    renderInbox(rows, '/inbox?tab=filtered-out');
+    await screen.findByText('Skipped Co');
+    const user = userEvent.setup();
+
+    await user.click(rowOf('Skipped Co').getByRole('button', { name: 'Apply' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(rows[3].status).toBe('FILTERED_OUT');
+    await user.click(dialog.getByRole('button', { name: 'OK' }));
+
+    await waitFor(() => expect(screen.queryByText('Skipped Co')).not.toBeInTheDocument());
+    expect(rows[3].status).toBe('APPLIED');
   });
 });

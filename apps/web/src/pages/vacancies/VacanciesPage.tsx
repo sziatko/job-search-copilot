@@ -3,44 +3,17 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
 import { View } from '@/components/ui/View';
-import { AddTagModal } from '@/components/vacancies/AddTagModal';
-import { ApplyDialog } from '@/components/vacancies/ApplyDialog';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
-import { ConfirmDialog } from '@/components/vacancies/ConfirmDialog';
-import { SaveForLaterDialog } from '@/components/vacancies/SaveForLaterDialog';
 import { SearchModal } from '@/components/vacancies/SearchModal';
+import { VacancyRowDialogs } from '@/components/vacancies/VacancyRowDialogs';
 import { VacancyTable } from '@/components/vacancies/VacancyTable';
 import { STATUS_CONTEXT } from '@/lib/vacancies/types';
 import { StatusFilterSelect } from './components/StatusFilterSelect';
 import { useVacancies } from './useVacancies';
 
 export function VacanciesPage() {
-  const {
-    loading,
-    loadError,
-    total,
-    items,
-    loadMore,
-    savingIds,
-    rowErrors,
-    pendingDecline,
-    pendingSave,
-    pendingApply,
-    pendingTag,
-    statusFilter,
-    setStatusFilter,
-    requestActionChange,
-    requestAddTag,
-    removeTag,
-    confirmAddTag,
-    confirmDecline,
-    confirmSave,
-    confirmApply,
-    cancelDecline,
-    cancelSave,
-    cancelApply,
-    cancelAddTag,
-  } = useVacancies();
+  const { statusFilter, setStatusFilter, ...rows } = useVacancies();
+  const { loading, loadError, total, items } = rows;
 
   // Which company's history is open, if any — and which of its rows was clicked,
   // which the modal marks. Page state, not row state: a virtualized row unmounts
@@ -76,36 +49,17 @@ export function VacanciesPage() {
           <VacancyTable
             loading={loading}
             items={items}
-            onEndReached={loadMore}
+            onEndReached={rows.loadMore}
             filterKey={statusFilter}
-            savingIds={savingIds}
-            rowErrors={rowErrors}
-            onActionChange={requestActionChange}
+            savingIds={rows.savingIds}
+            rowErrors={rows.rowErrors}
+            onActionChange={rows.requestActionChange}
             onShowCompanyHistory={(company, vacancyId) => setCompanyHistory({ company, vacancyId })}
-            onAddTag={requestAddTag}
-            onRemoveTag={removeTag}
+            onAddTag={rows.requestAddTag}
+            onRemoveTag={rows.removeTag}
           />
         )}
       </ListFrame>
-
-      {pendingDecline && (
-        <ConfirmDialog
-          title="Decline this vacancy?"
-          description={`${pendingDecline.title} — ${pendingDecline.company}. This vacancy will disappear from the list.`}
-          confirmLabel="Yes, decline"
-          onCancel={cancelDecline}
-          onConfirm={confirmDecline}
-        />
-      )}
-
-      {pendingSave && (
-        <SaveForLaterDialog
-          company={pendingSave.company}
-          title={pendingSave.title}
-          onCancel={cancelSave}
-          onConfirm={confirmSave}
-        />
-      )}
 
       {companyHistory && (
         <CompanyHistoryModal
@@ -122,21 +76,7 @@ export function VacanciesPage() {
         />
       )}
 
-      {pendingTag && (
-        <AddTagModal assigned={pendingTag.tags} onAdd={confirmAddTag} onClose={cancelAddTag} />
-      )}
-
-      {pendingApply && (
-        <ApplyDialog
-          company={pendingApply.company}
-          title={pendingApply.title}
-          onCancel={cancelApply}
-          // No toast here: the dialog unmounts on confirm, so a success announced from
-          // this line would come before the server answered. The mutation's
-          // `onSuccess` reports it.
-          onConfirm={confirmApply}
-        />
-      )}
+      <VacancyRowDialogs rows={rows} />
     </View>
   );
 }
