@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
@@ -10,9 +10,24 @@ import { ConfirmDialog } from '@/components/vacancies/ConfirmDialog';
 import { SaveForLaterDialog } from '@/components/vacancies/SaveForLaterDialog';
 import { SearchModal } from '@/components/vacancies/SearchModal';
 import { VacancyTable } from '@/components/vacancies/VacancyTable';
-import { STATUS_CONTEXT } from '@/lib/vacancies/types';
+import { STATUS_CONTEXT, VACANCY_ACTION } from '@/lib/vacancies/types';
 import { StatusFilterSelect } from './components/StatusFilterSelect';
 import { useVacancies } from './useVacancies';
+
+/** The table's place: why it failed to load, that the filter matches nothing, or the table. */
+function TableOrState({
+  loadError,
+  empty,
+  children,
+}: {
+  loadError: string | null;
+  empty: boolean;
+  children: ReactNode;
+}) {
+  if (loadError) return <EmptyState>Failed to load vacancies: {loadError}</EmptyState>;
+  if (empty) return <EmptyState>No vacancies match this filter.</EmptyState>;
+  return children;
+}
 
 export function VacanciesPage() {
   const {
@@ -23,10 +38,7 @@ export function VacanciesPage() {
     loadMore,
     savingIds,
     rowErrors,
-    pendingDecline,
-    pendingSave,
-    pendingApply,
-    pendingTag,
+    dialog,
     statusFilter,
     setStatusFilter,
     requestActionChange,
@@ -36,10 +48,7 @@ export function VacanciesPage() {
     confirmDecline,
     confirmSave,
     confirmApply,
-    cancelDecline,
-    cancelSave,
-    cancelApply,
-    cancelAddTag,
+    cancelDialog,
   } = useVacancies();
 
   // Which company's history is open, if any — and which of its rows was clicked,
@@ -68,11 +77,7 @@ export function VacanciesPage() {
           </>
         }
       >
-        {loadError ? (
-          <EmptyState>Failed to load vacancies: {loadError}</EmptyState>
-        ) : !loading && items.length === 0 ? (
-          <EmptyState>No vacancies match this filter.</EmptyState>
-        ) : (
+        <TableOrState loadError={loadError} empty={!loading && items.length === 0}>
           <VacancyTable
             loading={loading}
             items={items}
@@ -85,24 +90,24 @@ export function VacanciesPage() {
             onAddTag={requestAddTag}
             onRemoveTag={removeTag}
           />
-        )}
+        </TableOrState>
       </ListFrame>
 
-      {pendingDecline && (
+      {dialog?.kind === VACANCY_ACTION.DECLINED && (
         <ConfirmDialog
           title="Decline this vacancy?"
-          description={`${pendingDecline.title} — ${pendingDecline.company}. This vacancy will disappear from the list.`}
+          description={`${dialog.row.title} — ${dialog.row.company}. This vacancy will disappear from the list.`}
           confirmLabel="Yes, decline"
-          onCancel={cancelDecline}
+          onCancel={cancelDialog}
           onConfirm={confirmDecline}
         />
       )}
 
-      {pendingSave && (
+      {dialog?.kind === VACANCY_ACTION.SAVED_FOR_LATER && (
         <SaveForLaterDialog
-          company={pendingSave.company}
-          title={pendingSave.title}
-          onCancel={cancelSave}
+          company={dialog.row.company}
+          title={dialog.row.title}
+          onCancel={cancelDialog}
           onConfirm={confirmSave}
         />
       )}
@@ -122,15 +127,15 @@ export function VacanciesPage() {
         />
       )}
 
-      {pendingTag && (
-        <AddTagModal assigned={pendingTag.tags} onAdd={confirmAddTag} onClose={cancelAddTag} />
+      {dialog?.kind === 'tag' && (
+        <AddTagModal assigned={dialog.row.tags} onAdd={confirmAddTag} onClose={cancelDialog} />
       )}
 
-      {pendingApply && (
+      {dialog?.kind === VACANCY_ACTION.APPLIED && (
         <ApplyDialog
-          company={pendingApply.company}
-          title={pendingApply.title}
-          onCancel={cancelApply}
+          company={dialog.row.company}
+          title={dialog.row.title}
+          onCancel={cancelDialog}
           // No toast here: the dialog unmounts on confirm, so a success announced from
           // this line would come before the server answered. The mutation's
           // `onSuccess` reports it.

@@ -2,8 +2,8 @@ import { ExpandableText } from '@/components/ui/ExpandableText';
 import { TONE_TEXT } from '@/components/ui/tone';
 import { AnalysisComment } from '@/components/vacancies/AnalysisComment';
 import type { ApplicationComment, CommentSource } from '@/lib/applications/types';
-
-const dateFormatter = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' });
+import { shortDate } from '@/lib/dates';
+import { COMMENT_SOURCE } from '@/lib/vacancies/types';
 
 /** Who wrote it decides how it reads; the agent's tone matches its badge on the vacancy page. */
 const SOURCE_CLASS: Record<CommentSource, string> = {
@@ -31,9 +31,9 @@ export function MergedComment({ comments }: { comments: ApplicationComment[] }) 
             {i > 0 && (expanded ? <hr className="my-1 border-t border-border" /> : ' — ')}
             <span className={SOURCE_CLASS[comment.source]} data-source={comment.source}>
               <time className="font-mono tabular-nums text-ink-faint">
-                {dateFormatter.format(new Date(comment.createdAt))}:{' '}
+                {shortDate(comment.createdAt)}:{' '}
               </time>
-              {comment.source === 'ANALYZER' ? (
+              {comment.source === COMMENT_SOURCE.ANALYZER ? (
                 <AnalysisComment text={comment.body} />
               ) : (
                 comment.body

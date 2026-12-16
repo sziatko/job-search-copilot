@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHead, CardTitle } from '@/components/ui/Card';
 import { Input, Label } from '@/components/ui/Field';
+import { date } from '@/lib/dates';
 import { useApiKeys } from './useSettings';
 
 /**
@@ -73,10 +74,8 @@ export function ApiKeysCard() {
                   {key.name || 'API key'}
                   <span className="text-ink-muted">
                     {' '}
-                    · {key.start}… · created {new Date(key.createdAt).toLocaleDateString()} ·{' '}
-                    {key.lastRequest
-                      ? `last used ${new Date(key.lastRequest).toLocaleDateString()}`
-                      : 'never used'}
+                    · {key.start}… · created {date(key.createdAt)} ·{' '}
+                    {key.lastRequest ? `last used ${date(key.lastRequest)}` : 'never used'}
                   </span>
                 </span>
                 <Button disabled={revoke.isPending} onClick={() => revoke.mutate(key.id)}>

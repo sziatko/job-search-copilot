@@ -32,8 +32,9 @@ function apiKeyHandlers() {
       id: 'k1',
       name: 'n8n',
       start: 'jsc_Ab',
-      createdAt: '2026-09-01T00:00:00.000Z',
-      lastRequest: '2026-09-02T00:00:00.000Z',
+      // Midday UTC: the same calendar day in any test machine's timezone.
+      createdAt: '2026-09-01T12:00:00.000Z',
+      lastRequest: '2026-09-02T12:00:00.000Z',
     },
   ];
   return [
@@ -83,8 +84,8 @@ describe('/settings: API keys', () => {
 
     const row = (await screen.findByText('n8n')).closest('li') as HTMLElement;
     expect(row).toHaveTextContent('jsc_Ab…');
-    expect(row).toHaveTextContent(`created ${new Date('2026-09-01').toLocaleDateString()}`);
-    expect(row).toHaveTextContent(`last used ${new Date('2026-09-02').toLocaleDateString()}`);
+    expect(row).toHaveTextContent('created 01 Sept 2026');
+    expect(row).toHaveTextContent('last used 02 Sept 2026');
   });
 
   it('creates a key, shows it once with Copy, and lists it', async () => {

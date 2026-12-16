@@ -1,4 +1,4 @@
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { JscLogo } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
@@ -16,7 +16,7 @@ const route = getRouteApi('/login');
  */
 export function LoginPage() {
   const { error: callbackError } = route.useSearch();
-  const navigate = useNavigate();
+  const navigate = route.useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const shown = error ?? (callbackError && `Sign-in failed: ${callbackError.replaceAll('_', ' ')}`);

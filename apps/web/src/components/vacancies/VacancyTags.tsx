@@ -1,20 +1,7 @@
 import { useRef } from 'react';
 import { Chip } from '@/components/ui/Chip';
-import type { ChipColor } from '@/components/ui/tone';
-import type { TagRef, TagTone } from '@/lib/tags/types';
-
-export const CHIP_TONE: Record<TagTone, ChipColor> = {
-  GREY: 'grey',
-  GREEN: 'green',
-  AMBER: 'amber',
-  RED: 'red',
-  BLUE: 'blue',
-  TEAL: 'teal',
-  VIOLET: 'violet',
-  PINK: 'pink',
-  ORANGE: 'orange',
-  LIME: 'lime',
-};
+import { CHIP_TONE } from '@/lib/tags/constants';
+import type { TagRef } from '@/lib/tags/types';
 
 /** Where focus goes from the × about to disappear: the next chip's, the previous one's, and from
  * the last chip `Add tag`, beside the list in a table cell and in the vacancy's header alike. A

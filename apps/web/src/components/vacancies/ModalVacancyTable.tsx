@@ -5,12 +5,11 @@ import { ApplyFlagsCell, DateCell, RoleMeta, RoleTitle } from '@/components/ui/T
 import { Tag } from '@/components/ui/Tag';
 import { daysSinceLastMove } from '@/lib/applications/constants';
 import type { ApplicationListItem } from '@/lib/applications/types';
+import { shortDate } from '@/lib/dates';
 import type { VacancyListItem } from '@/lib/vacancies/types';
 import { CopyVacancyButton } from './CopyVacancyButton';
 import { StatusTag } from './StatusTag';
 import { VacancyTags } from './VacancyTags';
-
-const dateFormatter = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' });
 
 /** A modal's subtitle over one capped page: `total` is the server's count of the
  * matches, not the size of the page it sent. */
@@ -53,7 +52,7 @@ export function ModalVacancyTable({
         const application = applicationsByVacancy.get(item.id);
         return (
           <DateCell
-            date={dateFormatter.format(new Date(item.createdAt))}
+            date={shortDate(item.createdAt)}
             quietDays={application?.timedOut ? daysSinceLastMove(application) : undefined}
           />
         );

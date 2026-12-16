@@ -8,6 +8,13 @@ export interface FunnelStep {
   value: number;
 }
 
+/** A stage against the one above it; the first is the baseline. */
+function conversionLabel(step: FunnelStep, previous: FunnelStep | undefined): string {
+  if (!previous) return 'baseline';
+  if (previous.value === 0) return '—';
+  return `${Math.round((step.value / previous.value) * 100)}% of ${previous.label.toLowerCase()}`;
+}
+
 /**
  * Five stages, each bar scaled against the first and each label against the one
  * above it. Each stage has its own colour (`BAR`).
@@ -21,13 +28,8 @@ export function Funnel({ steps }: { steps: FunnelStep[] }) {
   return (
     <div className="flex flex-col gap-3 px-4 pt-2 pb-4">
       {steps.map((step, i) => {
-        const previous = steps[i - 1];
         const width = baseline > 0 ? (step.value / baseline) * 100 : 0;
-        const conversion = !previous
-          ? 'baseline'
-          : previous.value > 0
-            ? `${Math.round((step.value / previous.value) * 100)}% of ${previous.label.toLowerCase()}`
-            : '—';
+        const conversion = conversionLabel(step, steps[i - 1]);
 
         return (
           <div

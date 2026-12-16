@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/TableCells';
 import { Tip } from '@/components/ui/Tip';
 import { isPipelineStatus } from '@/lib/applications/types';
+import { shortDate } from '@/lib/dates';
 import type { TagRef } from '@/lib/tags/types';
 import {
   ROW_ACTION,
@@ -34,8 +35,6 @@ import { CopyVacancyButton } from './CopyVacancyButton';
 import { RecommendationTag } from './RecommendationTag';
 import { StatusTag } from './StatusTag';
 import { VacancyTags } from './VacancyTags';
-
-const dateFormatter = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' });
 
 /** One button per action, in the order they render. Total over `RowAction`, so a
  * new action cannot ship without a control. A status's *tag*
@@ -105,7 +104,7 @@ export function VacancyTable({
     {
       header: 'Added',
       width: 90,
-      cell: (item) => <DateCell date={dateFormatter.format(new Date(item.createdAt))} />,
+      cell: (item) => <DateCell date={shortDate(item.createdAt)} />,
     },
     {
       header: 'Vacancy',

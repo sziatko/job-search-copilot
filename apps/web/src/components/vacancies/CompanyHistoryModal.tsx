@@ -56,9 +56,7 @@ export function CompanyHistoryModal({
       <DialogSub>{isPending ? 'Loading…' : countLine(items.length, data?.total ?? 0)}</DialogSub>
 
       {error ? (
-        <EmptyState>
-          Failed to load this company: {error instanceof Error ? error.message : String(error)}
-        </EmptyState>
+        <EmptyState>Failed to load this company: {error.message}</EmptyState>
       ) : (
         <ModalVacancyTable
           items={items}
