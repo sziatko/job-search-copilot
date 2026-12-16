@@ -366,7 +366,7 @@ vacancy applied to before its analysis). `reanalyze()` is the only other writer.
   and `fullText` when the row has none (`attached: true`); found with one → return it
   untouched (both `false`). The `(userId, applyUrl)` unique constraint is the real guard — a lost race on
   `create` (P2002) is caught and re-resolved to the existing row. MCP's `success` is
-  `created || attached`; REST answers `201` only for `created`.
+  `created || attached`.
 - `submitAnalysis({ id, … })` / `submitAnalyses([...])` (≤ `ANALYSIS_BATCH_MAX` = 10,
   one transaction — one failure writes none): a vacancy that has an analysis →
   `AlreadyAnalysedError` (REST `409`, MCP `isError`), an unknown id →

@@ -26,8 +26,8 @@ type InboxStatus = z.infer<typeof STATUS_CONTEXT.inbox>;
 const STATUS = STATUS_CONTEXT.inbox.enum;
 
 /** What each tab asks the server for (ADR-0033). The analysis queue is NEW with posting
- * text; NEW without it waits for a later intake to bring it; Filtered out is both the
- * analyzer's SKIP and the user's. */
+ * text; NEW without it waits for `saveTexts` or an analysis to bring it; Filtered out is
+ * both the analyzer's SKIP and the user's. */
 const TABS: Record<
   InboxTab,
   { label: string; status: InboxStatus; hasText?: boolean; empty: string }

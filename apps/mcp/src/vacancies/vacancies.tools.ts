@@ -128,10 +128,10 @@ export function registerVacancyTools(
         'queue run, on a retry, or because submit_analysis refused. Overwrites matchScore ' +
         'and recommendation, the old ones are not kept; the new estimationComment (not ' +
         'blank) is the one shown, the old stays among the comments. `tags` are added to ' +
-        'those the vacancy has. The server moves the status, and only where the old ' +
-        'recommendation had put it: FILTERED_OUT by a SKIP → NOT_REVIEWED when the new one ' +
-        'is not SKIP; NOT_REVIEWED by a non-SKIP → FILTERED_OUT on SKIP. Any other status ' +
-        'stays (DECLINED too: update_vacancy_status, if the user wants it back). One ' +
+        'those the vacancy has. The server moves the status, and only from the one the ' +
+        'old recommendation gives, whoever set it: SKIP and FILTERED_OUT → NOT_REVIEWED when ' +
+        'the new one is not SKIP; non-SKIP and NOT_REVIEWED → FILTERED_OUT on SKIP. Any other ' +
+        'status stays (DECLINED too: update_vacancy_status, if the user wants it back). One ' +
         'transaction, all or nothing: an unknown id, a vacancy without an analysis (that ' +
         'is submit_analysis) or a bad tag writes none. Returns one entry per input, same ' +
         'order: { success: true, vacancy: { id, company, title } }. Max ' +

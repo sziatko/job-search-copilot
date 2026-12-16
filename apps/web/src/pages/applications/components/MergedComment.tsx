@@ -24,9 +24,9 @@ export function MergedComment({ comments }: { comments: ApplicationComment[] }) 
     return <span className="text-ink-faint">—</span>;
   }
 
-  const latestAnalysis = comments.findLast(({ source }) => source === 'ANALYZER');
+  const latestAnalysis = comments.findLast(({ source }) => source === COMMENT_SOURCE.ANALYZER);
   const shown = comments.filter(
-    (comment) => comment.source !== 'ANALYZER' || comment === latestAnalysis,
+    (comment) => comment.source !== COMMENT_SOURCE.ANALYZER || comment === latestAnalysis,
   );
 
   return (

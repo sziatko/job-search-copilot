@@ -234,12 +234,12 @@ The load-bearing assumptions. Each links to the section or ADR that owns it.
    ([ADR-0045](decisions/0045-record-finds-never-creates.md)); `writeStatus()` alone
    writes `status` + `statusChangedAt` and the `StatusChange` journal, in one
    transaction, a new vacancy's first `NEW` (`firstStatus`) aside. **Three
-   exceptions**, all only from the statuses before the user's decision, so none clobbers
-   the user's progress: a first analysis moves a vacancy out of `NEW`, through
-   `writeStatus()` in the transaction that writes it — `SKIP` → `FILTERED_OUT`, else
-   `NOT_REVIEWED` (`statusAfterAnalysis`, in `core`, never in an agent); a re-analysis
-   moves it between those two, only when it is where the old recommendation puts one
-   (`statusAfterReanalysis`); and `markUnavailable` moves a closed posting from
+   exceptions**, none from `DECLINED` or a pipeline status: a first analysis moves a
+   vacancy out of `NEW`, through `writeStatus()` in the transaction that writes it —
+   `SKIP` → `FILTERED_OUT`, else `NOT_REVIEWED` (`statusAfterAnalysis`, in `core`, never
+   in an agent); a re-analysis moves it between those two, only when it is where the old
+   recommendation puts one (`statusAfterReanalysis`) — even if the user moved it there
+   (ADR-0046 § Consequences); and `markUnavailable` moves a closed posting from
    [the queue](domain-model.md#glossary) to `UNAVAILABLE`, any other row skipped
    ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)).
    → [`domain-model.md`](domain-model.md),

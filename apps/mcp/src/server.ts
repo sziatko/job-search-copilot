@@ -41,8 +41,8 @@ const SERVER_INSTRUCTIONS = [
     'and waits on the company), OFFER, REJECTED (the company said no). `recommendation` is the ' +
     "analyzer's verdict — never derive one from the other; the one link is the server's: " +
     'a first analysis moves a NEW vacancy to FILTERED_OUT on SKIP, else to NOT_REVIEWED; ' +
-    'a re-analysis moves it between those two, only where the old recommendation had put ' +
-    'it; neither moves any other status. Record applying with ' +
+    'a re-analysis moves it between those two, only from the one the old recommendation ' +
+    'gives; neither moves any other status. Record applying with ' +
     'record_application; make every other move with update_vacancy_status. Each pipeline ' +
     'status write is an event, dated by the server — the same status again too (the next ' +
     'interview round) — so write once per real event. A triage status the vacancy ' +
