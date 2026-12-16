@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from './router';
+import { filterChipTexts } from './test/filters';
 import { buildHandlers, fakeVacancy, statsHandler } from './test/msw/handlers';
 import { mswServer } from './test/msw/server';
 
@@ -102,6 +103,21 @@ describe('router', () => {
     // value means: no filter.
     expect(await screen.findByLabelText('Status')).toHaveValue('ALL');
     expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    // Old links have one plain value.
+    ['/vacancies?status=DECLINED', ['Status: Declined']],
+    ['/vacancies?status=ALL', []],
+    ['/vacancies?status=["DECLINED","UNAVAILABLE"]', ['Status: Declined, Unavailable']],
+    ['/vacancies?status=BOGUS', ['Status: Not reviewed']],
+    ['/vacancies?status=["DECLINED","BOGUS"]', ['Status: Not reviewed']],
+    ['/vacancies?status=7&minScore=high&to=2026-02-30', ['Status: Not reviewed']],
+  ])('reads the filters of %s', async (path, chips) => {
+    mswServer.use(...buildHandlers([]));
+    renderAt(path);
+    await screen.findByRole('button', { name: 'Filters' });
+    expect(filterChipTexts()).toEqual(chips);
   });
 
   it('navigates from the index to /applications', async () => {

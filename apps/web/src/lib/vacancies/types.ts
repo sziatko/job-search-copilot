@@ -6,7 +6,7 @@
 // a browser bundle.
 //
 // Enum values are never written as bare string literals elsewhere — use the
-// RECOMMENDATION / VACANCY_ACTION objects, or map over `*.options` / `statusFilterValues`.
+// RECOMMENDATION / VACANCY_ACTION objects, or map over `*.options`.
 // Presentation metadata (labels, sort order) that can't live on a schema is in
 // ./constants.
 import { z } from 'zod';
@@ -88,14 +88,9 @@ export function isDialogAction(action: RowAction): action is DialogAction {
   return dialogActionSchema.safeParse(action).success;
 }
 
-/** Extra option in the status dropdown — UI only, never sent to the API as itself (it
- * sends the page's context), though it does appear in the page's URL. */
+/** Every status of the page, in its URL — never sent to the API as itself (it sends the
+ * page's context). */
 export const STATUS_FILTER_ALL = 'ALL' as const;
-/** /vacancies' statuses plus the "all" sentinel, in dropdown order — also the router's
- * `?status=` schema. */
-export const statusFilterSchema = z.enum([...STATUS_CONTEXT.vacancies.options, STATUS_FILTER_ALL]);
-export type StatusFilterValue = z.infer<typeof statusFilterSchema>;
-export const statusFilterValues = statusFilterSchema.options;
 
 /** The list's orders: `GET /vacancies`' `sort`, and the page's `?sort=`. */
 export const vacancySortSchema = z.enum([

@@ -36,6 +36,26 @@ test('the three tabs, and ?tab=', async ({ page }) => {
   await expect(page.getByText(showing(noText))).toBeVisible();
 });
 
+test('a filter keeps to the tabs that offer it', async ({ page, db }) => {
+  await page.goto('/inbox?tab=filtered-out');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  await dialog.getByRole('checkbox', { name: 'Pass' }).check();
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  const skipped = await db.vacancy.count({
+    where: { status: 'FILTERED_OUT', recommendation: 'SKIP' },
+  });
+  await expect(page.getByText(showing(skipped))).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Recommendation: Pass' })).toBeVisible();
+
+  await tab(page, 'Queue').click();
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page.getByText(showing(queued))).toBeVisible();
+
+  await page.goto('/inbox?to=2020-01-01');
+  await expect(page.getByText('No vacancies match this filter.')).toBeVisible();
+});
+
 test('Filter out moves a queued row to Filtered out', async ({ page }) => {
   await page.goto('/inbox');
   const id = (await rows(page).getByText(ID).first().textContent())?.slice(1) ?? '';

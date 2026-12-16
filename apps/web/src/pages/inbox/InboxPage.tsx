@@ -1,16 +1,25 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { z } from 'zod';
+import { FilterBar } from '@/components/filters/FilterBar';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
 import type { TableSort } from '@/components/ui/Table';
+import { TableOrState } from '@/components/ui/TableOrState';
 import { Tabs } from '@/components/ui/Tabs';
 import { View } from '@/components/ui/View';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
 import { SearchModal } from '@/components/vacancies/SearchModal';
 import { VacancyRowDialogs } from '@/components/vacancies/VacancyRowDialogs';
 import { VacancyTable } from '@/components/vacancies/VacancyTable';
+import {
+  dateBounds,
+  type FilterSet,
+  type Filters,
+  filterChips,
+  readFilters,
+  writeFilters,
+} from '@/lib/filters';
 import { listVacanciesPage } from '@/lib/vacancies/api';
 import {
   STATUS_CONTEXT,
@@ -33,7 +42,7 @@ const STATUS = STATUS_CONTEXT.inbox.enum;
 
 const DATE_SORTS = vacancySortSchema.extract(['newest', 'oldest']).options;
 
-/** What each tab asks the server for (ADR-0033), and the orders it offers. The analysis
+/** What each tab asks the server for (ADR-0033), and the orders and filters it offers. The analysis
  * queue is NEW with posting text; NEW without it waits for `saveTexts` or an analysis to
  * bring it; Filtered out is both the analyzer's SKIP and the user's, the one tab whose
  * rows have scores. */
@@ -44,6 +53,7 @@ const TABS: Record<
     status: InboxStatus;
     hasText?: boolean;
     sorts: readonly VacancySort[];
+    filterSet: FilterSet<never>;
     empty: string;
   }
 > = {
@@ -52,6 +62,7 @@ const TABS: Record<
     status: STATUS.NEW,
     hasText: true,
     sorts: DATE_SORTS,
+    filterSet: { analysis: false },
     empty: 'Nothing is waiting for an analysis.',
   },
   'no-text': {
@@ -59,12 +70,14 @@ const TABS: Record<
     status: STATUS.NEW,
     hasText: false,
     sorts: DATE_SORTS,
+    filterSet: { analysis: false },
     empty: 'Every vacancy in the queue has its posting text.',
   },
   'filtered-out': {
     label: 'Filtered out',
     status: STATUS.FILTERED_OUT,
     sorts: vacancySortSchema.exclude(['statusAsc', 'statusDesc']).options,
+    filterSet: { analysis: true },
     empty: 'Nothing has been filtered out.',
   },
 };
@@ -75,23 +88,6 @@ const TAB_OPTIONS = inboxTabSchema.options.map((value) => ({ value, label: TABS[
 const sortFor = (tab: InboxTab, sort: VacancySort | undefined) =>
   sort && TABS[tab].sorts.includes(sort) ? sort : undefined;
 
-/** The table's place: why it failed to load, the tab's empty line, or the table. */
-function TableOrState({
-  loadError,
-  empty,
-  emptyLine,
-  children,
-}: {
-  loadError: string | null;
-  empty: boolean;
-  emptyLine: string;
-  children: ReactNode;
-}) {
-  if (loadError) return <EmptyState>Failed to load the inbox: {loadError}</EmptyState>;
-  if (empty) return <EmptyState>{emptyLine}</EmptyState>;
-  return children;
-}
-
 /** `/inbox` — the vacancies before triage: the analysis queue, the ones still without
  * text, and the ones screened out. Newest first until a header says
  * otherwise, paged by the server (ADR-0030). */
@@ -99,7 +95,11 @@ export function InboxPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const tab = search.tab ?? INBOX_TAB.queue;
-  const { status, hasText, sorts, empty } = TABS[tab];
+  const { status, hasText, sorts, filterSet, empty } = TABS[tab];
+
+  const filters = readFilters(search, filterSet);
+  const setFilters = (next: Filters<never>) =>
+    void navigate({ search: (prev) => ({ ...prev, ...writeFilters(next, filterSet) }) });
 
   const urlSort = sortFor(tab, search.sort);
   const initialSort = VACANCY_SORT.newest;
@@ -110,10 +110,24 @@ export function InboxPage() {
     onChange: (next) => void navigate({ search: (prev) => ({ ...prev, sort: next }) }),
   };
 
-  const rows = useVacancyRows(['inbox', tab, currentSort], (cursor) =>
-    listVacanciesPage({ status: [status], hasText, sort: currentSort, cursor }),
-  );
+  const rows = useVacancyRows(['inbox', tab, filters, currentSort], (cursor) => {
+    const { from: addedFrom, to: addedTo } = dateBounds(filters);
+    const { recommendation, minScore, maxScore } = filters;
+    return listVacanciesPage({
+      status: [status],
+      hasText,
+      recommendation,
+      minScore,
+      maxScore,
+      addedFrom,
+      addedTo,
+      sort: currentSort,
+      cursor,
+    });
+  });
   const { loading, loadError, total, items } = rows;
+
+  const emptyLine = filterChips(filters).length > 0 ? 'No vacancies match this filter.' : empty;
 
   // Page state, not row state — see VacanciesPage.
   const [companyHistory, setCompanyHistory] = useState<{
@@ -136,6 +150,7 @@ export function InboxPage() {
                   search: {
                     tab: value === INBOX_TAB.queue ? undefined : value,
                     sort: sortFor(value, urlSort),
+                    ...writeFilters(filters, TABS[value].filterSet),
                   },
                 })
               }
@@ -144,19 +159,19 @@ export function InboxPage() {
               {!loadError && !loading && <ListCount shown={items.length} total={total} />}
               <Button onClick={() => setSearching(true)}>Search</Button>
             </div>
+            <FilterBar set={filterSet} filters={filters} onChange={setFilters} />
           </>
         }
       >
         <TableOrState
-          loadError={loadError}
-          empty={!loading && items.length === 0}
-          emptyLine={empty}
+          error={loadError && `Failed to load the inbox: ${loadError}`}
+          empty={!loading && items.length === 0 ? emptyLine : null}
         >
           <VacancyTable
             loading={loading}
             items={items}
             onEndReached={rows.loadMore}
-            filterKey={`${tab} ${currentSort}`}
+            filterKey={JSON.stringify([tab, filters, currentSort])}
             sort={sort}
             sorts={sorts}
             savingIds={rows.savingIds}

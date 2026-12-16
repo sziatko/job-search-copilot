@@ -1,10 +1,8 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 import { applicationSortSchema, applicationStatusFilterSchema } from '@/lib/applications/types';
-import {
-  vacancySortSchema,
-  statusFilterSchema as vacancyStatusFilterSchema,
-} from '@/lib/vacancies/types';
+import { filterSearchSchema, oneOrMore } from '@/lib/filters';
+import { STATUS_CONTEXT, STATUS_FILTER_ALL, vacancySortSchema } from '@/lib/vacancies/types';
 import { RootLayout } from './components/RootLayout';
 import { authClient } from './lib/auth';
 import type { RouteMeta } from './lib/routeMeta';
@@ -113,11 +111,13 @@ const indexRoute = createRoute({
 // `z.object`.
 const statusFilterSchema = applicationStatusFilterSchema.optional().catch(undefined);
 
-// /vacancies: the status filter goes to the API (ADR-0030). An absent `status` is the
-// NOT_REVIEWED default — and so is a status outside the page's context
-// (`?status=APPLIED`).
-const vacanciesSearchSchema = z.object({
-  status: vacancyStatusFilterSchema.optional().catch(undefined),
+// /vacancies: the filters go to the API (ADR-0030). An absent `status` is the NOT_REVIEWED
+// default — and so is a status outside the page's context (`?status=APPLIED`).
+const vacanciesSearchSchema = filterSearchSchema.extend({
+  status: z
+    .union([z.literal(STATUS_FILTER_ALL), oneOrMore(STATUS_CONTEXT.vacancies)])
+    .optional()
+    .catch(undefined),
   sort: vacancySortSchema.optional().catch(undefined),
 });
 
@@ -139,8 +139,8 @@ const vacancyRoute = createRoute({
 });
 
 // /inbox's tab; junk falls back to the Queue, as an absent value does. The page ignores an
-// order its tab does not offer.
-const inboxSearchSchema = z.object({
+// order or a filter its tab does not offer.
+const inboxSearchSchema = filterSearchSchema.extend({
   tab: inboxTabSchema.optional().catch(undefined),
   sort: vacancySortSchema.optional().catch(undefined),
 });

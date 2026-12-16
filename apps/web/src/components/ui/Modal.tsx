@@ -10,6 +10,7 @@ export function Modal({
   labelledBy,
   maxWidthClassName = 'max-w-sm',
   initialFocus,
+  returnFocus,
   children,
 }: {
   onClose: () => void;
@@ -18,6 +19,8 @@ export function Modal({
   maxWidthClassName?: string;
   /** Focused on open instead of the dialog itself (its ref is set when the effect runs). */
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Focused on close instead of the opener, when the ref is set: the opener is about to go. */
+  returnFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -27,6 +30,8 @@ export function Modal({
   onCloseRef.current = onClose;
   const initialFocusRef = useRef(initialFocus);
   initialFocusRef.current = initialFocus;
+  const returnFocusRef = useRef(returnFocus);
+  returnFocusRef.current = returnFocus;
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -63,7 +68,7 @@ export function Modal({
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = originalOverflow;
-      previouslyFocused?.focus?.();
+      (returnFocusRef.current?.current ?? previouslyFocused)?.focus?.();
     };
   }, []);
 

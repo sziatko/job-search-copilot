@@ -177,7 +177,9 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
     // number of matches rather than the size of the page — the tables' footers read it.
     const query = new URL(request.url).searchParams;
     const statuses = query.get('status')?.split(',');
-    const recommendation = query.get('recommendation');
+    const recommendations = query.get('recommendation')?.split(',');
+    const [minScore, maxScore] = [query.get('minScore'), query.get('maxScore')];
+    const [addedFrom, addedTo] = [query.get('addedFrom'), query.get('addedTo')];
     const search = query.get('search');
     const sameCompanyAs = query.get('sameCompanyAs');
     const hasText = query.get('hasText');
@@ -185,7 +187,12 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
     const sort = vacancySortSchema.parse(query.get('sort') ?? 'newest');
     const matches = (row: FakeVacancy) =>
       (!statuses || statuses.includes(row.status)) &&
-      (!recommendation || row.recommendation === recommendation) &&
+      (!recommendations ||
+        (row.recommendation !== null && recommendations.includes(row.recommendation))) &&
+      (minScore === null || (row.matchScore !== null && row.matchScore >= Number(minScore))) &&
+      (maxScore === null || (row.matchScore !== null && row.matchScore <= Number(maxScore))) &&
+      (addedFrom === null || Date.parse(row.createdAt) >= Date.parse(addedFrom)) &&
+      (addedTo === null || Date.parse(row.createdAt) < Date.parse(addedTo)) &&
       (!sameCompanyAs ||
         (row.status !== 'FILTERED_OUT' && sameCompany(row.company, sameCompanyAs))) &&
       // `fullText` undefined = the test does not care, and counts as text — as below.

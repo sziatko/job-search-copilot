@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VacancyListItem } from '@/lib/vacancies/types';
 import { routeTree } from '@/router';
+import { applyStatuses, filterChipTexts, openFilters } from '@/test/filters';
 import {
   buildHandlers,
   type FakeVacancy,
@@ -25,7 +26,7 @@ const DAY = 86_400_000;
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
 
 /**
- * Page-level, not `renderHook`: the status filter lives in the route's search
+ * Page-level, not `renderHook`: the filters live in the route's search
  * params, so `useVacancies` reads them through `getRouteApi` and throws without a
  * router above it. Same shape as `renderApplications` in /applications' test.
  */
@@ -46,7 +47,7 @@ function renderVacancies(path = '/vacancies') {
   };
 }
 
-/** One row's own controls, scoped by company: the toolbar holds a `<select>`, and
+/** One row's own controls, scoped by company: the toolbar has buttons too, and
  * every row carries the same four buttons. */
 function rowOf(company: string) {
   const row = screen.getByText(company).closest('tr');
@@ -99,8 +100,15 @@ function gate() {
   return { held, release: () => release() };
 }
 
+/** The cache key of the page's list, filtered by these statuses only. */
+const listKey = (...status: string[]) => [
+  'vacancies',
+  { status, recommendation: [] },
+  'recommended',
+];
+
 /** Row #1's cached status, out of an infinite query's `pages[]`. */
-function cachedStatus(client: QueryClient, key: readonly string[]) {
+function cachedStatus(client: QueryClient, key: readonly unknown[]) {
   return client
     .getQueryData<InfiniteData<{ items: VacancyListItem[] }>>(key)
     ?.pages.flatMap((page) => page.items)
@@ -408,7 +416,7 @@ describe('VacanciesPage / useVacancies', () => {
     expect(screen.queryByText('Applied Co')).not.toBeInTheDocument();
   });
 
-  it("offers only the page's own statuses, and All lists only those", async () => {
+  it("offers only the page's own statuses, and none checked lists only those", async () => {
     mswServer.use(
       ...buildHandlers([
         vacancy({ id: 1, company: 'Fresh Co' }),
@@ -426,24 +434,25 @@ describe('VacanciesPage / useVacancies', () => {
     await screen.findByText('Fresh Co');
 
     const user = userEvent.setup();
-    const filter = screen.getByLabelText('Status');
+    const modal = await openFilters(user);
+    const status = within(modal.getByRole('group', { name: 'Status' }));
     // No Applied: the pipeline is /applications'.
-    expect([...(filter as HTMLSelectElement).options].map((o) => o.textContent)).toEqual([
+    expect(status.getAllByRole('checkbox').map((box) => box.parentElement?.textContent)).toEqual([
       'Not reviewed',
       'Saved for later',
       'Declined',
       'Unavailable',
-      'All',
     ]);
+    await user.click(modal.getByRole('button', { name: 'Cancel' }));
 
     const companies = () => companyOrder().sort();
-    await user.selectOptions(filter, 'ALL');
+    await applyStatuses(user, []);
     await screen.findByText('Closed Co');
     expect(companies()).toEqual(['Closed Co', 'Declined Co', 'Fresh Co', 'Saved Co']);
 
-    await user.selectOptions(filter, 'SAVED_FOR_LATER');
+    await applyStatuses(user, ['Saved for later']);
     await waitFor(() => expect(companies()).toEqual(['Saved Co']));
-    await user.selectOptions(filter, 'DECLINED');
+    await applyStatuses(user, ['Declined']);
     await waitFor(() => expect(companies()).toEqual(['Declined Co']));
   });
 
@@ -460,7 +469,7 @@ describe('VacanciesPage / useVacancies', () => {
     await screen.findByText('Skip Co');
 
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Status'), 'ALL');
+    await applyStatuses(user, []);
 
     await waitFor(() =>
       expect(companyOrder()).toEqual(['High Co', 'Low Co', 'Caveats Co', 'Skip Co']),
@@ -541,7 +550,7 @@ describe('VacanciesPage / useVacancies', () => {
       expect(companyOrder()).toEqual(['Blank Co', 'High Co', 'Caveats Co', 'Low Co']);
       expect(sorted()).toEqual([['Added', 'ascending']]);
 
-      await userEvent.setup().selectOptions(screen.getByLabelText('Status'), 'ALL');
+      await applyStatuses(userEvent.setup(), []);
       await waitFor(() =>
         expect(router.state.location.search).toEqual({ status: 'ALL', sort: 'oldest' }),
       );
@@ -576,7 +585,7 @@ describe('VacanciesPage / useVacancies', () => {
     });
   });
 
-  it("sends the status filter to the server, All as the page's statuses", async () => {
+  it("sends the status filter to the server, none checked as the page's statuses", async () => {
     const lists: URLSearchParams[] = [];
     const onRequest = ({ request }: { request: Request }) => {
       const url = new URL(request.url);
@@ -593,9 +602,9 @@ describe('VacanciesPage / useVacancies', () => {
       expect(lists.at(-1)?.get('sort')).toBe('recommended');
 
       const user = userEvent.setup();
-      await user.selectOptions(screen.getByLabelText('Status'), 'DECLINED');
+      await applyStatuses(user, ['Declined']);
       await waitFor(() => expect(lists.at(-1)?.get('status')).toBe('DECLINED'));
-      await user.selectOptions(screen.getByLabelText('Status'), 'ALL');
+      await applyStatuses(user, []);
       await waitFor(() => expect(lists.at(-1)?.get('status')).toBe(CONTEXT_STATUSES));
     } finally {
       mswServer.events.removeListener('request:start', onRequest);
@@ -613,7 +622,7 @@ describe('VacanciesPage / useVacancies', () => {
 
     await screen.findByText('Declined Co');
     expect(screen.queryByText('Acme')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Status')).toHaveValue('DECLINED');
+    expect(filterChipTexts()).toEqual(['Status: Declined']);
   });
 
   it('falls back to Not reviewed on a bookmarked ?status=APPLIED', async () => {
@@ -628,7 +637,189 @@ describe('VacanciesPage / useVacancies', () => {
     // The filter's old pipeline entry: the default, not an error page.
     await screen.findByText('Acme');
     expect(screen.queryByText('Applied Co')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Status')).toHaveValue('NOT_REVIEWED');
+    expect(filterChipTexts()).toEqual(['Status: Not reviewed']);
+  });
+
+  describe('the filters', () => {
+    const filterable = () => [
+      vacancy({ id: 1, company: 'Low Co', matchScore: 60, createdAt: daysAgo(0) }),
+      vacancy({ id: 2, company: 'High Co', matchScore: 95, createdAt: daysAgo(20) }),
+      vacancy({
+        id: 3,
+        company: 'Caveats Co',
+        matchScore: 70,
+        recommendation: 'APPLY_WITH_CAVEATS',
+        createdAt: daysAgo(3),
+      }),
+      vacancy({ id: 4, company: 'Skip Co', matchScore: 20, recommendation: 'SKIP' }),
+      vacancy({ id: 5, company: 'Blank Co', matchScore: null, recommendation: null }),
+      vacancy({ id: 6, company: 'Declined Co', status: 'DECLINED' }),
+    ];
+    const open = async (path?: string) => {
+      mswServer.use(...buildHandlers(filterable()));
+      const { router } = renderVacancies(path);
+      await screen.findByRole('button', { name: 'Filters' });
+      return { user: userEvent.setup(), search: () => router.state.location.search };
+    };
+    const button = (name: string) => screen.getByRole('button', { name });
+    const shows = (...companies: string[]) =>
+      waitFor(() => expect(companyOrder()).toEqual(companies));
+
+    it('shows the default as a chip; its × gives every status, and Reset brings it back', async () => {
+      const { user, search } = await open('/vacancies?sort=oldest');
+      await screen.findByText('Low Co');
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed']);
+      expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+
+      await user.click(button('Remove filter Status'));
+      await screen.findByText('Declined Co');
+      expect(filterChipTexts()).toEqual([]);
+      expect(search()).toEqual({ status: 'ALL', sort: 'oldest' });
+
+      await user.click(button('Reset'));
+      await waitFor(() => expect(screen.queryByText('Declined Co')).not.toBeInTheDocument());
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed']);
+      // The order is not a filter.
+      expect(search()).toEqual({ sort: 'oldest' });
+      expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+      expect(button('Filters')).toHaveFocus();
+    });
+
+    it('applies all four at once, on Apply only: the rows, the chips, the URL', async () => {
+      const { user, search } = await open();
+      await screen.findByText('Low Co');
+      const modal = await openFilters(user);
+      await user.click(modal.getByRole('checkbox', { name: 'Declined' }));
+      // Clicked out of order: the URL and the chip keep the options' order.
+      await user.click(modal.getByRole('checkbox', { name: 'Consider' }));
+      await user.click(modal.getByRole('checkbox', { name: 'Apply' }));
+      const score = within(modal.getByRole('group', { name: 'Score' }));
+      await user.type(score.getByLabelText('From'), '65');
+      await user.type(score.getByLabelText('To'), '99');
+      await user.click(modal.getByRole('radio', { name: '7 days' }));
+      expect(search()).toEqual({});
+
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      await shows('Caveats Co');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(filterChipTexts()).toEqual([
+        'Status: Not reviewed, Declined',
+        'Recommendation: Apply, Consider',
+        'Score: 65 – 99',
+        'Added: 7 days',
+      ]);
+      expect(search()).toEqual({
+        status: ['NOT_REVIEWED', 'DECLINED'],
+        recommendation: ['APPLY', 'APPLY_WITH_CAVEATS'],
+        minScore: 65,
+        maxScore: 99,
+        added: '7d',
+      });
+    });
+
+    it('takes a custom range from the URL into the modal, and Any time drops it', async () => {
+      const { user, search } = await open('/vacancies?from=2026-08-31&to=2026-09-02');
+      await shows('Skip Co', 'Blank Co');
+      expect(filterChipTexts()).toEqual([
+        'Status: Not reviewed',
+        'Added: 31 Aug 2026 – 02 Sept 2026',
+      ]);
+
+      await user.click(button('Added: 31 Aug 2026 – 02 Sept 2026'));
+      const modal = within(await screen.findByRole('dialog', { name: 'Filters' }));
+      const added = within(modal.getByRole('group', { name: 'Added' }));
+      expect(added.getByLabelText('From')).toHaveValue('2026-08-31');
+      expect(added.getByLabelText('To')).toHaveValue('2026-09-02');
+      await user.click(added.getByRole('radio', { name: 'Any time' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      await screen.findByText('Low Co');
+      expect(search()).toEqual({});
+      expect(button('Filters')).toHaveFocus();
+    });
+
+    it('refuses a reversed range, of scores or of days, and says which', async () => {
+      const { user, search } = await open();
+      const modal = await openFilters(user);
+      const score = within(modal.getByRole('group', { name: 'Score' }));
+      await user.type(score.getByLabelText('From'), '70');
+      await user.type(score.getByLabelText('To'), '9');
+      expect(modal.queryByRole('alert')).not.toBeInTheDocument();
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      expect(modal.getByRole('alert')).toHaveTextContent('The lowest score is above the highest.');
+
+      await user.type(score.getByLabelText('To'), '9');
+      await user.click(modal.getByRole('radio', { name: 'Custom range' }));
+      const added = within(modal.getByRole('group', { name: 'Added' }));
+      fireEvent.change(added.getByLabelText('From'), { target: { value: '2026-09-02' } });
+      fireEvent.change(added.getByLabelText('To'), { target: { value: '2026-09-01' } });
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      expect(modal.getByRole('alert')).toHaveTextContent('The first day is after the last one.');
+      expect(search()).toEqual({});
+
+      fireEvent.change(added.getByLabelText('To'), { target: { value: '2026-09-02' } });
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      await waitFor(() =>
+        expect(search()).toEqual({
+          minScore: 70,
+          maxScore: 99,
+          from: '2026-09-02',
+          to: '2026-09-02',
+        }),
+      );
+    });
+
+    it('ignores junk and a reversed range in the URL', async () => {
+      await open('/vacancies?minScore=90&maxScore=10&added=BOGUS&recommendation=MAYBE&from=soon');
+      await screen.findByText('Low Co');
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed']);
+      expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
+    });
+
+    it('works by keyboard, and Escape returns focus to what opened the modal', async () => {
+      const { user, search } = await open();
+      await screen.findByText('Low Co');
+      const chip = button('Status: Not reviewed');
+      chip.focus();
+      await user.keyboard('{Enter}');
+      await screen.findByRole('dialog', { name: 'Filters' });
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(chip).toHaveFocus();
+
+      button('Filters').focus();
+      await user.keyboard('{Enter}');
+      const modal = within(await screen.findByRole('dialog', { name: 'Filters' }));
+      modal.getByRole('checkbox', { name: 'Not reviewed' }).focus();
+      await user.keyboard(' ');
+      modal.getByRole('button', { name: 'Apply' }).focus();
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(search()).toEqual({ status: 'ALL' }));
+      expect(button('Filters')).toHaveFocus();
+    });
+
+    it('moves focus from a chip that goes to the next one, then to Filters', async () => {
+      const { user } = await open('/vacancies?minScore=50&recommendation=APPLY');
+      await screen.findByText('Low Co');
+
+      await user.click(button('Remove filter Recommendation'));
+      await waitFor(() =>
+        expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Score: from 50']),
+      );
+      expect(button('Remove filter Score')).toHaveFocus();
+
+      // An Apply that clears the chip the modal was opened from.
+      await user.click(button('Status: Not reviewed'));
+      const modal = within(await screen.findByRole('dialog', { name: 'Filters' }));
+      await user.click(modal.getByRole('checkbox', { name: 'Not reviewed' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      await waitFor(() => expect(filterChipTexts()).toEqual(['Score: from 50']));
+      expect(button('Score: from 50')).toHaveFocus();
+
+      await user.click(button('Remove filter Score'));
+      await waitFor(() => expect(filterChipTexts()).toEqual([]));
+      expect(button('Filters')).toHaveFocus();
+    });
   });
 
   it('loads the next page on scroll, and an optimistic write reaches it', async () => {
@@ -660,11 +851,8 @@ describe('VacanciesPage / useVacancies', () => {
     await saveForLater(user, 'Co 1');
 
     const secondPage = () =>
-      client.getQueryData<InfiniteData<{ items: VacancyListItem[] }>>([
-        'vacancies',
-        'NOT_REVIEWED',
-        'recommended',
-      ])?.pages[1].items;
+      client.getQueryData<InfiniteData<{ items: VacancyListItem[] }>>(listKey('NOT_REVIEWED'))
+        ?.pages[1].items;
     await waitFor(() =>
       expect(secondPage()?.find((item) => item.id === 1)?.status).toBe('SAVED_FOR_LATER'),
     );
@@ -743,7 +931,7 @@ describe('VacanciesPage / useVacancies', () => {
     await screen.findByText(/no vacancies match this filter/i);
 
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Status'), 'ALL');
+    await applyStatuses(user, []);
 
     // Within the row only the Status column's tag says it: no row offers its own status.
     expect(rowOf('Acme').getByText('Saved for later')).toBeInTheDocument();
@@ -822,7 +1010,7 @@ describe('VacanciesPage / useVacancies', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Acme')).not.toBeInTheDocument());
 
-    await user.selectOptions(screen.getByLabelText('Status'), 'UNAVAILABLE');
+    await applyStatuses(user, ['Unavailable']);
     expect(await rowOf('Acme').findByText('Unavailable')).toBeInTheDocument();
     expect(screen.queryByText('Beta Corp')).not.toBeInTheDocument();
   });
@@ -836,7 +1024,7 @@ describe('VacanciesPage / useVacancies', () => {
     await screen.findByText(/no vacancies match this filter/i);
 
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Status'), 'ALL');
+    await applyStatuses(user, []);
     expect(rowOf('Acme').getByText('Saved for later')).toBeInTheDocument();
 
     await user.click(rowOf('Acme').getByRole('button', { name: 'Mark not reviewed' }));
@@ -857,7 +1045,7 @@ describe('VacanciesPage / useVacancies', () => {
     await screen.findByText('Fresh Co');
 
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Status'), 'ALL');
+    await applyStatuses(user, []);
     await screen.findByText('Closed Co');
 
     // Four quick actions on every row: the server refuses a triage repeat.
@@ -944,7 +1132,7 @@ describe('VacanciesPage / useVacancies', () => {
     await screen.findByText('Acme');
 
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Status'), 'ALL');
+    await applyStatuses(user, []);
     await saveForLater(user, 'Acme');
 
     // All four in one `waitFor`: they come from the same `saving` flag, so they
@@ -1121,11 +1309,11 @@ describe('VacanciesPage / useVacancies', () => {
     // The page's own entry, NOT_REVIEWED, stays in the cache untouched by a refetch:
     // once the filter moves on, nothing observes it.
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Status'), 'ALL');
+    await applyStatuses(user, []);
     await waitFor(() => expect(gate.state.started).toBe(1));
     // Inside the window: the filter just picked has no cache entry, and the rows on
     // screen are the *older* filter's page, held by `keepPreviousData`.
-    expect(client.getQueryData(['vacancies', 'ALL', 'recommended'])).toBeUndefined();
+    expect(client.getQueryData(listKey())).toBeUndefined();
 
     await saveForLater(user, 'Acme');
 
@@ -1135,11 +1323,9 @@ describe('VacanciesPage / useVacancies', () => {
     // freezes the placeholder to the result it first produced and never re-reads the
     // entry underneath (see the comment in useVacancies.ts).
     await waitFor(() =>
-      expect(cachedStatus(client, ['vacancies', 'NOT_REVIEWED', 'recommended'])).toBe(
-        'SAVED_FOR_LATER',
-      ),
+      expect(cachedStatus(client, listKey('NOT_REVIEWED'))).toBe('SAVED_FOR_LATER'),
     );
-    expect(client.getQueryData(['vacancies', 'ALL', 'recommended'])).toBeUndefined();
+    expect(client.getQueryData(listKey())).toBeUndefined();
     // …and the frozen page is still what is on screen, unchanged.
     expect(rowOf('Acme').getByText('Not reviewed')).toBeInTheDocument();
 
@@ -1170,7 +1356,7 @@ describe('VacanciesPage / useVacancies', () => {
     await screen.findByText('Acme');
 
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Status'), 'ALL');
+    await applyStatuses(user, []);
     await waitFor(() => expect(list.state.started).toBe(1));
 
     await saveForLater(user, 'Acme');
@@ -1178,14 +1364,14 @@ describe('VacanciesPage / useVacancies', () => {
     // Mid-flight: the optimistic write is *in* the cached page, which is what makes
     // the rollback below a real rollback rather than a no-op on an untouched entry.
     await waitFor(() => expect(patchState.started).toBe(1));
-    const cached = () => cachedStatus(client, ['vacancies', 'NOT_REVIEWED', 'recommended']);
+    const cached = () => cachedStatus(client, listKey('NOT_REVIEWED'));
     expect(cached()).toBe('SAVED_FOR_LATER');
 
     // Now let it fail: the row says so, and the page it wrote is back to what it held.
     patch.release();
     await screen.findByText(/Failed to update vacancy 1/);
     expect(cached()).toBe('NOT_REVIEWED');
-    expect(client.getQueryData(['vacancies', 'ALL', 'recommended'])).toBeUndefined();
+    expect(client.getQueryData(listKey())).toBeUndefined();
 
     list.state.release();
   });
