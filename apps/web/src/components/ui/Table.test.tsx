@@ -116,16 +116,6 @@ describe('Table', () => {
     await expectLoadedTable(table, 'Northwind');
   });
 
-  it('shows `empty` in place of rows, and not while it loads', () => {
-    const { rerender } = render(
-      <Table columns={COLUMNS} items={[]} loading empty="Nothing here." />,
-    );
-    expect(screen.queryByText('Nothing here.')).toBeNull();
-
-    rerender(<Table columns={COLUMNS} items={[]} loading={false} empty="Nothing here." />);
-    expect(screen.getByRole('cell', { name: 'Nothing here.' })).toHaveAttribute('colspan', '2');
-  });
-
   it('names its box when given a label', () => {
     render(<Table label="Companies" columns={COLUMNS} items={ROWS} loading={false} />);
     expect(screen.getByRole('region', { name: 'Companies' })).toContainElement(

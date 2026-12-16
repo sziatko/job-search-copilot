@@ -105,8 +105,9 @@ function HeaderCell<T, S extends string>({
 
 /**
  * A list of rows under a sticky header: skeleton rows under the real header while the
- * first page loads, `empty` in place of rows, and — `virtual` — only the rows in and
- * near the window in the DOM (`useVirtualRows`), in a box that fills a list page's card.
+ * first page loads, and — `virtual` — only the rows in and near the window in the DOM
+ * (`useVirtualRows`), in a box that fills a list page's card. An empty list is the caller's
+ * to say (`TableOrState`).
  */
 export function Table<T extends { id: number }, S extends string = never>({
   columns,
@@ -114,7 +115,6 @@ export function Table<T extends { id: number }, S extends string = never>({
   items,
   loading,
   skeletonRows = 8,
-  empty,
   label,
   minWidth = 760,
   virtual,
@@ -129,9 +129,6 @@ export function Table<T extends { id: number }, S extends string = never>({
    * cannot fire over the skeleton. */
   loading: boolean;
   skeletonRows?: number;
-  /** Shown in one full-width row when there are no rows; without it the table keeps
-   * just its header. */
-  empty?: ReactNode;
   /** Names the scroll box, a region a screen reader can jump to. */
   label?: string;
   /** In px: narrower than this, the box scrolls sideways rather than squeezing the
@@ -217,13 +214,6 @@ export function Table<T extends { id: number }, S extends string = never>({
                 ))}
               </tr>
             ))}
-          {!loading && items.length === 0 && empty && (
-            <tr>
-              <td colSpan={columns.length} className={CELL}>
-                {empty}
-              </td>
-            </tr>
-          )}
           {spacer(paddingTop)}
           {rows.map(({ item, index }) => {
             const current = item.id === currentId;
