@@ -251,6 +251,13 @@ round-trip. Fix: among several matches, prefer analysed rows, or rows not
 
 At the first genuinely complex form. [ADR-0020](decisions/0020-web-router-tanstack.md).
 
+### An empty `/applications` shows no message on a phone
+
+Its empty line sits inside the 1210px-wide table, so on a phone it is past the edge of the
+screen: only the header shows. `/inbox` and `/vacancies` show theirs outside the table, each
+through its own `TableOrState`. Make that one shared component and use it on all three
+pages; the `applications-empty` visual baselines change. Fits phase 14's small fixes.
+
 ### A tip bubble on the top visible row is clipped
 
 The scroll box cuts it. Flip it below the control there; needs `useVirtualRows` to
