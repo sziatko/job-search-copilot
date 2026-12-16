@@ -9,8 +9,11 @@ import {
   type ApplicationSort,
   type ApplicationStatus,
   type ApplicationStatusFilter,
+  applicationStateSchema,
+  applicationStatusSchema,
   type UpdateApplicationInput,
 } from '@/lib/applications/types';
+import { dateBounds, type FilterSet, type Filters, readFilters, writeFilters } from '@/lib/filters';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import { fetchStats } from '@/lib/stats/api';
 import { writeVacancyTags } from '@/lib/tags/api';
@@ -19,9 +22,20 @@ import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
 import { updateApplication, updateVacancyStatus } from '@/lib/vacancies/api';
 import { toastDone, toastMoved } from '@/lib/vacancies/constants';
-import { type RowRef, STATUS_FILTER_ALL, VACANCY_ACTION } from '@/lib/vacancies/types';
+import { type RowRef, VACANCY_ACTION } from '@/lib/vacancies/types';
 
 const route = getRouteApi('/_app/applications');
+
+/** Every filter, and none to open with. The date is the last move's, as the Date column's order. */
+export const APPLICATION_FILTERS: FilterSet<ApplicationStatusFilter> = {
+  status: {
+    options: applicationStatusSchema.options,
+    alone: applicationStateSchema.options,
+    initial: [],
+  },
+  analysis: true,
+  dateLabel: 'Last change',
+};
 
 interface StatusChange extends RowRef {
   status: ApplicationStatus;
@@ -35,13 +49,9 @@ export function useApplications() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
 
-  const statusFilter: ApplicationStatusFilter = search.status ?? STATUS_FILTER_ALL;
-
-  const setStatusFilter = (value: ApplicationStatusFilter) => {
-    void navigate({
-      search: (prev) => ({ ...prev, status: value === STATUS_FILTER_ALL ? undefined : value }),
-    });
-  };
+  const filters = readFilters(search, APPLICATION_FILTERS);
+  const setFilters = (next: Filters<ApplicationStatusFilter>) =>
+    void navigate({ search: (prev) => ({ ...prev, ...writeFilters(next, APPLICATION_FILTERS) }) });
 
   const initialSort = APPLICATION_SORT.newest;
   const currentSort = search.sort ?? initialSort;
@@ -55,8 +65,21 @@ export function useApplications() {
   // new key, so a new list from its first page. Writes below go through the prefix. Search is the
   // search modal's, never this table's.
   const { query, items, total, loadMore } = useInfiniteList(
-    queryKeys.applications(statusFilter, currentSort),
-    (cursor) => listApplicationsPage({ filter: statusFilter, sort: currentSort, cursor }),
+    queryKeys.applications(filters, currentSort),
+    (cursor) => {
+      const { from: movedFrom, to: movedTo } = dateBounds(filters);
+      const { status, recommendation, minScore, maxScore } = filters;
+      return listApplicationsPage({
+        status,
+        recommendation,
+        minScore,
+        maxScore,
+        movedFrom,
+        movedTo,
+        sort: currentSort,
+        cursor,
+      });
+    },
   );
   const loading = query.isPending;
   const loadError = query.error ? query.error.message : null;
@@ -159,8 +182,8 @@ export function useApplications() {
     stats,
     savingIds,
     rowErrors,
-    statusFilter,
-    setStatusFilter,
+    filters,
+    setFilters,
     sort,
     writeTags: tagMutation.mutate,
     changeStatus: ({ id, title, company }: RowRef, status: ApplicationStatus) =>

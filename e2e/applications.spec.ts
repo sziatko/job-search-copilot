@@ -13,8 +13,8 @@ const showing = (n: number) => `Showing ${n} of ${n}`;
 /** A KPI tile: a button named "<label>: <count>". */
 const tile = (page: Page, label: string, count: number) =>
   page.getByRole('button', { name: `${label}: ${count}`, exact: true });
-/** The toolbar's filter — each row's select is "Status of <role> at <company>". */
-const filterSelect = (page: Page) => page.getByLabel('Status', { exact: true });
+const chips = (page: Page) =>
+  page.getByRole('list', { name: 'Filters in use' }).getByRole('listitem');
 /** The ⏳ mark's bubble. */
 const timeoutMark = /days since last update$/;
 
@@ -48,7 +48,7 @@ test('the tiles filter the table: pressed, and kept in the URL', async ({ page }
   await expect(timeout).toHaveAttribute('aria-pressed', 'true');
   await expect(total).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText(showing(timedOut))).toBeVisible();
-  await expect(filterSelect(page)).toHaveValue('TIMEOUT');
+  await expect(chips(page)).toHaveText(['Status: Timeout']);
   // Every row on screen carries the hourglass.
   await expect(rows(page).getByText(timeoutMark)).toHaveCount(await rows(page).count());
 
@@ -67,28 +67,62 @@ test('the tiles filter the table: pressed, and kept in the URL', async ({ page }
   await expect(page.getByText(showing(ofStatus('OFFER')))).toBeVisible();
 });
 
-test('the Status select: Active, Timeout, Awaiting', async ({ page }) => {
+test('the Status filter: Active goes alone, two statuses press no tile', async ({ page }) => {
   await page.goto('/applications');
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  const box = (name: string) => dialog.getByRole('checkbox', { name, exact: true });
+  const openFilters = () => page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const apply = () => dialog.getByRole('button', { name: 'Apply', exact: true }).click();
 
-  await filterSelect(page).selectOption({ label: 'Active' });
+  await openFilters();
+  await box('Awaiting').check();
+  await box('Active').check();
+  await expect(box('Awaiting')).not.toBeChecked();
+  await apply();
   await expect(page).toHaveURL(/\?status=ACTIVE$/);
   await expect(page.getByText(showing(active))).toBeVisible();
   await expect(tile(page, 'Active', active)).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page).getByText(timeoutMark)).toHaveCount(0);
 
-  await filterSelect(page).selectOption({ label: 'Timeout' });
-  await expect(page).toHaveURL(/\?status=TIMEOUT$/);
-  await expect(page.getByText(showing(timedOut))).toBeVisible();
-
-  await filterSelect(page).selectOption({ label: 'Awaiting' });
+  await openFilters();
+  await box('Awaiting').check();
+  await expect(box('Active')).not.toBeChecked();
+  await apply();
   await expect(page).toHaveURL(/\?status=AWAITING$/);
   await expect(page.getByText(showing(ofStatus('AWAITING')))).toBeVisible();
   const selects = rows(page).getByRole('combobox', { name: 'Status' });
   await expect(selects).toHaveCount(ofStatus('AWAITING'));
   for (const select of await selects.all()) await expect(select).toHaveValue('AWAITING');
 
-  await filterSelect(page).selectOption({ label: 'All' });
+  await openFilters();
+  await box('Offer').check();
+  await apply();
+  await expect(chips(page)).toHaveText(['Status: Awaiting, Offer']);
+  await expect(page.getByText(showing(ofStatus('AWAITING') + ofStatus('OFFER')))).toBeVisible();
+  await expect(page.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await page.reload();
+  await expect(chips(page)).toHaveText(['Status: Awaiting, Offer']);
+
+  await page.getByRole('button', { name: 'Reset' }).click();
   await expect(page).toHaveURL(/\/applications$/);
+});
+
+test('a tile keeps the score filter, and an empty list says so on a phone', async ({
+  page,
+  db,
+}) => {
+  await page.goto('/applications?minScore=80');
+  await tile(page, 'Rejected', ofStatus('REJECTED')).click();
+  await expect(page).toHaveURL(/\?minScore=80&status=REJECTED$/);
+  await expect(chips(page)).toHaveText(['Status: Rejected', 'Score: from 80']);
+  const count = await db.vacancy.count({
+    where: { status: 'REJECTED', matchScore: { gte: 80 } },
+  });
+  await expect(page.getByText(showing(count))).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/applications?to=2001-01-01');
+  await expect(page.getByText('No applications match this filter.')).toBeInViewport({ ratio: 1 });
 });
 
 test("a move to Awaiting, then Offer: the tiles and the dashboard's counts follow", async ({

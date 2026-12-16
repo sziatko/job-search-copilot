@@ -2,6 +2,8 @@
 // text. `Filters` is what a page and its modal work with; the URL is read into it and written from
 // it here only.
 import { z } from 'zod';
+import { APPLICATION_STATE_LABELS } from './applications/constants';
+import type { ApplicationState } from './applications/types';
 import { date } from './dates';
 import { RECOMMENDATION_TAGS, STATUS_LABELS } from './vacancies/constants';
 import {
@@ -45,11 +47,19 @@ export const filterSearchSchema = z.object({
   to: daySchema.optional().catch(undefined),
 });
 
-type FilterSearch<S extends VacancyStatus> = z.infer<typeof filterSearchSchema> & {
+/** What a Status filter takes: a stored status, or /applications' derived Active / Timeout. */
+export type FilterStatus = VacancyStatus | ApplicationState;
+
+export const FILTER_STATUS_LABELS: Record<FilterStatus, string> = {
+  ...APPLICATION_STATE_LABELS,
+  ...STATUS_LABELS,
+};
+
+type FilterSearch<S extends FilterStatus> = z.infer<typeof filterSearchSchema> & {
   status?: S | S[] | typeof STATUS_FILTER_ALL;
 };
 
-export interface Filters<S extends VacancyStatus = VacancyStatus> {
+export interface Filters<S extends FilterStatus = FilterStatus> {
   /** Any of these; empty is every status of the page. */
   status: readonly S[];
   /** Any of these; empty is no filter. */
@@ -63,20 +73,25 @@ export interface Filters<S extends VacancyStatus = VacancyStatus> {
 }
 
 /** What a page, or an inbox tab, filters by. All of them have the date. */
-export interface FilterSet<S extends VacancyStatus = VacancyStatus> {
-  /** The Status field: its options, and the ones the page opens with. */
-  status?: { options: readonly S[]; initial: readonly S[] };
+export interface FilterSet<S extends FilterStatus = FilterStatus> {
+  /** The Status field: its options, the ones that go alone, never beside another, and the ones
+   * the page opens with. */
+  status?: { options: readonly S[]; alone?: readonly S[]; initial: readonly S[] };
   /** Recommendation and Score, where the rows have an analysis. */
   analysis: boolean;
+  /** What the date filter is called, where it is not the day the vacancy was added. */
+  dateLabel?: string;
 }
 
-export const FILTER_LABELS = {
+export type FilterField = 'status' | 'recommendation' | 'score' | 'added';
+
+/** The fields' names on a page, in the chips' order. */
+export const filterLabels = ({ dateLabel = 'Added' }: FilterSet): Record<FilterField, string> => ({
   status: 'Status',
   recommendation: 'Recommendation',
   score: 'Score',
-  added: 'Added',
-} as const;
-export type FilterField = keyof typeof FILTER_LABELS;
+  added: dateLabel,
+});
 
 export function isReversed<T extends string | number>(from: T | undefined, to: T | undefined) {
   return from !== undefined && to !== undefined && from > to;
@@ -88,23 +103,39 @@ function pick<T extends string>(options: readonly T[], chosen: T | readonly T[] 
   return options.filter((option) => list.includes(option));
 }
 
-/** Every status of the page is the same as none. */
-function pickStatuses<S extends VacancyStatus>(options: readonly S[], chosen: S | readonly S[]) {
+/** One that goes alone leaves the others out; every other status of the page is the same as
+ * none. */
+function pickStatuses<S extends FilterStatus>(
+  { options, alone = [] }: NonNullable<FilterSet<S>['status']>,
+  chosen: S | readonly S[],
+): S[] {
+  const [single] = pick(alone, chosen);
+  if (single) return [single];
   const picked = pick(options, chosen);
   return picked.length === options.length ? [] : picked;
 }
 
+/** The checked statuses after a click: one that goes alone takes the place of the others, and
+ * the reverse. `next` is the checked ones as the click left them. */
+export function toggleStatuses<S extends FilterStatus>(
+  current: readonly S[],
+  next: readonly S[],
+  alone: readonly S[] = [],
+): S[] {
+  const added = next.find((status) => !current.includes(status));
+  if (added && alone.includes(added)) return [added];
+  return next.filter((status) => !alone.includes(status));
+}
+
 /** The URL's filters, without what the page does not offer and without a reversed range. */
-export function readFilters<S extends VacancyStatus>(
+export function readFilters<S extends FilterStatus>(
   search: FilterSearch<S>,
   { status, analysis }: FilterSet<S>,
 ): Filters<S> {
   const { minScore, maxScore, added, from, to } = search;
   const statuses = () => {
     if (!status || search.status === STATUS_FILTER_ALL) return [];
-    return search.status === undefined
-      ? status.initial
-      : pickStatuses(status.options, search.status);
+    return search.status === undefined ? status.initial : pickStatuses(status, search.status);
   };
   return {
     status: statuses(),
@@ -119,13 +150,13 @@ const writeList = <T extends string>(list: readonly T[]): T | T[] | undefined =>
 
 /** The filters as the URL has them. Every key is there, `undefined` for one that is off or at the
  * page's default, so spreading this over a search clears it. */
-export function writeFilters<S extends VacancyStatus>(
+export function writeFilters<S extends FilterStatus>(
   filters: Filters<S>,
   { status, analysis }: FilterSet<S>,
 ) {
   const statuses = () => {
     if (!status) return undefined;
-    const picked = pickStatuses(status.options, filters.status);
+    const picked = pickStatuses(status, filters.status);
     if (String(picked) === String(status.initial)) return undefined;
     return writeList(picked) ?? STATUS_FILTER_ALL;
   };
@@ -141,7 +172,7 @@ export function writeFilters<S extends VacancyStatus>(
 }
 
 /** Whether the page shows what it opens with. */
-export function isDefault<S extends VacancyStatus>(filters: Filters<S>, set: FilterSet<S>) {
+export function isDefault<S extends FilterStatus>(filters: Filters<S>, set: FilterSet<S>) {
   return Object.values(writeFilters(filters, set)).every((value) => value === undefined);
 }
 
@@ -179,17 +210,21 @@ function rangeText(from: string | undefined, to: string | undefined): string {
 }
 
 /** One chip for each field in use. */
-export function filterChips(filters: Filters): { field: FilterField; text: string }[] {
+export function filterChips(
+  filters: Filters,
+  set: FilterSet,
+): { field: FilterField; text: string }[] {
+  const labels = filterLabels(set);
   const dayText = (day: string | undefined) => day && date(localDay(day));
   const values: Record<FilterField, string> = {
-    status: filters.status.map((status) => STATUS_LABELS[status]).join(', '),
+    status: filters.status.map((status) => FILTER_STATUS_LABELS[status]).join(', '),
     recommendation: filters.recommendation.map((rec) => RECOMMENDATION_TAGS[rec].text).join(', '),
     score: rangeText(filters.minScore?.toString(), filters.maxScore?.toString()),
     added: filters.added
       ? ADDED_PRESET_LABELS[filters.added]
       : rangeText(dayText(filters.from), dayText(filters.to)),
   };
-  return (Object.keys(FILTER_LABELS) as FilterField[])
+  return (Object.keys(labels) as FilterField[])
     .filter((field) => values[field] !== '')
-    .map((field) => ({ field, text: `${FILTER_LABELS[field]}: ${values[field]}` }));
+    .map((field) => ({ field, text: `${labels[field]}: ${values[field]}` }));
 }

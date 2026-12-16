@@ -100,6 +100,24 @@ function sortRows(
   );
 }
 
+/** The filters both lists take: statuses, recommendations, a score range and a date range. */
+function filterMatcher(
+  query: URLSearchParams,
+  date: { at: 'createdAt' | 'statusChangedAt'; from: string | null; to: string | null },
+) {
+  const statuses = query.get('status')?.split(',');
+  const recommendations = query.get('recommendation')?.split(',');
+  const [minScore, maxScore] = [query.get('minScore'), query.get('maxScore')];
+  return (row: FakeVacancy) =>
+    (!statuses || statuses.includes(row.status)) &&
+    (!recommendations ||
+      (row.recommendation !== null && recommendations.includes(row.recommendation))) &&
+    (minScore === null || (row.matchScore !== null && row.matchScore >= Number(minScore))) &&
+    (maxScore === null || (row.matchScore !== null && row.matchScore <= Number(maxScore))) &&
+    (date.from === null || Date.parse(row[date.at]) >= Date.parse(date.from)) &&
+    (date.to === null || Date.parse(row[date.at]) < Date.parse(date.to));
+}
+
 /** Core's timeout rule (ADR-0031), which the real endpoint sends as `timedOut`:
  * open, and not moved for TIMEOUT_DAYS days. */
 function isTimedOut(row: FakeVacancy) {
@@ -176,23 +194,18 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
     // Filter server-side, like the real endpoint, and report `total` as the
     // number of matches rather than the size of the page — the tables' footers read it.
     const query = new URL(request.url).searchParams;
-    const statuses = query.get('status')?.split(',');
-    const recommendations = query.get('recommendation')?.split(',');
-    const [minScore, maxScore] = [query.get('minScore'), query.get('maxScore')];
-    const [addedFrom, addedTo] = [query.get('addedFrom'), query.get('addedTo')];
+    const filtered = filterMatcher(query, {
+      at: 'createdAt',
+      from: query.get('addedFrom'),
+      to: query.get('addedTo'),
+    });
     const search = query.get('search');
     const sameCompanyAs = query.get('sameCompanyAs');
     const hasText = query.get('hasText');
     const cursor = query.get('cursor');
     const sort = vacancySortSchema.parse(query.get('sort') ?? 'newest');
     const matches = (row: FakeVacancy) =>
-      (!statuses || statuses.includes(row.status)) &&
-      (!recommendations ||
-        (row.recommendation !== null && recommendations.includes(row.recommendation))) &&
-      (minScore === null || (row.matchScore !== null && row.matchScore >= Number(minScore))) &&
-      (maxScore === null || (row.matchScore !== null && row.matchScore <= Number(maxScore))) &&
-      (addedFrom === null || Date.parse(row.createdAt) >= Date.parse(addedFrom)) &&
-      (addedTo === null || Date.parse(row.createdAt) < Date.parse(addedTo)) &&
+      filtered(row) &&
       (!sameCompanyAs ||
         (row.status !== 'FILTERED_OUT' && sameCompany(row.company, sameCompanyAs))) &&
       // `fullText` undefined = the test does not care, and counts as text — as below.
@@ -397,14 +410,18 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       const query = new URL(request.url).searchParams;
       const limit = Number(query.get('limit') ?? 50);
       const cursor = query.get('cursor');
-      const status = query.get('status');
+      const filtered = filterMatcher(query, {
+        at: 'statusChangedAt',
+        from: query.get('movedFrom'),
+        to: query.get('movedTo'),
+      });
       const state = query.get('state');
       const search = query.get('search')?.toLowerCase();
       const sameCompanyAs = query.get('sameCompanyAs');
       const matches = (row: FakeVacancy) =>
         isPipelineStatus(row.status) &&
         (!sameCompanyAs || sameCompany(row.company, sameCompanyAs)) &&
-        (!status || row.status === status) &&
+        filtered(row) &&
         (!state ||
           (state === 'timedOut'
             ? isTimedOut(row)

@@ -2,7 +2,6 @@ import { ApplicationStatusSelect } from '@/components/applications/ApplicationSt
 import { IconEdit } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { DetailsLink } from '@/components/ui/DetailsLink';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { ScorePill } from '@/components/ui/ScorePill';
 import { type Column, Table, type TableSort } from '@/components/ui/Table';
 import {
@@ -43,7 +42,6 @@ export function ApplicationsTable({
   onEndReached,
   filterKey,
   sort,
-  emptyMessage,
 }: {
   loading: boolean;
   items: ApplicationListItem[];
@@ -55,10 +53,9 @@ export function ApplicationsTable({
   onAddTag: (item: ApplicationListItem) => void;
   onRemoveTag: (id: number, tag: TagRef) => void;
   onEndReached?: () => void;
-  /** The page's filter and order: a change scrolls the box back to the top. */
+  /** The page's filters and order: a change scrolls the box back to the top. */
   filterKey: string;
   sort: TableSort<ApplicationSort>;
-  emptyMessage: string;
 }) {
   const columns: Column<ApplicationListItem, ApplicationSort>[] = [
     {
@@ -173,7 +170,6 @@ export function ApplicationsTable({
       sort={sort}
       items={items}
       loading={loading}
-      empty={<EmptyState>{emptyMessage}</EmptyState>}
       minWidth={1210}
       virtual={{ onEndReached, resetKey: filterKey }}
     />

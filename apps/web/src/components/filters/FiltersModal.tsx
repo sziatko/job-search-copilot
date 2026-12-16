@@ -9,14 +9,17 @@ import {
   addedPresetSchema,
   CLEARED,
   DAY_BOUNDS,
-  FILTER_LABELS,
+  FILTER_STATUS_LABELS,
   type FilterSet,
+  type FilterStatus,
   type Filters,
+  filterLabels,
   isReversed,
   SCORE_BOUNDS,
+  toggleStatuses,
 } from '@/lib/filters';
-import { RECOMMENDATION_TAGS, STATUS_LABELS } from '@/lib/vacancies/constants';
-import { recommendationSchema, type VacancyStatus } from '@/lib/vacancies/types';
+import { RECOMMENDATION_TAGS } from '@/lib/vacancies/constants';
+import { recommendationSchema } from '@/lib/vacancies/types';
 
 type Period = 'any' | AddedPreset | 'custom';
 
@@ -117,7 +120,7 @@ function RangeFields({
 }
 
 /** A table's filters in one form, applied together by its button. */
-export function FiltersModal<S extends VacancyStatus>({
+export function FiltersModal<S extends FilterStatus>({
   set,
   filters,
   onApply,
@@ -131,6 +134,7 @@ export function FiltersModal<S extends VacancyStatus>({
   /** `Modal`'s. */
   returnFocus: RefObject<HTMLElement | null>;
 }) {
+  const labels = filterLabels(set);
   const titleId = useId();
   const periodName = useId();
   const [draft, setDraft] = useState(filters);
@@ -171,23 +175,25 @@ export function FiltersModal<S extends VacancyStatus>({
         <div className="-mx-1 mt-4 max-h-[60vh] space-y-5 overflow-y-auto px-1 pb-1">
           {set.status && (
             <CheckboxGroup
-              legend={FILTER_LABELS.status}
-              options={set.status.options}
-              labelOf={(status) => STATUS_LABELS[status]}
+              legend={labels.status}
+              options={[...(set.status.alone ?? []), ...set.status.options]}
+              labelOf={(status) => FILTER_STATUS_LABELS[status]}
               value={draft.status}
-              onChange={(status) => change({ status })}
+              onChange={(next) =>
+                change({ status: toggleStatuses(draft.status, next, set.status?.alone) })
+              }
             />
           )}
           {set.analysis && (
             <>
               <CheckboxGroup
-                legend={FILTER_LABELS.recommendation}
+                legend={labels.recommendation}
                 options={recommendationSchema.options}
                 labelOf={(recommendation) => RECOMMENDATION_TAGS[recommendation].text}
                 value={draft.recommendation}
                 onChange={(recommendation) => change({ recommendation })}
               />
-              <Group legend={FILTER_LABELS.score}>
+              <Group legend={labels.score}>
                 <RangeFields
                   type="number"
                   bounds={SCORE_BOUNDS}
@@ -206,7 +212,7 @@ export function FiltersModal<S extends VacancyStatus>({
               </Group>
             </>
           )}
-          <Group legend={FILTER_LABELS.added}>
+          <Group legend={labels.added}>
             <div className="mb-3 flex flex-wrap gap-x-4 gap-y-2">
               {PERIODS.map(({ value, label }) => (
                 <Checkbox

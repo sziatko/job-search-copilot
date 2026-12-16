@@ -95,16 +95,6 @@ describe('router', () => {
     }
   });
 
-  it('ignores a junk ?status= on /applications instead of dropping the page', async () => {
-    mswServer.use(...buildHandlers([]), statsHandler());
-    renderAt('/applications?status=BOGUS');
-
-    // No coercion could make `BOGUS` a status, so it falls back to what an absent
-    // value means: no filter.
-    expect(await screen.findByLabelText('Status')).toHaveValue('ALL');
-    expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
-  });
-
   it.each([
     // Old links have one plain value.
     ['/vacancies?status=DECLINED', ['Status: Declined']],
@@ -113,8 +103,17 @@ describe('router', () => {
     ['/vacancies?status=BOGUS', ['Status: Not reviewed']],
     ['/vacancies?status=["DECLINED","BOGUS"]', ['Status: Not reviewed']],
     ['/vacancies?status=7&minScore=high&to=2026-02-30', ['Status: Not reviewed']],
+    ['/applications?status=ACTIVE', ['Status: Active']],
+    ['/applications?status=TIMEOUT', ['Status: Timeout']],
+    ['/applications?status=OFFER', ['Status: Offer']],
+    ['/applications?status=ALL', []],
+    ['/applications?status=["APPLIED","OFFER"]', ['Status: Applied, Offer']],
+    ['/applications?status=["APPLIED","ACTIVE"]', ['Status: Active']],
+    ['/applications?status=BOGUS', []],
+    // Not a status of the page.
+    ['/applications?status=DECLINED&minScore=50', ['Score: from 50']],
   ])('reads the filters of %s', async (path, chips) => {
-    mswServer.use(...buildHandlers([]));
+    mswServer.use(...buildHandlers([]), statsHandler());
     renderAt(path);
     await screen.findByRole('button', { name: 'Filters' });
     expect(filterChipTexts()).toEqual(chips);

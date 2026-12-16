@@ -109,7 +109,6 @@ const indexRoute = createRoute({
 // tree) — for a URL a user can trivially type. So junk falls back to "no filter" or the
 // page's default order, the same state an absent value means. An unknown key (a stale `?q=`) is dropped by
 // `z.object`.
-const statusFilterSchema = applicationStatusFilterSchema.optional().catch(undefined);
 
 // /vacancies: the filters go to the API (ADR-0030). An absent `status` is the NOT_REVIEWED
 // default — and so is a status outside the page's context (`?status=APPLIED`).
@@ -167,10 +166,12 @@ const settingsRoute = createRoute({
   staticData: SETTINGS_META,
 });
 
-// The /applications status filter and order. Parsed / validated by zod on every navigation —
-// see the note above on why it is lenient.
-const applicationsSearchSchema = z.object({
-  status: statusFilterSchema,
+// /applications: an absent `status` is no filter, and so is an old link's `ALL`.
+const applicationsSearchSchema = filterSearchSchema.extend({
+  status: z
+    .union([z.literal(STATUS_FILTER_ALL), oneOrMore(applicationStatusFilterSchema)])
+    .optional()
+    .catch(undefined),
   sort: applicationSortSchema.optional().catch(undefined),
 });
 

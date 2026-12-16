@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   dateBounds,
   type FilterSet,
+  type FilterStatus,
   type Filters,
   filterChips,
   isDefault,
   readFilters,
+  toggleStatuses,
   writeFilters,
 } from './filters';
 
@@ -69,7 +71,7 @@ describe('dateBounds', () => {
 
   it('names the local day in the chip, west of UTC too', () => {
     at('America/New_York', '2026-06-10T12:00:00Z', 240);
-    expect(filterChips({ ...none, from: '2026-12-01' })).toEqual([
+    expect(filterChips({ ...none, from: '2026-12-01' }, PAGE)).toEqual([
       { field: 'added', text: 'Added: from 01 Dec 2026' },
     ]);
   });
@@ -107,7 +109,7 @@ describe('readFilters and writeFilters', () => {
 
   it('drops both ends of a reversed range, and a range beside a preset', () => {
     const reversed = { minScore: 90, maxScore: 10, from: '2026-12-02', to: '2026-12-01' };
-    expect(filterChips(readFilters(reversed, { analysis: true }))).toEqual([]);
+    expect(filterChips(readFilters(reversed, { analysis: true }), { analysis: true })).toEqual([]);
     expect(readFilters({ added: 'today', from: '2026-12-01' }, { analysis: true })).toEqual({
       ...none,
       added: 'today',
@@ -117,9 +119,35 @@ describe('readFilters and writeFilters', () => {
   it('keeps a score of 0 and an open end', () => {
     const filters = readFilters({ minScore: 0 }, { analysis: true });
     expect(writeFilters(filters, { analysis: true })).toEqual({ minScore: 0 });
-    expect(filterChips(filters)).toEqual([{ field: 'score', text: 'Score: from 0' }]);
-    expect(filterChips({ ...none, maxScore: 40 })).toEqual([
+    expect(filterChips(filters, { analysis: true })).toEqual([
+      { field: 'score', text: 'Score: from 0' },
+    ]);
+    expect(filterChips({ ...none, maxScore: 40 }, { analysis: true })).toEqual([
       { field: 'score', text: 'Score: up to 40' },
     ]);
+  });
+
+  it('keeps a status that goes alone out of any list', () => {
+    const set: FilterSet<'ACTIVE' | 'TIMEOUT' | 'APPLIED' | 'OFFER'> = {
+      status: { options: ['APPLIED', 'OFFER'], alone: ['ACTIVE', 'TIMEOUT'], initial: [] },
+      analysis: true,
+      dateLabel: 'Last change',
+    };
+    const filters = readFilters({ status: ['OFFER', 'TIMEOUT'], added: 'today' }, set);
+    expect(filters.status).toEqual(['TIMEOUT']);
+    expect(writeFilters(filters, set).status).toBe('TIMEOUT');
+    expect(filterChips(filters, set).map(({ text }) => text)).toEqual([
+      'Status: Timeout',
+      'Last change: Today',
+    ]);
+    // None is the default here, so it is absent from the URL, as every one of the list is.
+    expect(writeFilters({ ...none, status: ['APPLIED', 'OFFER'] }, set).status).toBeUndefined();
+
+    const toggled = (current: FilterStatus[], next: FilterStatus[]) =>
+      toggleStatuses(current, next, set.status?.alone);
+    expect(toggled(['APPLIED', 'OFFER'], ['ACTIVE', 'APPLIED', 'OFFER'])).toEqual(['ACTIVE']);
+    expect(toggled(['ACTIVE'], ['ACTIVE', 'TIMEOUT'])).toEqual(['TIMEOUT']);
+    expect(toggled(['ACTIVE'], ['ACTIVE', 'OFFER'])).toEqual(['OFFER']);
+    expect(toggled(['ACTIVE'], [])).toEqual([]);
   });
 });

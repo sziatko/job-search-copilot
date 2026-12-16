@@ -10,7 +10,7 @@
 export const queryKeys = {
   /** The vacancy tables' paged lists (/vacancies, /inbox); the filters follow. */
   vacancies: (...filters: readonly unknown[]) => ['vacancies', ...filters] as const,
-  /** /applications' paged lists; the status filter follows. */
+  /** /applications' paged lists; the filters follow. */
   applications: (...filters: readonly unknown[]) => ['applications', ...filters] as const,
   /** One vacancy's own page. */
   vacancy: (...id: [id?: number]) => ['vacancy', ...id] as const,

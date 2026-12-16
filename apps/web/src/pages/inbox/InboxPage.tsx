@@ -127,7 +127,8 @@ export function InboxPage() {
   });
   const { loading, loadError, total, items } = rows;
 
-  const emptyLine = filterChips(filters).length > 0 ? 'No vacancies match this filter.' : empty;
+  const emptyLine =
+    filterChips(filters, filterSet).length > 0 ? 'No vacancies match this filter.' : empty;
 
   // Page state, not row state — see VacanciesPage.
   const [companyHistory, setCompanyHistory] = useState<{

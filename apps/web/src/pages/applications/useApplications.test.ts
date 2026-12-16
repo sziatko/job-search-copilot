@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApplicationPage } from '@/lib/applications/api';
 import type { Stats } from '@/lib/stats/types';
 import { routeTree } from '@/router';
+import { applyStatuses, filterChipTexts, openFilters } from '@/test/filters';
 import {
   buildHandlers,
   type FakeVacancy,
@@ -81,9 +82,6 @@ function renderApplications(path = '/applications') {
   };
 }
 
-/** The toolbar's Status filter — each row's pipeline select is "Status of <role> at
- * <company>". */
-const statusFilter = () => screen.getByLabelText('Status');
 /** The one row's pipeline select. */
 const rowSelect = () =>
   within(screen.getByRole('table')).getByRole('combobox', { name: /^Status/ });
@@ -337,13 +335,13 @@ describe('ApplicationsPage / useApplications', () => {
     await screen.findByText('Acme');
 
     const user = userEvent.setup();
-    await user.selectOptions(statusFilter(), 'REJECTED');
+    await applyStatuses(user, ['Rejected']);
 
     await waitFor(() => expect(screen.queryByText('Acme')).not.toBeInTheDocument());
     expect(screen.getByText('Beta Corp')).toBeInTheDocument();
   });
 
-  it('lists the pipeline only under All: its endpoint is the context, so no status goes', async () => {
+  it('lists the pipeline only with no filter: its endpoint is the context, so no status goes', async () => {
     const lists: URL[] = [];
     mswServer.events.on('request:start', ({ request }) => {
       const url = new URL(request.url);
@@ -353,7 +351,7 @@ describe('ApplicationsPage / useApplications', () => {
     renderApplications();
 
     await screen.findByText('Acme');
-    expect(statusFilter()).toHaveValue('ALL');
+    expect(filterChipTexts()).toEqual([]);
     expect(screen.queryByText('Triage Co')).not.toBeInTheDocument();
     expect(lists.at(-1)?.searchParams.has('status')).toBe(false);
     mswServer.events.removeAllListeners();
@@ -381,7 +379,7 @@ describe('ApplicationsPage / useApplications', () => {
     expect(screen.getAllByTestId('kpi-tile')).toHaveLength(6);
   });
 
-  it('filters from a KPI tile through the server, and keeps the dropdown in sync', async () => {
+  it('filters from a KPI tile through the server, and gives its chip', async () => {
     const requests: string[] = [];
     mswServer.events.on('request:start', ({ request }) => {
       if (request.url.includes('/applications')) requests.push(request.url);
@@ -405,7 +403,7 @@ describe('ApplicationsPage / useApplications', () => {
 
     await waitFor(() => expect(screen.queryByText('Fresh Co')).not.toBeInTheDocument());
     expect(screen.getByText('Stale Co')).toBeInTheDocument();
-    expect(statusFilter()).toHaveValue('TIMEOUT');
+    expect(filterChipTexts()).toEqual(['Status: Timeout']);
     expect(requests.at(-1)).toMatch(/[?&]state=timedOut/);
     expect(requests.at(-1)).not.toMatch(/[?&]status=/);
 
@@ -414,7 +412,7 @@ describe('ApplicationsPage / useApplications', () => {
     mswServer.events.removeAllListeners();
   });
 
-  it('shows an Awaiting tile that filters by AWAITING, as the dropdown does', async () => {
+  it('shows an Awaiting tile that filters by AWAITING', async () => {
     serve(
       [
         application({ id: 1, company: 'Waiting Co', status: 'AWAITING' }),
@@ -424,14 +422,165 @@ describe('ApplicationsPage / useApplications', () => {
     );
     renderApplications();
     await screen.findByText('Waiting Co');
-    expect(within(statusFilter()).getByRole('option', { name: 'Awaiting' })).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Awaiting: 1' }));
 
     await waitFor(() => expect(screen.queryByText('Fresh Co')).not.toBeInTheDocument());
     expect(screen.getByText('Waiting Co')).toBeInTheDocument();
-    expect(statusFilter()).toHaveValue('AWAITING');
+    expect(filterChipTexts()).toEqual(['Status: Awaiting']);
+  });
+
+  describe('the filters', () => {
+    const open = async (path?: string) => {
+      const asked: URLSearchParams[] = [];
+      mswServer.events.on('request:start', ({ request }) => {
+        const url = new URL(request.url);
+        if (url.pathname.endsWith('/applications')) asked.push(url.searchParams);
+      });
+      serve(
+        [
+          application({ id: 1, company: 'Fresh Co', matchScore: 90, statusChangedAt: daysAgo(1) }),
+          application({ id: 2, company: 'Low Co', matchScore: 40, statusChangedAt: daysAgo(2) }),
+          application({
+            id: 3,
+            company: 'Offer Co',
+            status: 'OFFER',
+            matchScore: 80,
+            recommendation: 'APPLY_WITH_CAVEATS',
+            statusChangedAt: daysAgo(3),
+          }),
+          application({ id: 4, company: 'Stale Co', matchScore: 95, statusChangedAt: daysAgo(60) }),
+          application({
+            id: 5,
+            company: 'Rejected Co',
+            status: 'REJECTED',
+            matchScore: null,
+            recommendation: null,
+            statusChangedAt: daysAgo(70),
+          }),
+        ],
+        pipeline({ APPLIED: 3, OFFER: 1, REJECTED: 1 }, 2, 1),
+      );
+      const { router } = renderApplications(path);
+      await screen.findByRole('button', { name: 'Total: 5' });
+      return {
+        user: userEvent.setup(),
+        search: () => router.state.location.search,
+        lastAsked: () => Object.fromEntries(asked.at(-1) ?? []),
+      };
+    };
+    const button = (name: string) => screen.getByRole('button', { name });
+    const shows = (...companies: string[]) =>
+      waitFor(() => expect(companyOrder()).toEqual(companies));
+    /** The labels of the tiles that are pressed. */
+    const pressed = () =>
+      screen
+        .getAllByTestId('kpi-tile')
+        .filter((tile) => tile.getAttribute('aria-pressed') === 'true')
+        .map((tile) => tile.getAttribute('aria-label'));
+
+    it('a tile sets the status alone: the score filter and the order stay, and Total clears only it', async () => {
+      const { user, search, lastAsked } = await open('/applications?minScore=60&sort=highestScore');
+      await shows('Stale Co', 'Fresh Co', 'Offer Co');
+      expect(pressed()).toEqual(['Total: 5']);
+
+      await user.click(button('Applied: 3'));
+      await shows('Stale Co', 'Fresh Co');
+      expect(filterChipTexts()).toEqual(['Status: Applied', 'Score: from 60']);
+      expect(pressed()).toEqual(['Applied: 3']);
+      expect(lastAsked()).toMatchObject({ status: 'APPLIED', minScore: '60' });
+
+      await user.click(button('Active: 2'));
+      await shows('Fresh Co');
+      expect(search()).toEqual({ status: 'ACTIVE', minScore: 60, sort: 'highestScore' });
+
+      await user.click(button('Total: 5'));
+      await shows('Stale Co', 'Fresh Co', 'Offer Co');
+      expect(filterChipTexts()).toEqual(['Score: from 60']);
+      expect(search()).toEqual({ minScore: 60, sort: 'highestScore' });
+      expect(pressed()).toEqual(['Total: 5']);
+    });
+
+    it('two statuses press no tile', async () => {
+      const { user, search, lastAsked } = await open();
+      await applyStatuses(user, ['Offer', 'Rejected']);
+
+      await shows('Offer Co', 'Rejected Co');
+      expect(search()).toEqual({ status: ['OFFER', 'REJECTED'] });
+      expect(lastAsked()).toMatchObject({ status: 'OFFER,REJECTED' });
+      expect(pressed()).toEqual([]);
+    });
+
+    it('Active clears the status checkboxes in the modal, and the reverse', async () => {
+      const { user, search } = await open('/applications?status=["APPLIED","OFFER"]');
+      const modal = await openFilters(user);
+      const box = (name: string) => modal.getByRole('checkbox', { name });
+      const status = within(modal.getByRole('group', { name: 'Status' }));
+      const checked = () =>
+        status
+          .getAllByRole<HTMLInputElement>('checkbox')
+          .filter((input) => input.checked)
+          .map((input) => input.parentElement?.textContent);
+      expect(checked()).toEqual(['Applied', 'Offer']);
+
+      await user.click(box('Active'));
+      expect(checked()).toEqual(['Active']);
+      await user.click(box('Timeout'));
+      expect(checked()).toEqual(['Timeout']);
+      await user.click(box('Rejected'));
+      expect(checked()).toEqual(['Rejected']);
+      await user.click(box('Active'));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      await shows('Fresh Co', 'Low Co');
+      expect(search()).toEqual({ status: 'ACTIVE' });
+      expect(pressed()).toEqual(['Active: 2']);
+    });
+
+    it('an old ?status=ACTIVE link goes out as the state', async () => {
+      const { lastAsked } = await open('/applications?status=ACTIVE');
+      await shows('Fresh Co', 'Low Co');
+      expect(lastAsked()).toMatchObject({ state: 'active' });
+      expect(lastAsked()).not.toHaveProperty('status');
+    });
+
+    it('filters by the last change and by recommendation', async () => {
+      const { user, search, lastAsked } = await open();
+      const modal = await openFilters(user);
+      const change = within(modal.getByRole('group', { name: 'Last change' }));
+      await user.click(change.getByRole('radio', { name: '7 days' }));
+      await user.click(modal.getByRole('checkbox', { name: 'Consider' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      // Applied 10 days ago, moved 3 days ago: the move counts.
+      await shows('Offer Co');
+      expect(filterChipTexts()).toEqual(['Recommendation: Consider', 'Last change: 7 days']);
+      expect(search()).toEqual({ recommendation: 'APPLY_WITH_CAVEATS', added: '7d' });
+      expect(lastAsked()).toHaveProperty('movedFrom');
+
+      await user.click(button('Remove filter Last change'));
+      await waitFor(() => expect(filterChipTexts()).toEqual(['Recommendation: Consider']));
+      await user.click(button('Reset'));
+      await shows('Fresh Co', 'Low Co', 'Offer Co', 'Stale Co', 'Rejected Co');
+      expect(search()).toEqual({});
+    });
+
+    it('says outside the table that nothing matches the filter', async () => {
+      const { user } = await open('/applications?maxScore=10');
+      expect(await screen.findByText('No applications match this filter.')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+      await user.click(button('Remove filter Score'));
+      await screen.findByText('Fresh Co');
+    });
+
+    it('says outside the table that nothing is recorded, without a filter', async () => {
+      serve([]);
+      renderApplications();
+      expect(await screen.findByText('No applications recorded yet.')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
   });
 
   it('loads the next page when the table scrolls to the last loaded row', async () => {
