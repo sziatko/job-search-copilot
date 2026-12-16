@@ -38,4 +38,4 @@ against `isError` tool results — over the same service call.
 - A third transport → a thin adapter over the same services too.
 
 ## Related
-[ADR-0005](0005-analyze-once.md), [`../contracts.md`](../contracts.md).
+[ADR-0046](0046-reanalysis-is-explicit.md), [`../contracts.md`](../contracts.md).

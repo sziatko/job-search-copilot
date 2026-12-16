@@ -22,24 +22,13 @@ const TRIAGE_OPTIONS = Object.values(VACANCY_ACTION).map((value) => ({
   label: STATUS_LABELS[value],
 }));
 
-/** NEW's select: what its row offers; FILTERED_OUT's adds the triage actions; the rest
- * pick among those. */
-function selectOptions(
-  status: RowAction,
-  rowOptions: SelectOption<RowAction>[],
-): readonly SelectOption<RowAction>[] {
-  if (status === ROW_ACTION.NEW) return rowOptions;
-  if (status === ROW_ACTION.FILTERED_OUT) return [...rowOptions, ...TRIAGE_OPTIONS];
-  return TRIAGE_OPTIONS;
-}
-
 /**
  * Before APPLIED, the /vacancies actions — Applied records the application through its
  * dialog, Declined confirms first, Saved for later asks for an optional comment; from
  * APPLIED on, the /applications pipeline select. NEW and FILTERED_OUT come before
  * triage: their select offers what the row buttons do (`actionsFor`), under the status
- * itself. FILTERED_OUT's adds the /vacancies actions after them: here the user overrules
- * the analyzer's SKIP, or records an application made elsewhere; /inbox only sorts.
+ * itself — and FILTERED_OUT's every /vacancies action, where an /inbox row has only the
+ * ones that overrule the analyzer's SKIP.
  */
 export function StatusControl({
   vacancy,
@@ -66,11 +55,12 @@ export function StatusControl({
     else page.moveTriage(next);
   }
 
-  const rowOptions = [status, ...actionsFor(vacancy)].map((value) => ({
-    value,
-    label: STATUS_LABELS[value],
-  }));
-  const options = selectOptions(status, rowOptions);
+  // A /vacancies action is in TRIAGE_OPTIONS already: each is listed once.
+  const rowOptions = [status, ...actionsFor(vacancy)]
+    .filter((value) => !(value in VACANCY_ACTION))
+    .map((value) => ({ value, label: STATUS_LABELS[value] }));
+  const options: readonly SelectOption<RowAction>[] =
+    status === ROW_ACTION.NEW ? rowOptions : [...rowOptions, ...TRIAGE_OPTIONS];
 
   return (
     <>

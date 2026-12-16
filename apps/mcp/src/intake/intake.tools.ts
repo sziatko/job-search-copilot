@@ -1,7 +1,12 @@
-import { MAX_LENGTH, type VacancyIntakeService } from '@job-search-copilot/core';
+import {
+  MAX_LENGTH,
+  MIN_TEXT_LENGTH,
+  POSTING_TEXTS_MAX,
+  type VacancyIntakeService,
+} from '@job-search-copilot/core';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { BATCH_MAX } from '../common/schemas';
+import { BATCH_MAX, uniqueIdBatch } from '../common/schemas';
 import { json, withDomainErrors } from '../common/tool-result';
 import { TagNamesSchema } from '../vacancies/vacancies.schemas';
 
@@ -18,6 +23,11 @@ const IntakeEntrySchema = z.object({
     .describe('Where the posting was found: linkedin, justjoin, indeed, email, …'),
 });
 
+const PostingTextSchema = z.object({
+  id: z.number().int().describe("The vacancy's id, from intake or list_vacancies."),
+  fullText: z.string().max(MAX_LENGTH.fullText).describe('The whole posting text, not shortened.'),
+});
+
 const intakeTags = TagNamesSchema.describe(
   'Tags by name, put only on a posting this call creates — a duplicate keeps its own. ' +
     'list_tags first, reuse an existing name; a new name creates a tag. A blank name or ' +
@@ -28,7 +38,8 @@ const OUTCOME =
   '`outcome: "created"` — never seen before, now a vacancy in status NEW, not analysed, ' +
   'no text; or `outcome: "duplicate"` — a vacancy has this url already, left untouched. ' +
   'Both carry the vacancy `id` and `needsText` (it has no posting text). Analyse only a ' +
-  '`created` one: a duplicate is analysed already or waits in the queue.';
+  '`created` one: a duplicate is analysed already or waits in the queue. ' +
+  'The user asks to evaluate an analysed one anyway: reanalyze_vacancies.';
 
 /** Registers the intake tools on `server`, backed by `intake`. */
 export function registerIntakeTools(
@@ -72,5 +83,22 @@ export function registerIntakeTools(
       },
     },
     withDomainErrors(async ({ tags, items }) => json(await intake.intakeMany(userId, items, tags))),
+  );
+
+  server.registerTool(
+    'save_vacancy_texts',
+    {
+      title: 'Store posting texts of vacancies that have none',
+      description:
+        'Add the posting text to vacancies stored without one (`needsText` from intake, ' +
+        '`hasText: false` in list_vacancies), analysed or not. Writes the text only: no ' +
+        'analysis, no status move. With a first analysis, pass `fullText` to the tool that ' +
+        'writes it instead. Never replaces a text: a vacancy that has one, an unknown id or a ' +
+        `text under ${MIN_TEXT_LENGTH} characters (a login wall, not a posting) is skipped, ` +
+        'not an error. Returns { saved: [id], skipped: [id] }. Max ' +
+        `${POSTING_TEXTS_MAX} per call.`,
+      inputSchema: { items: uniqueIdBatch(PostingTextSchema, POSTING_TEXTS_MAX) },
+    },
+    withDomainErrors(async ({ items }) => json(await intake.saveTexts(userId, items))),
   );
 }

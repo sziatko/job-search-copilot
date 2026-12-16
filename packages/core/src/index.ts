@@ -27,6 +27,7 @@ export {
   InvalidIntakeEntryError,
   InvalidRecommendationError,
   InvalidTagsError,
+  NotAnalysedError,
   RateLimitedError,
   SameStatusError,
   TagNameTakenError,
@@ -34,6 +35,7 @@ export {
   VacancyNotFoundError,
 } from './domain/errors';
 export { companyGroupKey, normalizeCompanyKey, normalizeTitleKey } from './domain/identity';
+export { MIN_TEXT_LENGTH } from './domain/posting-text';
 export { parseRecommendation } from './domain/recommendation';
 export type { PipelineStatus } from './domain/status';
 export { PIPELINE_STATUSES } from './domain/status';

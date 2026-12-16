@@ -23,7 +23,7 @@ function partsOf(container: HTMLElement): [string | undefined, string | null][] 
 const clampedTextOf = (container: HTMLElement) => container.textContent ?? '';
 
 describe('MergedComment', () => {
-  it('renders every comment in the order given, dated, styled by its source', () => {
+  it('renders the comments in the order given, dated, styled by its source', () => {
     const { container } = render(
       <MergedComment
         comments={[
@@ -43,6 +43,23 @@ describe('MergedComment', () => {
     // thing marking where one comment stops and the next begins.
     expect(clampedTextOf(container)).toBe(
       '10 Sept: Strong match. — 12 Sept: My own note — 14 Sept: Recruiter called',
+    );
+  });
+
+  it("leaves out every analysis but the latest, and keeps the user's and the agent's", () => {
+    const { container } = render(
+      <MergedComment
+        comments={[
+          comment(1, '2026-09-10T10:00:00Z', 'Weak match.', 'ANALYZER'),
+          comment(2, '2026-09-11T10:00:00Z', 'My own note', 'USER'),
+          comment(3, '2026-09-12T10:00:00Z', 'Strong match.', 'ANALYZER'),
+          comment(4, '2026-09-14T10:00:00Z', 'Recruiter called', 'AGENT'),
+        ]}
+      />,
+    );
+
+    expect(clampedTextOf(container)).toBe(
+      '11 Sept: My own note — 12 Sept: Strong match. — 14 Sept: Recruiter called',
     );
   });
 

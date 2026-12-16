@@ -1,7 +1,7 @@
 import { ANALYSIS_BATCH_MAX, MAX_LENGTH, type VacancyService } from '@job-search-copilot/core';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { BATCH_MAX, PAGING_NOTE, pagination } from '../common/schemas';
+import { BATCH_MAX, PAGING_NOTE, pagination, uniqueIdBatch } from '../common/schemas';
 import { json, ref, withDomainErrors } from '../common/tool-result';
 import {
   RecommendationEnum,
@@ -13,11 +13,14 @@ import {
 
 const VACANCY_LIST_MAX = 100;
 
-/** The rule the server applies when it writes an analysis — said in every tool that
- * writes one (Claude Desktop drops SERVER_INSTRUCTIONS). */
+/** The rule the server applies when it writes a first analysis — said in the tools that
+ * write one (Claude Desktop drops SERVER_INSTRUCTIONS); a batch form refers to its single. */
 const ANALYSIS_RULE =
-  'The analysis moves the status itself, never the caller: from NEW, SKIP → FILTERED_OUT, ' +
+  'A first analysis moves the status itself, never the caller: from NEW, SKIP → FILTERED_OUT, ' +
   'anything else → NOT_REVIEWED (both journaled); from any other status it moves nothing.';
+
+/** The one exception to "written once", said beside that rule (ADR-0046). */
+const REANALYSIS_NOTE = 'Only reanalyze_vacancies replaces one, and only when the user asks.';
 
 /** Registers the vacancy tools on `server`, backed by `vacancies`. A vacancy's status
  * is set through update_vacancy_status, with the application tools. */
@@ -36,7 +39,8 @@ export function registerVacancyTools(
         'analysis, and save_vacancy then attaches the analysis to it. The analysis is ' +
         'written once: an existing applyUrl without one gets this analysis (and the ' +
         'posting text, if it had none); one that has an analysis keeps it, and the ' +
-        `incoming one is discarded, its tags too. ${ANALYSIS_RULE} Returns { success, ` +
+        `incoming one is discarded, its tags too. ${REANALYSIS_NOTE} ${ANALYSIS_RULE} ` +
+        'Returns { success, ' +
         'vacancy: { id, company, title } } — `success` is false when the analysis was dropped as a ' +
         'duplicate. Use get_vacancy(id) to read back the full stored record. Saving ' +
         'several vacancies from one analysis run? Use save_vacancies_batch instead.',
@@ -85,8 +89,8 @@ export function registerVacancyTools(
         'Write the analysis of a vacancy that is stored without one, by its id — one ' +
         'waiting in the analysis queue (status NEW) or an application recorded without a ' +
         'score. The analysis is written once: a vacancy that already has one is an error, ' +
-        `and nothing is written. ${ANALYSIS_RULE} Returns { success: true, vacancy: { id, ` +
-        'company, title } }. Several? Use submit_analyses_batch.',
+        `and nothing is written. ${REANALYSIS_NOTE} ${ANALYSIS_RULE} Returns { success: ` +
+        'true, vacancy: { id, company, title } }. Several? Use submit_analyses_batch.',
       inputSchema: SubmitAnalysisItemSchema.shape,
     },
     withDomainErrors(async (input) =>
@@ -116,13 +120,39 @@ export function registerVacancyTools(
   );
 
   server.registerTool(
+    'reanalyze_vacancies',
+    {
+      title: 'Replace the analysis of vacancies already analysed',
+      description:
+        'Only when the user asks to re-analyse (re-score) these vacancies — never in a ' +
+        'queue run, on a retry, or because submit_analysis refused. Overwrites matchScore ' +
+        'and recommendation, the old ones are not kept; the new estimationComment (not ' +
+        'blank) is the one shown, the old stays among the comments. `tags` are added to ' +
+        'those the vacancy has. The server moves the status, and only from the one the ' +
+        'old recommendation gives, whoever set it: SKIP and FILTERED_OUT → NOT_REVIEWED when ' +
+        'the new one is not SKIP; non-SKIP and NOT_REVIEWED → FILTERED_OUT on SKIP. Any other ' +
+        'status stays (DECLINED too: update_vacancy_status, if the user wants it back). One ' +
+        'transaction, all or nothing: an unknown id, a vacancy without an analysis (that ' +
+        'is submit_analysis) or a bad tag writes none. Returns one entry per input, same ' +
+        'order: { success: true, vacancy: { id, company, title } }. Max ' +
+        `${ANALYSIS_BATCH_MAX} per call.`,
+      inputSchema: { analyses: uniqueIdBatch(SubmitAnalysisItemSchema, ANALYSIS_BATCH_MAX) },
+    },
+    withDomainErrors(async ({ analyses }) => {
+      const rows = await vacancies.reanalyze(userId, analyses);
+      return json(rows.map((row) => ({ success: true, vacancy: ref(row) })));
+    }),
+  );
+
+  server.registerTool(
     'get_vacancy',
     {
       title: 'Get vacancy by id',
       description:
         'Fetch one vacancy including its full text (e.g. for resume tailoring), its ' +
         `status, ${TAGS_NOTE}, every comment — [{ id, createdAt, body, source }], oldest ` +
-        'first — and its status timeline — [{ status, createdAt }], oldest first.',
+        'first (the latest ANALYZER one, also `estimationComment`, is behind the score) — and ' +
+        'its status timeline — [{ status, createdAt }], oldest first.',
       inputSchema: { id: z.number().int() },
     },
     async ({ id }) => {

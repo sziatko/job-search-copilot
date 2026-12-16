@@ -27,8 +27,10 @@ const SERVER_INSTRUCTIONS = [
     'and title only when nothing is found.',
   'The analysis queue: vacancies taken in without an analysis wait in status NEW. Work ' +
     "it with list_vacancies({ status: ['NEW'], hasText: true }) → get_vacancies_batch → " +
-    'score each → submit_analyses_batch, at most 10 per call. An analysis is written ' +
-    'once: a vacancy that has one refuses another.',
+    'score each → submit_analyses_batch, at most 10 per call. One without a text: ' +
+    'send it as `fullText` with the analysis; save_vacancy_texts stores a text alone. An ' +
+    'analysis is written once: a vacancy that has one refuses another. The one exception ' +
+    'is reanalyze_vacancies, only when the user asks for a re-analysis.',
   'Status, one per vacancy: NEW (waiting for an analysis); triage NOT_REVIEWED, ' +
     'SAVED_FOR_LATER, DECLINED (the applicant chose not to apply), UNAVAILABLE (the ' +
     'posting no longer takes applications), FILTERED_OUT (screened out before triage, ' +
@@ -38,8 +40,9 @@ const SERVER_INSTRUCTIONS = [
     '(the applicant answered or did what was asked — a reply, a test task, an interview — ' +
     'and waits on the company), OFFER, REJECTED (the company said no). `recommendation` is the ' +
     "analyzer's verdict — never derive one from the other; the one link is the server's: " +
-    'writing an analysis moves a NEW vacancy to FILTERED_OUT on SKIP, else to ' +
-    'NOT_REVIEWED, and moves no other status. Record applying with ' +
+    'a first analysis moves a NEW vacancy to FILTERED_OUT on SKIP, else to NOT_REVIEWED; ' +
+    'a re-analysis moves it between those two, only from the one the old recommendation ' +
+    'gives; neither moves any other status. Record applying with ' +
     'record_application; make every other move with update_vacancy_status. Each pipeline ' +
     'status write is an event, dated by the server — the same status again too (the next ' +
     'interview round) — so write once per real event. A triage status the vacancy ' +

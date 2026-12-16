@@ -47,7 +47,7 @@ matching the filter, not the page size.
 | `GET /.well-known/oauth-authorization-server/api/auth` | The OAuth server's metadata (RFC 8414), for MCP clients | `200` the metadata |
 | `POST /vacancies/intake` | Take postings in, unanalysed (1–100 `{ applyUrl, company, title, source? }`), optional `tags` (names) put on the ones created only | `200 { items }`, one per entry in order: `{ applyUrl, outcome: 'created' \| 'duplicate', id, needsText }` (a duplicate: a vacancy has its url), `applyUrl` as sent; the same posting twice in one call answers its id twice, so dedupe before `/text`; one transaction |
 | `POST /vacancies/text` | Posting texts by id (1–10 `{ id, fullText }`, ids unique): never overwrites, moves no status; a text under 200 characters, a row with text, an unknown or another user's id is skipped | `200 { saved: id[], skipped: id[] }`; one transaction |
-| `POST /vacancies/analysis` | Analyse vacancies that have none (1–10 `{ id, matchScore, recommendation, estimationComment, tags? }`), `tags` names; a bad name rejects all ([ADR-0005](decisions/0005-analyze-once.md)) | `200` the vacancies, in input order; from `NEW` each status moves by the rule; one analysed already → `409`, none written; one transaction |
+| `POST /vacancies/analysis` | Analyse vacancies that have none (1–10 `{ id, matchScore, recommendation, estimationComment, tags? }`), `tags` names; a bad name rejects all ([ADR-0046](decisions/0046-reanalysis-is-explicit.md)) | `200` the vacancies, in input order; from `NEW` each status moves by the rule; one analysed already → `409`, none written; one transaction |
 | `GET /vacancies` | List: filters `recommendation`, `status` (a list), `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`, `applyUrl` (repeated `?applyUrl=a&applyUrl=b`, 1–100, each normalized as saved; not comma-split — a url holds commas; an item's `applyUrl` is the stored key, not the url sent); `sort` `newest` \| `recommended`; `limit` 1–100, default 20 | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
 | `GET /vacancies/:id` | One vacancy | with `tags`, `comments`, `estimationComment`, `timeline` |
 | `GET /vacancies/batch?ids=1,2` | 1–10 vacancies, each as `GET /:id` | `200` the vacancies in `ids` order, `fullText` included; an unknown id → `404` naming it |
@@ -93,7 +93,7 @@ query that finds nothing (`getById`) answers `null` and the controller sends Nes
 > - A write under `/vacancies` answering a body again → its web caller would parse it;
 >   today they take a toast's title and company from the mutation's variables
 >   ([ADR-0044](decisions/0044-writes-on-the-vacancy-answer-204.md)).
-> - A status code → the api e2e assertions, [ADR-0005](decisions/0005-analyze-once.md).
+> - A status code → the api e2e assertions, [ADR-0046](decisions/0046-reanalysis-is-explicit.md).
 > - A list-item field → the core type and select, **and** the web schema, by hand
 >   ([ADR-0012](decisions/0012-web-hand-written-contract.md)). The field reaches MCP
 >   too. A *derived* field (`companyMatchCount`, `hasAnalysis`, `hasText`) is derived
@@ -110,15 +110,17 @@ each feature owns its `*.tools.ts`, and a `*.schemas.ts` where its inputs are sh
 (intake's sit in its tools file). Inputs are zod schemas; outputs
 are `JSON.stringify(result, null, 2)` in one text block; a `DomainError` is
 `{ isError: true }` with its message. The write tools answer with a short confirmation
-— `success` and the row's `id`, `company`, `title`; intake's result per entry, as REST's;
+— `success` and the row's `id`, `company`, `title`; intake's result per entry and
+`save_vacancy_texts`' `{ saved, skipped }`, as REST's;
 `tag_vacancies`'
 `{ success: true }` — never the text just sent.
 
 | Group | Tools |
 | --- | --- |
 | Save analysed | `save_vacancy`, `save_vacancies_batch` (not transactional), both with optional `tags` (names) |
-| Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as a duplicate is analysed already or waits in the queue. No text write over MCP outside `save_vacancy` |
-| The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names); a bad one rejects the analysis |
+| Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as a duplicate is analysed already or waits in the queue. `save_vacancy_texts` (1–10 `{ id, fullText }`, ids unique): the rules and the answer of `POST /vacancies/text` |
+| The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names; a bad one rejects the analysis) and `fullText`, which only fills an empty text |
+| Re-analysis | `reanalyze_vacancies` (1–10, ids unique, one transaction): the items and the answer of `submit_analyses_batch`, for vacancies that have an analysis, only when the user asks ([ADR-0046](decisions/0046-reanalysis-is-explicit.md)). MCP only |
 | Read | `get_vacancy`, `list_vacancies`, `list_applications` (`cursor` paging, as REST), each row with `tags` |
 | Tags | `list_tags`, `tag_vacancies` (1–10, `{ vacancyId, add?, remove? }`, one transaction). Rename, tone and delete are not in MCP ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) |
 | Applications | `record_application`, `record_applications_batch` (one transaction): find the vacancy, never create one — no match is "not found" ([ADR-0045](decisions/0045-record-finds-never-creates.md)); `update_application`, `update_vacancy_status`, `add_comment` |

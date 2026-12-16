@@ -33,8 +33,8 @@ that moves the row, so a move the user makes between n8n's read and this write w
   transaction; a batch is one.
 
 ## Consequences
-- A second machine writer of `status`, beside the analysis's move out of `NEW`
-  (invariant 3) — and like it, only from statuses the user has not acted on.
+- Another machine writer of `status`, beside the analysis's moves (invariant 3) —
+  only from the queue, the statuses the user has not acted on.
 - n8n needs no idea of the user's statuses: it sends what it found closed and reads
   `skipped` for what it no longer owns.
 - A skipped id carries no reason — moved by the user, unknown and another user's look

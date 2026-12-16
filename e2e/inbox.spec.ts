@@ -63,6 +63,18 @@ test('Back to queue returns an unanalysed filtered-out row', async ({ page }) =>
   await expect(rowOf(page, id)).toBeVisible();
 });
 
+test("Mark not reviewed overrules the analyzer's SKIP from the table", async ({ page }) => {
+  await page.goto('/inbox?tab=filtered-out');
+  const row = rows(page)
+    .filter({ has: page.getByRole('button', { name: 'Mark not reviewed' }) })
+    .first();
+  const id = (await row.getByText(ID).textContent())?.slice(1) ?? '';
+
+  await row.getByRole('button', { name: 'Mark not reviewed' }).click();
+  await expect(page.getByText('Moved to Not reviewed')).toBeVisible();
+  await expect(rowOf(page, id)).toHaveCount(0);
+});
+
 test('each tab says so when it is empty', async ({ page, db }) => {
   await db.vacancy.deleteMany({ where: { status: { in: ['NEW', 'FILTERED_OUT'] } } });
 

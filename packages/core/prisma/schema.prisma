@@ -33,7 +33,7 @@ model Vacancy {
   // table on purpose: Postgres TOASTs large TEXT out-of-line, and every read path
   // except getById projects it out (see LIST_SELECT).
   fullText            String?         @db.Text
-  // The analysis: both null = not analysed yet, both set = analysed, written once.
+  // The analysis: both null = not analysed yet, both set = analysed.
   // Hand-written CHECKs (20261003130100): both or neither, and never on a NEW row.
   matchScore          Int?
   recommendation      Recommendation?
@@ -78,8 +78,8 @@ model StatusChange {
 }
 
 // One note on a vacancy, append-only: no edit, no delete. `source` says who wrote it —
-// the analyzer's reasoning (written once, with the analysis), the user's, or an agent's
-// (MCP). Read oldest first, `id` breaking a tie.
+// the analyzer's reasoning (one per analysis, the latest is the current one), the user's,
+// or an agent's (MCP). Read oldest first, `id` breaking a tie.
 model Comment {
   id        Int           @id @default(autoincrement())
   createdAt DateTime      @default(now())

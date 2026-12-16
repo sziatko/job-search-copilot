@@ -6,9 +6,9 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
 import { Tabs } from '@/components/ui/Tabs';
 import { View } from '@/components/ui/View';
-import { AddTagModal } from '@/components/vacancies/AddTagModal';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
 import { SearchModal } from '@/components/vacancies/SearchModal';
+import { VacancyRowDialogs } from '@/components/vacancies/VacancyRowDialogs';
 import { VacancyTable } from '@/components/vacancies/VacancyTable';
 import { listVacanciesPage } from '@/lib/vacancies/api';
 import { STATUS_CONTEXT } from '@/lib/vacancies/types';
@@ -26,8 +26,8 @@ type InboxStatus = z.infer<typeof STATUS_CONTEXT.inbox>;
 const STATUS = STATUS_CONTEXT.inbox.enum;
 
 /** What each tab asks the server for (ADR-0033). The analysis queue is NEW with posting
- * text; NEW without it waits for a later intake to bring it; Filtered out is both the
- * analyzer's SKIP and the user's. */
+ * text; NEW without it waits for `saveTexts` or an analysis to bring it; Filtered out is
+ * both the analyzer's SKIP and the user's. */
 const TABS: Record<
   InboxTab,
   { label: string; status: InboxStatus; hasText?: boolean; empty: string }
@@ -78,23 +78,10 @@ export function InboxPage() {
   const tab = search.tab ?? INBOX_TAB.queue;
   const { status, hasText, empty } = TABS[tab];
 
-  const {
-    loading,
-    loadError,
-    total,
-    items,
-    loadMore,
-    savingIds,
-    rowErrors,
-    dialog,
-    requestActionChange,
-    requestAddTag,
-    removeTag,
-    confirmAddTag,
-    cancelDialog,
-  } = useVacancyRows(['inbox', tab], (cursor) =>
+  const rows = useVacancyRows(['inbox', tab], (cursor) =>
     listVacanciesPage({ status: [status], hasText, cursor }),
   );
+  const { loading, loadError, total, items } = rows;
 
   // Page state, not row state — see VacanciesPage.
   const [companyHistory, setCompanyHistory] = useState<{
@@ -131,14 +118,14 @@ export function InboxPage() {
           <VacancyTable
             loading={loading}
             items={items}
-            onEndReached={loadMore}
+            onEndReached={rows.loadMore}
             filterKey={tab}
-            savingIds={savingIds}
-            rowErrors={rowErrors}
-            onActionChange={requestActionChange}
+            savingIds={rows.savingIds}
+            rowErrors={rows.rowErrors}
+            onActionChange={rows.requestActionChange}
             onShowCompanyHistory={(company, vacancyId) => setCompanyHistory({ company, vacancyId })}
-            onAddTag={requestAddTag}
-            onRemoveTag={removeTag}
+            onAddTag={rows.requestAddTag}
+            onRemoveTag={rows.removeTag}
           />
         </TableOrState>
       </ListFrame>
@@ -151,9 +138,7 @@ export function InboxPage() {
         />
       )}
 
-      {dialog?.kind === 'tag' && (
-        <AddTagModal assigned={dialog.row.tags} onAdd={confirmAddTag} onClose={cancelDialog} />
-      )}
+      <VacancyRowDialogs rows={rows} />
 
       {searching && (
         <SearchModal context={STATUS_CONTEXT.inbox.options} onClose={() => setSearching(false)} />

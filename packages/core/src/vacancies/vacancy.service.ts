@@ -12,11 +12,22 @@ import { cursorArgs, toCursorPage } from '../db/paging';
 import { getPrisma } from '../db/prisma-client';
 import { ALL_COMMENTS } from '../domain/comments';
 import { companyMatchCounts, SAME_COMPANY_STATUSES, sameCompanyNames } from '../domain/company';
-import { AlreadyAnalysedError, VacancyNotFoundError } from '../domain/errors';
+import {
+  AlreadyAnalysedError,
+  InvalidApplicationInputError,
+  NotAnalysedError,
+  VacancyNotFoundError,
+} from '../domain/errors';
 import { matchKeys } from '../domain/identity';
 import { usablePostingText } from '../domain/posting-text';
 import { parseRecommendation } from '../domain/recommendation';
-import { commentOn, firstStatus, statusAfterAnalysis, writeStatus } from '../domain/status';
+import {
+  commentOn,
+  firstStatus,
+  statusAfterAnalysis,
+  statusAfterReanalysis,
+  writeStatus,
+} from '../domain/status';
 import { attachTags, createTags, lockVacancies, VACANCY_TAGS, withTags } from '../domain/tags';
 import { applyUrlKey, buildSyntheticApplyUrl, normalizeApplyUrl } from '../domain/url';
 import type {
@@ -31,12 +42,13 @@ import type {
   VacancySort,
 } from './vacancy.types';
 
-/** The analyzer's comment: the first `ANALYZER` row. A list row selects it through here
+/** The analyzer's comment: the latest `ANALYZER` row, the one written with the stored
+ * score (a re-analysis adds its own, ADR-0046). A list row selects it through here
  * and flattens it with `withEstimation`; the detail reads every comment and finds the
  * same row among them (`toDetail`). */
 const ANALYZER_COMMENT = {
   where: { source: 'ANALYZER' },
-  orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   take: 1,
   select: { body: true },
 } satisfies Prisma.Vacancy$commentsArgs;
@@ -57,7 +69,7 @@ const DETAIL_INCLUDE = {
   tags: VACANCY_TAGS,
 } satisfies Prisma.VacancyInclude;
 
-/** The row with all its comments, plus the analyzer's (the first `ANALYZER` one)
+/** The row with all its comments, plus the analyzer's (the latest `ANALYZER` one)
  * flattened out as `estimationComment`, and the status journal as `timeline`. */
 function toDetail({
   statusChanges,
@@ -65,7 +77,7 @@ function toDetail({
 }: Prisma.VacancyGetPayload<{ include: typeof DETAIL_INCLUDE }>): VacancyDetail {
   return {
     ...withTags(row),
-    estimationComment: row.comments.find((c) => c.source === 'ANALYZER')?.body ?? null,
+    estimationComment: row.comments.findLast((c) => c.source === 'ANALYZER')?.body ?? null,
     timeline: statusChanges,
   };
 }
@@ -102,7 +114,7 @@ interface Analysis {
   estimationComment: string;
   /** Filled in when the row has no text yet; never replaces one. Already through
    * `usablePostingText`. */
-  fullText?: string | null;
+  fullText: string | null;
   tags: string[];
 }
 
@@ -110,15 +122,41 @@ function toAnalysis(input: Omit<SubmitAnalysisInput, 'id'>): Analysis {
   return {
     matchScore: input.matchScore,
     recommendation: parseRecommendation(input.recommendation),
-    estimationComment: input.estimationComment,
+    estimationComment: input.estimationComment.trim(),
+    fullText: usablePostingText(input.fullText),
     tags: input.tags ?? [],
   };
 }
 
 /**
- * Writes an analysis onto an unanalysed row, in the caller's transaction — how save()'s
- * created and attached rows and submitAnalysis write one; the analysis is written once
- * (ADR-0033).
+ * The end both writers of an analysis share, after the status move: the score, the
+ * recommendation, the text when the row has none, the `ANALYZER` comment, the tags. The
+ * caller's transaction holds the row lock, and `hasText` was read under it.
+ */
+async function storeAnalysis(
+  db: UserTx,
+  userId: string,
+  id: number,
+  analysis: Analysis,
+  hasText: boolean,
+): Promise<Vacancy> {
+  const vacancy = await db.vacancy.update({
+    where: { id },
+    data: {
+      matchScore: analysis.matchScore,
+      recommendation: analysis.recommendation,
+      ...(!hasText && analysis.fullText && { fullText: analysis.fullText }),
+      ...commentOn(analysis.estimationComment, 'ANALYZER'),
+    },
+  });
+  await attachTags(db, userId, id, analysis.tags);
+  return vacancy;
+}
+
+/**
+ * Writes a first analysis onto an unanalysed row, in the caller's transaction — how
+ * save()'s created and attached rows and submitAnalysis write one. Never over another:
+ * that is `reanalyze`'s (ADR-0046).
  *
  * The conditional write comes first (`recommendation IS NULL`, a no-op `updatedAt`): it
  * takes the row lock, so a concurrent analysis of the same row waits for this one and
@@ -148,20 +186,7 @@ async function writeAnalysis(
   if (row.status === 'NEW') {
     await writeStatus(db, id, statusAfterAnalysis(analysis.recommendation), at);
   }
-  const estimationComment = analysis.estimationComment.trim();
-  const vacancy = await db.vacancy.update({
-    where: { id },
-    data: {
-      matchScore: analysis.matchScore,
-      recommendation: analysis.recommendation,
-      ...(row.fullText === null && analysis.fullText && { fullText: analysis.fullText }),
-      ...(estimationComment && {
-        comments: { create: { body: estimationComment, source: 'ANALYZER' } },
-      }),
-    },
-  });
-  await attachTags(db, userId, id, analysis.tags);
-  return vacancy;
+  return storeAnalysis(db, userId, id, analysis, row.fullText !== null);
 }
 
 /**
@@ -215,8 +240,8 @@ export class VacancyService {
   constructor(private readonly db: Unscoped = getPrisma()) {}
 
   /**
-   * Persist a freshly analyzed vacancy, keyed by applyUrl. The analysis is written once
-   * (ADR-0005, ADR-0033):
+   * Persist a freshly analyzed vacancy, keyed by applyUrl. A stored analysis is
+   * never replaced here (ADR-0033, ADR-0046):
    * - no row with this applyUrl → created (`created: true`);
    * - a row without an analysis (taken in by intake) → the analysis is attached to it,
    *   and the posting text when the row has none (`attached: true`);
@@ -243,8 +268,7 @@ export class VacancyService {
       return { created: false, attached: false, vacancy: existing };
     }
 
-    const fullText = usablePostingText(input.fullText);
-    const analysis = { ...toAnalysis(input), fullText };
+    const analysis = toAnalysis(input);
     const at = new Date();
     if (existing) {
       const vacancy = await db.$transaction((db) =>
@@ -261,7 +285,7 @@ export class VacancyService {
             title: input.title,
             applyUrl,
             ...matchKeys(input.company, input.title),
-            fullText,
+            fullText: analysis.fullText,
             ...firstStatus(at),
           },
           select: { id: true },
@@ -313,6 +337,58 @@ export class VacancyService {
       const rows: Vacancy[] = [];
       for (const { id, ...input } of inputs) {
         rows.push(await writeAnalysis(db, userId, id, toAnalysis(input), at));
+      }
+      return rows;
+    });
+  }
+
+  /**
+   * Replaces the analysis of vacancies that have one (ADR-0046) — the only path that does,
+   * and a deliberate one: the score and the recommendation are overwritten, the new
+   * comment becomes `estimationComment` and the old one stays among the comments. The
+   * status moves by `statusAfterReanalysis`, journaled. Tags are added, a text only fills
+   * an empty one. In order, all or nothing: an unknown id (VacancyNotFoundError), a
+   * vacancy without an analysis (NotAnalysedError) or a blank comment
+   * (InvalidApplicationInputError) writes none.
+   */
+  async reanalyze(userId: string, inputs: SubmitAnalysisInput[]): Promise<Vacancy[]> {
+    const items = inputs.map(({ id, ...input }) => ({ id, analysis: toAnalysis(input) }));
+    const blank = items.find((item) => !item.analysis.estimationComment);
+    if (blank) {
+      throw new InvalidApplicationInputError(
+        `The re-analysis of vacancy ${blank.id} needs an estimationComment`,
+      );
+    }
+    return forUser(this.db, userId).$transaction(async (db) => {
+      const known = await lockVacancies(
+        db,
+        userId,
+        items.map((item) => item.id),
+      );
+      await createTags(
+        db,
+        userId,
+        items.flatMap((item) => item.analysis.tags),
+      );
+      // Dated after the lock, so a move it waited for sorts first in the journal.
+      const at = new Date();
+      const rows: Vacancy[] = [];
+      for (const { id, analysis } of items) {
+        // Read under the lock: a status the user has just set is the one the rule sees. Only
+        // an id it found: one past Int4 makes the query throw.
+        const row = known.has(id)
+          ? await db.vacancy.findUnique({
+              where: { id },
+              select: { status: true, recommendation: true, fullText: true },
+            })
+          : null;
+        if (!row) throw new VacancyNotFoundError(`Vacancy ${id} not found`);
+        if (row.recommendation === null) {
+          throw new NotAnalysedError(`Vacancy ${id} has no analysis to replace`);
+        }
+        const next = statusAfterReanalysis(row.status, row.recommendation, analysis.recommendation);
+        if (next) await writeStatus(db, id, next, at);
+        rows.push(await storeAnalysis(db, userId, id, analysis, row.fullText !== null));
       }
       return rows;
     });

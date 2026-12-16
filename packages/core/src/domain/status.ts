@@ -13,10 +13,27 @@ const TRIAGE_STATUSES = [
   'FILTERED_OUT',
 ] as const satisfies readonly VacancyStatus[];
 
-/** Where an analysis moves a vacancy out of NEW (ADR-0033) — the one status move the
- * analyzer makes, and only from NEW. */
+/** Where a first analysis moves a vacancy out of NEW (ADR-0033), and only from NEW. */
 export function statusAfterAnalysis(recommendation: Recommendation): VacancyStatus {
   return recommendation === 'SKIP' ? 'FILTERED_OUT' : 'NOT_REVIEWED';
+}
+
+/**
+ * Where a re-analysis moves a vacancy (ADR-0046); null = it stays. Only between the two
+ * statuses a first analysis gives, and only from the one `before` gives: a NOT_REVIEWED
+ * scored SKIP was brought back by the user, a FILTERED_OUT scored anything else was put
+ * there by someone despite the score.
+ *
+ * Limit: a user's move that ends where `before` leads looks like the analyzer's (DECLINED,
+ * then back to NOT_REVIEWED). Past that: read the journal.
+ */
+export function statusAfterReanalysis(
+  status: VacancyStatus,
+  before: Recommendation,
+  after: Recommendation,
+): VacancyStatus | null {
+  const next = statusAfterAnalysis(after);
+  return status === statusAfterAnalysis(before) && status !== next ? next : null;
 }
 
 /** The statuses /applications shows: the vacancy has been applied to. Everything before

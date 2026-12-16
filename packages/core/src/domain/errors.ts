@@ -15,7 +15,7 @@ export class DomainError extends Error {
 /** The `recommendation` input isn't one of the enum's values — see recommendation.ts. */
 export class InvalidRecommendationError extends DomainError {}
 
-/** company/title blank, or a blank comment body. */
+/** company/title blank, or a blank comment body (a re-analysis's included). */
 export class InvalidApplicationInputError extends DomainError {}
 
 /** (company, title) matched more than one Vacancy — the caller must pick one. */
@@ -34,8 +34,11 @@ export class SameStatusError extends DomainError {}
  * (the `Vacancy_new_is_unanalysed` CHECK, ADR-0033). */
 export class AnalysedNotNewError extends DomainError {}
 
-/** The vacancy already has an analysis — it is written once (ADR-0033). */
+/** The vacancy already has an analysis — only a re-analysis replaces one (ADR-0046). */
 export class AlreadyAnalysedError extends DomainError {}
+
+/** A re-analysis of a vacancy that has no analysis yet (ADR-0046). */
+export class NotAnalysedError extends DomainError {}
 
 /** No vacancy has this id. */
 export class VacancyNotFoundError extends DomainError {}

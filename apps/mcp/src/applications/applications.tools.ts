@@ -85,7 +85,7 @@ export function registerApplicationTools(
         'cover letter, ' +
         `company / title / applyUrl / matchScore / recommendation, ${TAGS_NOTE}, and ` +
         '`comments` — [{ id, createdAt, body, source }], oldest first, source ANALYZER | ' +
-        'USER | AGENT. ' +
+        'USER | AGENT; the latest ANALYZER one is behind the score. ' +
         PAGING_NOTE,
       inputSchema: {
         status: PipelineStatusEnum.optional(),
@@ -110,8 +110,8 @@ export function registerApplicationTools(
         'without an analysis) or a pipeline stage (APPLIED … REJECTED; ACTION_NEEDED — the ' +
         'company wrote and the user must act: a question, a call to book, a test task; ' +
         'AWAITING — the user answered or did what was asked and waits on the company); ' +
-        "separate from the analyzer's recommendation — writing an analysis moves NEW by itself " +
-        '(submit_analysis). To record applying, prefer record_application. ' +
+        "separate from the analyzer's recommendation — a first analysis moves NEW by itself " +
+        '(submit_analysis), and reanalyze_vacancies has a rule of its own. To record applying, prefer record_application. ' +
         'Identify the vacancy either by `id` (from list_vacancies / list_applications), ' +
         'or by `company` + `title` — the latter is for a caller that only knows the ' +
         'company/role (e.g. an agent reading a rejection/offer email) and matches by name ' +
@@ -192,7 +192,7 @@ export function registerApplicationTools(
         'Add a new dated comment to a vacancy without moving its status — a note, not an ' +
         "event. `source` is USER when the comment is the user's own words, AGENT (the " +
         'default) for your own note; never the analysis (that is the ANALYZER comment ' +
-        'submit_analysis writes). Earlier comments are never changed. `id` is the ' +
+        'the analysis tools write). Earlier comments are never changed. `id` is the ' +
         'vacancy\'s; an unknown id reports "not found", a blank `body` is an error. ' +
         'Returns { success: true, vacancy: { id, company, title } }.',
       inputSchema: {
