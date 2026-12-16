@@ -55,13 +55,7 @@ function Results({
   applications: readonly ApplicationListItem[] | undefined;
 }) {
   if (term === '') return <EmptyState>Type a company, role or #id.</EmptyState>;
-  if (error) {
-    return (
-      <EmptyState>
-        Failed to search: {error instanceof Error ? error.message : String(error)}
-      </EmptyState>
-    );
-  }
+  if (error) return <EmptyState>Failed to search: {error.message}</EmptyState>;
   if (isPending || items.length > 0) {
     return <ModalVacancyTable items={items} applications={applications} loading={isPending} />;
   }

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
@@ -13,21 +13,6 @@ import { VacancyTable } from '@/components/vacancies/VacancyTable';
 import { STATUS_CONTEXT, VACANCY_ACTION } from '@/lib/vacancies/types';
 import { StatusFilterSelect } from './components/StatusFilterSelect';
 import { useVacancies } from './useVacancies';
-
-/** The table's place: why it failed to load, that the filter matches nothing, or the table. */
-function TableOrState({
-  loadError,
-  empty,
-  children,
-}: {
-  loadError: string | null;
-  empty: boolean;
-  children: ReactNode;
-}) {
-  if (loadError) return <EmptyState>Failed to load vacancies: {loadError}</EmptyState>;
-  if (empty) return <EmptyState>No vacancies match this filter.</EmptyState>;
-  return children;
-}
 
 export function VacanciesPage() {
   const {
@@ -77,12 +62,15 @@ export function VacanciesPage() {
           </>
         }
       >
-        <TableOrState loadError={loadError} empty={!loading && items.length === 0}>
+        {loadError ? (
+          <EmptyState>Failed to load vacancies: {loadError}</EmptyState>
+        ) : (
           <VacancyTable
             loading={loading}
             items={items}
             onEndReached={loadMore}
             filterKey={statusFilter}
+            emptyMessage="No vacancies match this filter."
             savingIds={savingIds}
             rowErrors={rowErrors}
             onActionChange={requestActionChange}
@@ -90,7 +78,7 @@ export function VacanciesPage() {
             onAddTag={requestAddTag}
             onRemoveTag={removeTag}
           />
-        </TableOrState>
+        )}
       </ListFrame>
 
       {dialog?.kind === VACANCY_ACTION.DECLINED && (

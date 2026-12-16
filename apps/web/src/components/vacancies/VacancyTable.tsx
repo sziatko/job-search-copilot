@@ -8,6 +8,7 @@ import {
 } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { DetailsLink } from '@/components/ui/DetailsLink';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { ExpandableText } from '@/components/ui/ExpandableText';
 import { ScorePill } from '@/components/ui/ScorePill';
 import { type Column, Table } from '@/components/ui/Table';
@@ -84,6 +85,7 @@ export function VacancyTable({
   onRemoveTag,
   onEndReached,
   filterKey,
+  emptyMessage,
 }: {
   loading: boolean;
   items: VacancyListItem[];
@@ -99,6 +101,7 @@ export function VacancyTable({
   onEndReached: () => void;
   /** The page's filter: a change scrolls the box back to the top. */
   filterKey: string;
+  emptyMessage: string;
 }) {
   const columns: Column<VacancyListItem>[] = [
     {
@@ -205,6 +208,7 @@ export function VacancyTable({
       columns={columns}
       items={items}
       loading={loading}
+      empty={<EmptyState>{emptyMessage}</EmptyState>}
       minWidth={1200}
       virtual={{ onEndReached, resetKey: filterKey }}
     />
