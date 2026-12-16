@@ -98,8 +98,10 @@ export function InboxPage() {
   const { status, hasText, sorts, filterSet, empty } = TABS[tab];
 
   const filters = readFilters(search, filterSet);
-  const setFilters = (next: Filters<never>) =>
-    void navigate({ search: (prev) => ({ ...prev, ...writeFilters(next, filterSet) }) });
+  const setFilters = (next: Filters<never>, order?: { sort: VacancySort | undefined }) =>
+    void navigate({
+      search: (prev) => ({ ...prev, ...writeFilters(next, filterSet), ...order }),
+    });
 
   const urlSort = sortFor(tab, search.sort);
   const initialSort = VACANCY_SORT.newest;
@@ -142,25 +144,35 @@ export function InboxPage() {
       <ListFrame
         toolbar={
           <>
-            <Tabs
-              legend="Inbox tab"
-              options={TAB_OPTIONS}
-              value={tab}
-              onChange={(value) =>
-                void navigate({
-                  search: {
-                    tab: value === INBOX_TAB.queue ? undefined : value,
-                    sort: sortFor(value, urlSort),
-                    ...writeFilters(filters, TABS[value].filterSet),
-                  },
-                })
-              }
-            />
-            <div className="ml-auto flex items-center gap-2">
-              {!loadError && !loading && <ListCount shown={items.length} total={total} />}
-              <Button onClick={() => setSearching(true)}>Search</Button>
+            <div className="flex narrow:basis-full">
+              <Tabs
+                legend="Inbox tab"
+                options={TAB_OPTIONS}
+                value={tab}
+                onChange={(value) =>
+                  void navigate({
+                    search: {
+                      tab: value === INBOX_TAB.queue ? undefined : value,
+                      sort: sortFor(value, urlSort),
+                      ...writeFilters(filters, TABS[value].filterSet),
+                    },
+                  })
+                }
+              />
             </div>
-            <FilterBar set={filterSet} filters={filters} onChange={setFilters} />
+            <div className="ml-auto flex items-center gap-2 narrow:flex-1">
+              {!loadError && !loading && <ListCount shown={items.length} total={total} />}
+              <Button className="narrow:ml-auto" onClick={() => setSearching(true)}>
+                Search
+              </Button>
+            </div>
+            <FilterBar
+              set={filterSet}
+              filters={filters}
+              sort={sort}
+              sorts={sorts}
+              onChange={setFilters}
+            />
           </>
         }
       >

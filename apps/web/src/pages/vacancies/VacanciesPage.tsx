@@ -37,7 +37,13 @@ export function VacanciesPage() {
             <Button className="ml-auto" onClick={() => setSearching(true)}>
               Search
             </Button>
-            <FilterBar set={VACANCY_FILTERS} filters={filters} onChange={setFilters} />
+            <FilterBar
+              set={VACANCY_FILTERS}
+              filters={filters}
+              sort={sort}
+              sorts={vacancySortSchema.options}
+              onChange={setFilters}
+            />
           </>
         }
       >

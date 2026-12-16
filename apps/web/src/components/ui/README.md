@@ -21,7 +21,14 @@ each with a one-line doc comment saying what it is for.
 - **A list is a `Table` of column definitions** — each a header, a width and a `cell`
   — never a `<table>` by hand; its cells come from `TableCells.tsx` where one fits. A
   list page puts it in a `ListFrame`, which owns the card, the toolbar and the fill
-  down to the window's bottom.
+  down to the window's bottom, and inside it in a `TableOrState`: the error and empty lines
+  stand outside the table, where a phone sees them.
+- **A column that sorts** has a `sort` (its two orders), and the table a `sort` with the current
+  one. `Table` only asks for an order; the server sorts.
+- **A table's filters** are `components/filters`' `FilterBar`, the last of the toolbar's items,
+  over a page's `FilterSet` (`lib/filters.ts`). On a narrow screen it keeps to the toolbar's one
+  row, so it has no chips there: the number on its button is how many there would be. What the
+  headers and the chips do on a wide screen, the modal does there.
 - **A cell that changes the text size wraps it in a block** (`<div className="text-small">`),
   not a `<span>`: inline, the smaller text still sits on the cell's own taller line.
 
@@ -49,7 +56,7 @@ comment has the details), and `src/styles.test.ts` fails on anything else:
 - **A label the user owns** (a vacancy's tag, removable with an `onRemove`) is a `Chip`, `Tag`'s
   shape in a colour of `CHIP_COLOR`, which means nothing of its own; `Tag` stays a status label and
   takes a tone. In a table row, `dense`: rows carry several, and the status beside them keeps its
-  size.
+  size. A filter in use is a `FilterChip`, a button that opens the filters and a ×.
 
 ## Adding one
 

@@ -23,7 +23,7 @@ Source of truth: [`packages/core/prisma/schema.prisma`](../packages/core/prisma/
 | **timeout** | An open pipeline status with no move for 30 days, derived and never stored — [`StatusChange`](#statuschange). |
 | **placeholder** | A vacancy `record_application` created, before ADR-0045, because no match existed: no posting text, no analysis — [Applications](#applications-the-pipeline-view). |
 | **comment source** | Who wrote a note on a vacancy: `ANALYZER`, `USER` or `AGENT` (an agent acting for the user) — [`Comment`](#comment). |
-| **context** | The statuses one web page lists (`STATUS_CONTEXT`), which `ALL` in its filter means rather than the whole table — [the statuses](#two-independent-axes-recommendation-vs-status). |
+| **context** | The statuses one web page lists (`STATUS_CONTEXT`), which no status filter means there rather than the whole table — [the statuses](#two-independent-axes-recommendation-vs-status). |
 | **tag** | A free mark on a vacancy, a name and a tone, written by the user or a machine, outside both axes — [`Tag`](#tag). |
 | **owner** | The user a vacancy belongs to (`userId`), to whom every query is scoped — [`Vacancy`](#vacancy). |
 
@@ -170,15 +170,15 @@ vacancy applied to before its analysis (and a placeholder) is journaled `NEW` �
 without passing `NOT_REVIEWED`.
 
 Each page has its own statuses, its **context** (`STATUS_CONTEXT` in the web's
-`vacancies/types.ts`), and `ALL` in a page's status filter means them, never the whole
-table:
+`vacancies/types.ts`). No status filter (no status checked, or every one) means them, never the
+whole table:
 
-- `/vacancies` — `NOT_REVIEWED`, `SAVED_FOR_LATER`, `DECLINED`, `UNAVAILABLE`. It
-  defaults to `NOT_REVIEWED` and sorts by `recommendation` (APPLY first, the unanalysed
-  last), then `matchScore` desc; `ALL` sends the four. A row moved to `APPLIED` leaves
-  it for `/applications`; a stale `?status=APPLIED` falls back to the default.
-- `/applications` — the pipeline. Its endpoint lists only the pipeline, so `ALL` sends
-  no `status`.
+- `/vacancies` — `NOT_REVIEWED`, `SAVED_FOR_LATER`, `DECLINED`, `UNAVAILABLE`. It opens on
+  `NOT_REVIEWED`, ordered by `recommendation` (APPLY first, the unanalysed last), then
+  `matchScore` desc. Without a status filter (`?status=ALL`, as the absent value is the
+  default) it sends the four. A row moved to `APPLIED` leaves it for `/applications`.
+- `/applications` — the pipeline, the last move first. Its endpoint lists only the pipeline, so
+  without a status filter no `status` is sent.
 - `/inbox` — `NEW`, `FILTERED_OUT`, in three tabs and no status filter: Queue (`NEW`
   with posting text), No text (`NEW` without), Filtered out (`FILTERED_OUT`).
 
@@ -188,12 +188,13 @@ table:
 >   write touch analysis fields → the analyzer would clobber the user's progress (or
 >   vice-versa). The two writers overlap only in those moves.
 > - Adding a `Recommendation` value → a migration (`ADD VALUE … BEFORE`/`AFTER`: the
->   enum's order is `sort=recommended`'s order, ADR-0030). Core, the MCP enum and the
+>   enum's order is the order of a sort by recommendation, ADR-0030). Core, the MCP enum and the
 >   API DTOs follow the Prisma enum; the web does not — `recommendationSchema`
 >   (`vacancies/types.ts`), `constants.ts` and `RecommendationTag`.
 > - Adding a `VacancyStatus` value → there is no single source
 >   ([ADR-0012](decisions/0012-web-hand-written-contract.md)). Touch:
->   - core: a migration (`ADD VALUE … AFTER`), `TRIAGE_STATUSES` or `PIPELINE_STATUSES`
+>   - core: a migration (`ADD VALUE … AFTER`: the enum's order is the order of a sort by
+>     status, ADR-0030), `TRIAGE_STATUSES` or `PIPELINE_STATUSES`
 >     in [`status.ts`](../packages/core/src/domain/status.ts), a `StatsService` count if
 >     the dashboard shows it;
 >   - MCP: the enums follow core and Prisma; touch only the tool descriptions and
@@ -201,7 +202,8 @@ table:
 >   - API: `@IsIn(PIPELINE_STATUSES)` follows; `@IsEnum(VacancyStatus)` too;
 >   - web: `vacancyStatusSchema` and the page's `STATUS_CONTEXT`, the `extract` lists
 >     (`VacancyAction`, `RowAction`), `STATUS_LABELS` / `STATUS_TAGS`, `VacancyTable`'s
->     `ROW_BUTTONS` / `actionsFor` and `StatusFilterSelect` for a `/vacancies` one,
+>     `ROW_BUTTONS` / `actionsFor` for a `/vacancies` one (the filters take their options from
+>     the context),
 >     `InboxPage`'s `TABS` for an inbox one, `Timeline.tsx`'s `CLOSED_BAD` if it ends a
 >     vacancy, the `APPLICATION_STATUS_*` maps for a pipeline one;
 >   - the skills that list statuses (re-upload them).
@@ -246,10 +248,9 @@ rule lives in `core` (`TIMEOUT_DAYS`, `timedOutWhere` in `packages/core/src/doma
 flags each item `timedOut`
 ([ADR-0022](decisions/0022-timeout-derived-until-scheduled.md),
 [ADR-0031](decisions/0031-stats-endpoint.md)). `/applications`'s
-filter carries three values that are **not** stored statuses — `ALL`, `ACTIVE`,
-`TIMEOUT` — and none of them is ever sent as a `status`: `ACTIVE` / `TIMEOUT` go out
-as the separate `state=active|timedOut` param, `ALL` as neither (the endpoint's own
-scope, the pipeline, is the page's context).
+Status filter offers two values that are **not** stored statuses, `ACTIVE` and `TIMEOUT`.
+Neither is ever sent as a `status`: they go out as the separate `state=active|timedOut`
+param, and each goes alone, never beside another status.
 
 > **What this constrains — breaks if you change it:**
 > [ADR-0029](decisions/0029-one-vacancy-table.md#what-this-constrains--breaks-if-you-change-it).

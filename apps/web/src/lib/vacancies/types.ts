@@ -36,9 +36,9 @@ export const vacancyStatusSchema = z.enum([
 ]);
 export type VacancyStatus = z.infer<typeof vacancyStatusSchema>;
 
-/** Each page's statuses, its **context**: `ALL` in a page's status filter means these,
- * never the whole table. /inbox's tabs split its two; /applications' endpoint is the
- * pipeline itself, so its `ALL` sends no `status`. */
+/** Each page's statuses, its **context**: no status filter means these, never the whole
+ * table. /inbox's tabs split its two; /applications' endpoint is the pipeline itself, so
+ * without a filter it sends no `status`. */
 export const STATUS_CONTEXT = {
   inbox: vacancyStatusSchema.extract(['NEW', 'FILTERED_OUT']),
   vacancies: vacancyStatusSchema.extract([

@@ -50,8 +50,13 @@ export function useApplications() {
   const navigate = route.useNavigate();
 
   const filters = readFilters(search, APPLICATION_FILTERS);
-  const setFilters = (next: Filters<ApplicationStatusFilter>) =>
-    void navigate({ search: (prev) => ({ ...prev, ...writeFilters(next, APPLICATION_FILTERS) }) });
+  const setFilters = (
+    next: Filters<ApplicationStatusFilter>,
+    order?: { sort: ApplicationSort | undefined },
+  ) =>
+    void navigate({
+      search: (prev) => ({ ...prev, ...writeFilters(next, APPLICATION_FILTERS), ...order }),
+    });
 
   const initialSort = APPLICATION_SORT.newest;
   const currentSort = search.sort ?? initialSort;

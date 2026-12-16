@@ -566,6 +566,26 @@ describe('ApplicationsPage / useApplications', () => {
       expect(search()).toEqual({});
     });
 
+    it('sorts from the modal, by the last change and never by recommendation', async () => {
+      const { user, search, lastAsked } = await open();
+      const modal = await openFilters(user);
+      expect(modal.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'Last change, newest first',
+        'Last change, oldest first',
+        'Score, highest first',
+        'Score, lowest first',
+        'Status, earliest first',
+        'Status, latest first',
+      ]);
+      await user.selectOptions(
+        modal.getByRole('combobox', { name: 'Sort by' }),
+        'Last change, oldest first',
+      );
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      await waitFor(() => expect(search()).toEqual({ sort: 'oldest' }));
+      expect(lastAsked()).toMatchObject({ sort: 'oldest' });
+    });
+
     it('says outside the table that nothing matches the filter', async () => {
       const { user } = await open('/applications?maxScore=10');
       expect(await screen.findByText('No applications match this filter.')).toBeInTheDocument();

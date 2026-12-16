@@ -1,6 +1,6 @@
 import { type InfiniteData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, HttpResponse, http } from 'msw';
 import { createElement } from 'react';
@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VacancyListItem } from '@/lib/vacancies/types';
 import { routeTree } from '@/router';
-import { applyStatuses, filterChipTexts, openFilters } from '@/test/filters';
+import { applyStatuses, FILTERS_BUTTON, filterChipTexts, openFilters } from '@/test/filters';
 import {
   buildHandlers,
   type FakeVacancy,
@@ -246,7 +246,7 @@ describe('VacanciesPage / useVacancies', () => {
       renderVacancies();
       await screen.findByText('Acme');
       const user = userEvent.setup();
-      const button = (name: string) => rowOf('Acme').getByRole('button', { name });
+      const button = (name: string | RegExp) => rowOf('Acme').getByRole('button', { name });
       const settled = (name: string) =>
         waitFor(() => expect(button(name)).toHaveAttribute('aria-disabled', 'false'));
 
@@ -658,10 +658,14 @@ describe('VacanciesPage / useVacancies', () => {
     const open = async (path?: string) => {
       mswServer.use(...buildHandlers(filterable()));
       const { router } = renderVacancies(path);
-      await screen.findByRole('button', { name: 'Filters' });
-      return { user: userEvent.setup(), search: () => router.state.location.search };
+      await screen.findByRole('button', { name: FILTERS_BUTTON });
+      return {
+        user: userEvent.setup(),
+        search: () => router.state.location.search,
+        history: router.history,
+      };
     };
-    const button = (name: string) => screen.getByRole('button', { name });
+    const button = (name: string | RegExp) => screen.getByRole('button', { name });
     const shows = (...companies: string[]) =>
       waitFor(() => expect(companyOrder()).toEqual(companies));
 
@@ -682,7 +686,7 @@ describe('VacanciesPage / useVacancies', () => {
       // The order is not a filter.
       expect(search()).toEqual({ sort: 'oldest' });
       expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
-      expect(button('Filters')).toHaveFocus();
+      expect(button(FILTERS_BUTTON)).toHaveFocus();
     });
 
     it('applies all four at once, on Apply only: the rows, the chips, the URL', async () => {
@@ -735,7 +739,7 @@ describe('VacanciesPage / useVacancies', () => {
 
       await screen.findByText('Low Co');
       expect(search()).toEqual({});
-      expect(button('Filters')).toHaveFocus();
+      expect(button(FILTERS_BUTTON)).toHaveFocus();
     });
 
     it('refuses a reversed range, of scores or of days, and says which', async () => {
@@ -776,6 +780,62 @@ describe('VacanciesPage / useVacancies', () => {
       expect(screen.queryByText(/something went wrong/i)).not.toBeInTheDocument();
     });
 
+    // What only a narrow screen shows (CSS, so jsdom shows it too).
+    it('counts the chips on the button, the default one included', async () => {
+      const { user } = await open('/vacancies?minScore=50');
+      await screen.findByText('Low Co');
+      expect(button(FILTERS_BUTTON)).toHaveTextContent('Filters (2)');
+      await user.click(button('Remove filter Score'));
+      await waitFor(() => expect(button(FILTERS_BUTTON)).toHaveTextContent('Filters (1)'));
+      await user.click(button('Remove filter Status'));
+      await waitFor(() => expect(button(FILTERS_BUTTON)).toHaveTextContent(/^Filters$/));
+    });
+
+    it('sorts from the modal, with the filters in one step of Back', async () => {
+      const { user, search, history } = await open('/vacancies?sort=oldest');
+      await screen.findByText('Low Co');
+      let modal = await openFilters(user);
+      const sort = () => modal.getByRole('combobox', { name: 'Sort by' });
+      expect(sort()).toHaveDisplayValue('Added, oldest first');
+      await user.type(
+        within(modal.getByRole('group', { name: 'Score' })).getByLabelText('From'),
+        '65',
+      );
+      await user.selectOptions(sort(), 'Score, highest first');
+      expect(search()).toEqual({ sort: 'oldest' });
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      await shows('High Co', 'Caveats Co');
+      expect(search()).toEqual({ sort: 'highestScore', minScore: 65 });
+      act(() => history.back());
+      await waitFor(() => expect(search()).toEqual({ sort: 'oldest' }));
+      act(() => history.forward());
+      await waitFor(() => expect(search()).toEqual({ sort: 'highestScore', minScore: 65 }));
+
+      // The page's own order is the absent value.
+      modal = await openFilters(user);
+      await user.selectOptions(sort(), 'Recommendation, Apply first');
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      await waitFor(() => expect(search()).toEqual({ minScore: 65 }));
+    });
+
+    it('resets the filters in the modal, not the order, and only on Apply', async () => {
+      const { user, search } = await open(
+        '/vacancies?status=DECLINED&minScore=50&added=7d&sort=oldest',
+      );
+      let modal = await openFilters(user);
+      await user.click(modal.getByRole('button', { name: 'Reset' }));
+      expect(modal.getByRole('checkbox', { name: 'Not reviewed' })).toBeChecked();
+      expect(modal.getByRole('checkbox', { name: 'Declined' })).not.toBeChecked();
+      expect(modal.getByRole('radio', { name: 'Any time' })).toBeChecked();
+      expect(modal.getByRole('button', { name: 'Reset' })).toHaveFocus();
+      expect(search()).toMatchObject({ status: 'DECLINED', minScore: 50, added: '7d' });
+
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      await waitFor(() => expect(search()).toEqual({ sort: 'oldest' }));
+      modal = await openFilters(user);
+      expect(modal.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+    });
+
     it('works by keyboard, and Escape returns focus to what opened the modal', async () => {
       const { user, search } = await open();
       await screen.findByText('Low Co');
@@ -787,7 +847,7 @@ describe('VacanciesPage / useVacancies', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(chip).toHaveFocus();
 
-      button('Filters').focus();
+      button(FILTERS_BUTTON).focus();
       await user.keyboard('{Enter}');
       const modal = within(await screen.findByRole('dialog', { name: 'Filters' }));
       modal.getByRole('checkbox', { name: 'Not reviewed' }).focus();
@@ -795,7 +855,7 @@ describe('VacanciesPage / useVacancies', () => {
       modal.getByRole('button', { name: 'Apply' }).focus();
       await user.keyboard('{Enter}');
       await waitFor(() => expect(search()).toEqual({ status: 'ALL' }));
-      expect(button('Filters')).toHaveFocus();
+      expect(button(FILTERS_BUTTON)).toHaveFocus();
     });
 
     it('moves focus from a chip that goes to the next one, then to Filters', async () => {
@@ -818,7 +878,7 @@ describe('VacanciesPage / useVacancies', () => {
 
       await user.click(button('Remove filter Score'));
       await waitFor(() => expect(filterChipTexts()).toEqual([]));
-      expect(button('Filters')).toHaveFocus();
+      expect(button(FILTERS_BUTTON)).toHaveFocus();
     });
   });
 

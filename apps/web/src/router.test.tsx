@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from './router';
-import { filterChipTexts } from './test/filters';
+import { FILTERS_BUTTON, filterChipTexts } from './test/filters';
 import { buildHandlers, fakeVacancy, statsHandler } from './test/msw/handlers';
 import { mswServer } from './test/msw/server';
 
@@ -115,7 +115,7 @@ describe('router', () => {
   ])('reads the filters of %s', async (path, chips) => {
     mswServer.use(...buildHandlers([]), statsHandler());
     renderAt(path);
-    await screen.findByRole('button', { name: 'Filters' });
+    await screen.findByRole('button', { name: FILTERS_BUTTON });
     expect(filterChipTexts()).toEqual(chips);
   });
 

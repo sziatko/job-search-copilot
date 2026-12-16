@@ -1,6 +1,7 @@
 import { PIPELINE_STATUSES, type PrismaClient } from '@job-search-copilot/core';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { expectOneRow } from './phone';
 import { reached, seedCount, seedOpen, seedStatus, seedTimedOut } from './seed';
 
 /** A vacancy's id as its row shows it: `#42`. */
@@ -123,6 +124,23 @@ test('a tile keeps the score filter, and an empty list says so on a phone', asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/applications?to=2001-01-01');
   await expect(page.getByText('No applications match this filter.')).toBeInViewport({ ratio: 1 });
+});
+
+test('on a phone: a tile shows in the number on Filters, and the modal sorts', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/applications');
+  const filters = (name: string) => page.getByRole('button', { name, exact: true });
+  await expectOneRow(page, filters('Filters'));
+  await tile(page, 'Rejected', ofStatus('REJECTED')).click();
+  await expectOneRow(page, filters('Filters (1)'));
+
+  await filters('Filters (1)').click();
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  await dialog
+    .getByRole('combobox', { name: 'Sort by' })
+    .selectOption({ label: 'Last change, oldest first' });
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page).toHaveURL(/\?status=REJECTED&sort=oldest$/);
 });
 
 test("a move to Awaiting, then Offer: the tiles and the dashboard's counts follow", async ({

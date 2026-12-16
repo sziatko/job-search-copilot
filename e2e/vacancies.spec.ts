@@ -1,6 +1,7 @@
 import { SEED_VACANCIES } from '@job-search-copilot/core';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { expectOneRow } from './phone';
 import { seedCount, seedStatus } from './seed';
 
 /** A vacancy's id as its row shows it: `#42`. */
@@ -86,6 +87,40 @@ test('a score range and a date, together, survive a reload', async ({ page, db }
   await page.reload();
   await expect(page.getByText(showing(count))).toBeVisible();
   await expect(page.getByRole('button', { name: 'Added: from 01 Jan 2020' })).toBeVisible();
+});
+
+test('on a phone: one toolbar row with the number of filters; the sort and Reset in the modal', async ({
+  page,
+}) => {
+  const filters = (n: number) => page.getByRole('button', { name: `Filters (${n})`, exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  const sort = dialog.getByRole('combobox', { name: 'Sort by' });
+  const reset = dialog.getByRole('button', { name: 'Reset' });
+  const apply = dialog.getByRole('button', { name: 'Apply', exact: true });
+
+  // A wide screen has both outside the modal.
+  await page.goto('/vacancies?minScore=70');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await expect(apply).toBeVisible();
+  await expect(sort).toBeHidden();
+  await expect(reset).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectOneRow(page, filters(2));
+  await expect(page.getByRole('list', { name: 'Filters in use' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Reset' })).toBeHidden();
+
+  await filters(2).click();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await sort.selectOption({ label: 'Score, lowest first' });
+  await reset.click();
+  await apply.click();
+  await expect(page).toHaveURL(/\/vacancies\?sort=lowestScore$/);
+  await expect(filters(1)).toBeFocused();
+  await expect(page.getByText(showing(ofStatus('NOT_REVIEWED')))).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?minScore=70$/);
 });
 
 test('a header sorts the list, and its icon shows on hover', async ({ page, db }) => {

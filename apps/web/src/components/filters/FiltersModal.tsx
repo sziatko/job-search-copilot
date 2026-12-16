@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { DialogActions, DialogTitle } from '@/components/ui/Dialog';
 import { Checkbox, Input, Label } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { Select } from '@/components/ui/Select';
 import {
   ADDED_PRESET_LABELS,
   type AddedPreset,
@@ -14,12 +15,15 @@ import {
   type FilterStatus,
   type Filters,
   filterLabels,
+  isDefault,
   isReversed,
+  readFilters,
   SCORE_BOUNDS,
+  sortLabels,
   toggleStatuses,
 } from '@/lib/filters';
 import { RECOMMENDATION_TAGS } from '@/lib/vacancies/constants';
-import { recommendationSchema } from '@/lib/vacancies/types';
+import { recommendationSchema, type VacancySort } from '@/lib/vacancies/types';
 
 type Period = 'any' | AddedPreset | 'custom';
 
@@ -119,26 +123,33 @@ function RangeFields({
   );
 }
 
-/** A table's filters in one form, applied together by its button. */
-export function FiltersModal<S extends FilterStatus>({
+/** A table's filters in one form, applied together by its button. On a narrow screen also the
+ * order and Reset, which a wide one has in the headers and beside the chips. */
+export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
   set,
   filters,
+  sort,
+  sorts,
   onApply,
   onClose,
   returnFocus,
 }: {
   set: FilterSet<S>;
   filters: Filters<S>;
-  onApply: (filters: Filters<S>) => void;
+  sort: O;
+  sorts: readonly O[];
+  onApply: (filters: Filters<S>, sort: O) => void;
   onClose: () => void;
   /** `Modal`'s. */
   returnFocus: RefObject<HTMLElement | null>;
 }) {
   const labels = filterLabels(set);
+  const orders = sortLabels(set);
   const titleId = useId();
   const periodName = useId();
   const [draft, setDraft] = useState(filters);
   const [period, setPeriod] = useState(periodOf(filters));
+  const [order, setOrder] = useState(sort);
   // A range is judged when it is applied: half-typed, "70 to 9" is not an error yet.
   const [submitted, setSubmitted] = useState(false);
   const change = (patch: Partial<Filters<S>>) => {
@@ -158,7 +169,14 @@ export function FiltersModal<S extends FilterStatus>({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitted(true);
-    if (!scoreReversed && !daysReversed) onApply({ ...draft, ...dateFilter() });
+    if (!scoreReversed && !daysReversed) onApply({ ...draft, ...dateFilter() }, order);
+  }
+
+  /** Back to the page's defaults, the order left alone; applied by Apply, as any other change. */
+  function reset() {
+    const defaults = readFilters({}, set);
+    change(defaults);
+    setPeriod(periodOf(defaults));
   }
 
   return (
@@ -172,7 +190,7 @@ export function FiltersModal<S extends FilterStatus>({
         <DialogTitle id={titleId}>Filters</DialogTitle>
 
         {/* The side padding is room for a field's focus ring, which the scroll box would cut. */}
-        <div className="-mx-1 mt-4 max-h-[60vh] space-y-5 overflow-y-auto px-1 pb-1">
+        <div className="-mx-1 mt-4 grid max-h-[60vh] gap-5 overflow-y-auto px-1 pb-1">
           {set.status && (
             <CheckboxGroup
               legend={labels.status}
@@ -238,9 +256,26 @@ export function FiltersModal<S extends FilterStatus>({
               />
             )}
           </Group>
+          {/* Not first in the form: hidden, it would be where `Modal`'s focus trap turns back. */}
+          <div className="hidden narrow:block">
+            <Group legend="Sort">
+              <Select
+                label="Sort by"
+                value={order}
+                options={sorts.map((value) => ({ value, label: orders[value] }))}
+                onChange={setOrder}
+              />
+            </Group>
+          </div>
         </div>
 
         <DialogActions>
+          {/* By the applied filters, not the draft: it must not go from under its own click. */}
+          {!isDefault(filters, set) && (
+            <div className="mr-auto hidden narrow:block">
+              <Button onClick={reset}>Reset</Button>
+            </div>
+          )}
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary">
             Apply

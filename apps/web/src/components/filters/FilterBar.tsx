@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { FilterChip } from '@/components/ui/FilterChip';
+import type { TableSort } from '@/components/ui/Table';
 import {
   CLEARED,
   type FilterField,
@@ -12,18 +13,27 @@ import {
   isDefault,
   readFilters,
 } from '@/lib/filters';
+import type { VacancySort } from '@/lib/vacancies/types';
 import { FiltersModal } from './FiltersModal';
 
 /** A toolbar's filters, its last items: the button that opens them all, and under the toolbar's
- * line a chip for each one in use, with Reset once they are not the page's defaults. */
-export function FilterBar<S extends FilterStatus>({
+ * line a chip for each one in use, with Reset once they are not the page's defaults. On a narrow
+ * screen the button counts the chips instead, and the modal has Reset and the order. */
+export function FilterBar<S extends FilterStatus, O extends VacancySort>({
   set,
   filters,
+  sort,
+  sorts,
   onChange,
 }: {
   set: FilterSet<S>;
   filters: Filters<S>;
-  onChange: (filters: Filters<S>) => void;
+  sort: Pick<TableSort<O>, 'current' | 'initial'>;
+  /** The orders the page offers. */
+  sorts: readonly O[];
+  /** `order` comes from the modal's Apply, in one change with the filters: one step of Back.
+   * Its `undefined` is the page's default. */
+  onChange: (filters: Filters<S>, order?: { sort: O | undefined }) => void;
 }) {
   const filtersButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -50,13 +60,13 @@ export function FilterBar<S extends FilterStatus>({
     setOpener(from);
   }
 
-  function apply(next: Filters<S>) {
+  function apply(next: Filters<S>, order: O) {
     const stays = filterChips(next, set).some((chip) => chip.field === opener);
     if (opener && opener !== 'button' && !stays) {
       returnFocus.current = afterChip(opener, next, 'text');
     }
     setOpener(null);
-    onChange(next);
+    onChange(next, { sort: order === sort.initial ? undefined : order });
   }
 
   function remove(field: FilterField) {
@@ -73,10 +83,10 @@ export function FilterBar<S extends FilterStatus>({
   return (
     <>
       <Button ref={filtersButton} onClick={() => open('button')}>
-        Filters
+        Filters {chips.length > 0 && <span className="hidden narrow:inline">({chips.length})</span>}
       </Button>
       {(chips.length > 0 || changed) && (
-        <div className="flex basis-full flex-wrap items-center gap-2">
+        <div className="flex basis-full flex-wrap items-center gap-2 narrow:hidden">
           {chips.length > 0 && (
             <ul ref={list} aria-label="Filters in use" className="flex flex-wrap gap-2">
               {chips.map(({ field, text }) => (
@@ -103,6 +113,8 @@ export function FilterBar<S extends FilterStatus>({
         <FiltersModal
           set={set}
           filters={filters}
+          sort={sort.current}
+          sorts={sorts}
           onApply={apply}
           onClose={() => setOpener(null)}
           returnFocus={returnFocus}

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { expectOneRow } from './phone';
 import { seedCount, seedStatus } from './seed';
 
 /** A vacancy's id as its row shows it: `#42`. */
@@ -54,6 +55,23 @@ test('a filter keeps to the tabs that offer it', async ({ page, db }) => {
 
   await page.goto('/inbox?to=2020-01-01');
   await expect(page.getByText('No vacancies match this filter.')).toBeVisible();
+});
+
+test('on a phone the tabs have a row of their own, over the toolbar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/inbox?tab=filtered-out&minScore=10');
+  const filters = page.getByRole('button', { name: 'Filters (1)', exact: true });
+  await expectOneRow(page, filters);
+  const tabs = await page.getByRole('group', { name: 'Inbox tab' }).boundingBox();
+  const button = await filters.boundingBox();
+  if (!tabs || !button) throw new Error('the toolbar is not on screen');
+  expect(tabs.y + tabs.height).toBeLessThanOrEqual(button.y);
+
+  await filters.click();
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  await dialog.getByRole('combobox', { name: 'Sort by' }).selectOption('highestScore');
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page).toHaveURL(/\?tab=filtered-out&minScore=10&sort=highestScore$/);
 });
 
 test('Filter out moves a queued row to Filtered out', async ({ page }) => {

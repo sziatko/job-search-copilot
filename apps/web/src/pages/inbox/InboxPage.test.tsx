@@ -215,17 +215,29 @@ describe('InboxPage', () => {
   describe('the filters', () => {
     const groups = (modal: Awaited<ReturnType<typeof openFilters>>) =>
       modal.getAllByRole('group').map((group) => group.querySelector('legend')?.textContent);
+    const orders = (modal: Awaited<ReturnType<typeof openFilters>>) =>
+      modal.getAllByRole('option').map((option) => option.textContent);
 
-    it('offers Added in every tab, Recommendation and Score in Filtered out only', async () => {
+    it('offers Added in every tab, Recommendation and Score in Filtered out only, and their orders', async () => {
       renderInbox(inbox());
       await screen.findByText('Queued Co');
       const user = userEvent.setup();
       const modal = await openFilters(user);
-      expect(groups(modal)).toEqual(['Added']);
+      expect(groups(modal)).toEqual(['Added', 'Sort']);
+      expect(orders(modal)).toEqual(['Added, newest first', 'Added, oldest first']);
       await user.click(modal.getByRole('button', { name: 'Cancel' }));
 
       await user.click(screen.getByRole('button', { name: 'Filtered out' }));
-      expect(groups(await openFilters(user))).toEqual(['Recommendation', 'Score', 'Added']);
+      const filteredOut = await openFilters(user);
+      expect(groups(filteredOut)).toEqual(['Recommendation', 'Score', 'Added', 'Sort']);
+      expect(orders(filteredOut)).toEqual([
+        'Added, newest first',
+        'Added, oldest first',
+        'Recommendation, Apply first',
+        'Recommendation, Pass first',
+        'Score, highest first',
+        'Score, lowest first',
+      ]);
     });
 
     it('a tab switch keeps the date and drops what the new tab does not offer', async () => {

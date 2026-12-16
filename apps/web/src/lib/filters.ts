@@ -10,6 +10,7 @@ import {
   type Recommendation,
   recommendationSchema,
   STATUS_FILTER_ALL,
+  type VacancySort,
   type VacancyStatus,
 } from './vacancies/types';
 
@@ -92,6 +93,21 @@ export const filterLabels = ({ dateLabel = 'Added' }: FilterSet): Record<FilterF
   score: 'Score',
   added: dateLabel,
 });
+
+/** The orders in words, where there is no column header to show them. */
+export function sortLabels(set: FilterSet): Record<VacancySort, string> {
+  const { status, recommendation, score, added } = filterLabels(set);
+  return {
+    newest: `${added}, newest first`,
+    oldest: `${added}, oldest first`,
+    recommended: `${recommendation}, ${RECOMMENDATION_TAGS.APPLY.text} first`,
+    leastRecommended: `${recommendation}, ${RECOMMENDATION_TAGS.SKIP.text} first`,
+    highestScore: `${score}, highest first`,
+    lowestScore: `${score}, lowest first`,
+    statusAsc: `${status}, earliest first`,
+    statusDesc: `${status}, latest first`,
+  };
+}
 
 export function isReversed<T extends string | number>(from: T | undefined, to: T | undefined) {
   return from !== undefined && to !== undefined && from > to;

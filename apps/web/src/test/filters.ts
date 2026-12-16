@@ -11,9 +11,13 @@ export function filterChipTexts(): (string | null)[] {
     .map((chip) => chip.textContent);
 }
 
+/** The button that opens the filters: the number a narrow screen shows is in its name, as jsdom
+ * loads no CSS. */
+export const FILTERS_BUTTON = /^Filters( \(\d+\))?$/;
+
 /** Opens the filters by their button; the queries of the dialog. */
 export async function openFilters(user: UserEvent) {
-  await user.click(screen.getByRole('button', { name: 'Filters' }));
+  await user.click(screen.getByRole('button', { name: FILTERS_BUTTON }));
   return within(await screen.findByRole('dialog', { name: 'Filters' }));
 }
 

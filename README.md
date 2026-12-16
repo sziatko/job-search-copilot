@@ -92,9 +92,9 @@ feed the app instead.
 
 - **Dashboard** — counters, a funnel from logged to interview, where the rest dropped
   out, and the top recommended vacancies not yet reviewed.
-- **Vacancy tables** — infinite scroll, search by company, title or `#id`, status
-  filters, one-click triage, and a company's other vacancies, with their salaries, in a
-  modal.
+- **Vacancy tables** — infinite scroll, search by company, title or `#id`, sorting and filters
+  by date, score, recommendation and status, one-click triage, and a company's other vacancies,
+  with their salaries, in a modal.
 - **Tags** — in ten colours, added by hand on any row or vacancy page, or by Claude
   with its analysis.
 - **Overruling the analyzer** — a vacancy Claude filtered out can still be applied to or
@@ -179,8 +179,8 @@ The repo is set up so an AI agent can work on it for weeks without losing the th
   catch raw SQL; `forUser` does not, so a raw query must filter by user itself
   ([ADR-0038](docs/decisions/0038-multi-user-shared-schema.md)).
 - **Sized for one person's search.** The "same company" counts read every company name
-  on each list call, and paging the list sorted by recommendation reads every row after
-  the cursor. Fine at a few hundred companies and a few thousand vacancies per user,
+  on each list call, and paging a list sorted by recommendation or score reads every row
+  after the cursor. Fine at a few hundred companies and a few thousand vacancies per user,
   not past that; each spot has a `Limit:` comment.
 
 ## Roadmap
@@ -190,7 +190,7 @@ The repo is set up so an AI agent can work on it for weeks without losing the th
   tailoring a resume from a vacancy page.
 - **Collectors inside the app**, instead of hand-built n8n workflows.
 - **A company exclusion list** and company aliases.
-- A UI for the status journal, per-column filters (a tag too), live updates.
+- A UI for the status journal, a filter by tag, live updates.
 
 The full list: [`docs/backlog.md`](docs/backlog.md).
 

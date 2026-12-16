@@ -8,7 +8,7 @@ import { AddTagModal } from '@/components/vacancies/AddTagModal';
 import { ApplyDialog } from '@/components/vacancies/ApplyDialog';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
 import { SearchModal } from '@/components/vacancies/SearchModal';
-import type { ApplicationListItem } from '@/lib/applications/types';
+import { type ApplicationListItem, applicationSortSchema } from '@/lib/applications/types';
 import { filterChips } from '@/lib/filters';
 import { STATUS_CONTEXT } from '@/lib/vacancies/types';
 import { ApplicationsKpis } from './components/ApplicationsKpis';
@@ -63,7 +63,13 @@ export function ApplicationsPage() {
             <Button className="ml-auto" onClick={() => setSearching(true)}>
               Search
             </Button>
-            <FilterBar set={APPLICATION_FILTERS} filters={filters} onChange={setFilters} />
+            <FilterBar
+              set={APPLICATION_FILTERS}
+              filters={filters}
+              sort={sort}
+              sorts={applicationSortSchema.options}
+              onChange={setFilters}
+            />
           </>
         }
       >

@@ -28,8 +28,10 @@ export function useVacancies() {
   const navigate = route.useNavigate();
 
   const filters = readFilters(search, VACANCY_FILTERS);
-  const setFilters = (next: Filters<PageStatus>) =>
-    void navigate({ search: (prev) => ({ ...prev, ...writeFilters(next, VACANCY_FILTERS) }) });
+  const setFilters = (next: Filters<PageStatus>, order?: { sort: VacancySort | undefined }) =>
+    void navigate({
+      search: (prev) => ({ ...prev, ...writeFilters(next, VACANCY_FILTERS), ...order }),
+    });
 
   const initialSort = VACANCY_SORT.recommended;
   const currentSort = search.sort ?? initialSort;
