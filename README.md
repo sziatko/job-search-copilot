@@ -128,7 +128,7 @@ n8n ─────────▶ apps/api ◀── apps/web
 Claude ──▶ apps/mcp ─┴─▶ packages/core ──▶ PostgreSQL
 ```
 
-Stack: TypeScript, Node 24, PostgreSQL 17, Prisma 7, NestJS 12, React 19, Vite,
+Stack: TypeScript, Node 26, PostgreSQL 17, Prisma 7, NestJS 12, React 19, Vite,
 Tailwind, TanStack Router and Query, zod, Better Auth, the MCP TypeScript SDK; Vitest
 and Playwright for tests; Biome; Docker Compose; GitHub Actions.
 

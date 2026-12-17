@@ -7,7 +7,7 @@ and why it is shaped this way: the root [`README.md`](../README.md) and
 ## Getting started
 
 Prerequisites: Docker (with Compose) and — for running scripts on the host —
-Node 24. On Windows, both live inside WSL, and so does the clone: on a Windows drive the
+Node 26. On Windows, both live inside WSL, and so does the clone: on a Windows drive the
 containers miss file changes ([`architecture.md` § Dev stack](architecture.md#dev-stack-docker-compose)).
 
 ```bash
