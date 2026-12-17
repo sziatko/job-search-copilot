@@ -4,7 +4,7 @@
 
 ## Context
 Local development needs Postgres, the apps and the `core` build, with live reload, on
-a Windows / Docker Desktop host. CI must prove a change sound before it merges.
+Linux or Docker Engine inside WSL. CI must prove a change sound before it merges.
 
 ## Decision — the dev stack (`docker-compose.yml`)
 - Services: `postgres` (`postgres:17-alpine`), `core` (`tsc --watch`), `api`
@@ -13,11 +13,12 @@ a Windows / Docker Desktop host. CI must prove a change sound before it merges.
   the host's `node_modules` stay out and each service has its own.
 - `core`, `api`, `mcp` and `mcp-http` run `prisma generate` into their own volume on
   start.
-- **Polling watchers** (`CHOKIDAR_USEPOLLING`, Vite's `server.watch.usePolling`):
-  bind-mount change events are unreliable on Docker Desktop for Windows.
+- **Watchers use file events**, and the TypeScript ones watch a file's folder
+  (`watchFile: useFsEventsOnParentDirectory` in `tsconfig.base.json`). The repo stays on a
+  Linux filesystem, inside WSL on Windows.
 - **`mcp` idles** on `sleep infinity`; a Claude session `docker exec`s in and runs its
-  own `npm run dev`. A fresh container takes 15–20 s to start, too close to the MCP
-  client's connect timeout.
+  own `npm run dev`. A fresh container would generate its Prisma client first, while the MCP
+  client's connect timeout runs.
 - **Healthchecks gate startup:** `api` and `mcp` wait for `postgres`'s `pg_isready`;
   `web` waits for `api`'s `/health`.
 - **Multi-stage Dockerfiles** (`dev` / `build` / `production`): `dev` installs
@@ -34,7 +35,10 @@ change gets what, and the check that merges: [ADR-0043](0043-one-merge-gate-by-k
 them: [ADR-0041](0041-one-origin-images-from-ghcr.md).
 
 ## Why this and not the alternatives
-- **No polling** — edits on a Windows bind mount silently stop rebuilding.
+- **Polling** — it also works for a repo on a Windows drive, but every watcher rereads the
+  state of its files all the time, idle or not.
+- **TypeScript's default, an event watch on each file** — git replaces a file on a switch,
+  and the next edit of it is sometimes missed, with no error.
 - **`mcp` as a long-running server** — one session at a time, and a cold start past
   the connect timeout.
 
@@ -44,7 +48,9 @@ them: [ADR-0041](0041-one-origin-images-from-ghcr.md).
   restart or a rebuild: [`architecture.md` § Dev stack](../architecture.md#dev-stack-docker-compose).
 
 ## What this constrains — breaks if you change it
-- The polling env vars removed → Windows-host edits stop triggering rebuilds and HMR.
+- `watchOptions` removed from `tsconfig.base.json` → some edits after a `git switch` don't
+  rebuild `core` or `api`.
+- The repo on a Windows drive → edits trigger no rebuilds or HMR.
 - A real `command` for `mcp` → one MCP session at a time; `docker exec` no longer
   applies.
 - `/health`'s path or the prefix rules → the `api` healthcheck fails, and `web` never

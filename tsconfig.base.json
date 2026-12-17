@@ -15,8 +15,7 @@
     "sourceMap": true
   },
   "watchOptions": {
-    "watchFile": "fixedPollingInterval",
-    "watchDirectory": "fixedPollingInterval",
-    "fallbackPolling": "fixedInterval"
+    // Not the default: it can miss edits after a git switch (docs/architecture.md § Dev stack).
+    "watchFile": "useFsEventsOnParentDirectory"
   }
 }

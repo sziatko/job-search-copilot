@@ -171,13 +171,16 @@ Both transports call the same core service methods; there is no business logic i
 `npm run test:visual`: the visual tests in the Playwright image
 ([ADR-0037](decisions/0037-e2e-playwright.md)).
 
-- **File watchers poll.** Bind-mount change events don't reliably reach containers
-  on Windows/Docker Desktop, so `tsc --watch`, `nest start --watch`
-  and Vite are all told to poll (`CHOKIDAR_USEPOLLING`, `server.watch.usePolling`).
-  > **Breaks if you change it:** dropping the polling env vars → edits on a Windows
-  > host stop triggering rebuilds/HMR in the containers.
-- **`mcp` idles** on `sleep infinity`. Creating a fresh container on Docker
-  Desktop/Windows takes 15–20s — too close to Claude's ~30s MCP connect timeout.
+- **File watchers use file events, not polling.** The repo sits on a Linux filesystem
+  (on Windows, inside WSL), where a change on the host reaches the containers as an
+  event. `tsc --watch` and `nest start --watch` watch a file's folder, not the file
+  (`watchOptions` in `tsconfig.base.json`): a `git switch` replaces the file, and a
+  watcher tied to the old one can miss the next edit.
+  > **Breaks if you change it:** `watchFile` back to TypeScript's default → after a
+  > `git switch`, some edits silently don't rebuild. The repo on a Windows drive → no
+  > events, so no rebuilds or HMR.
+- **`mcp` idles** on `sleep infinity`. A fresh container would generate its Prisma
+  client first, while Claude's MCP connect timeout runs.
   A session `docker exec`s into the already-running container and starts its own
   `npm run dev` (the container's workdir is `apps/mcp`).
   > **Breaks if you change it:** giving `mcp` a real long-running `command` →
