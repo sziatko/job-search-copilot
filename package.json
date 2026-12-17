@@ -35,7 +35,7 @@
     "@prisma/engines@7.10.1": true,
     "esbuild@0.28.2": true,
     "prisma@7.10.1": true,
-    "@swc/core@1.16.22": true,
+    "@swc/core@1.16.31": true,
     "msw": false
   },
   "overrides": {
