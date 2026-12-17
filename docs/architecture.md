@@ -153,8 +153,9 @@ apps/mcp  record_application { company, title, ... }
   → ApplicationService.record()   (packages/core, one transaction)
       → find the vacancy: by id / by applyUrl / a unique (company,title) match;
         none → VacancyNotFoundError, nothing written (never creates)
-      → already in the pipeline? AlreadyAppliedError
-      → writeStatus(APPLIED), then writeStatus(status) if recorded further along
+      → writeStatus(APPLIED), only from a triage status: already in the pipeline, or
+        another record got there first → AlreadyAppliedError
+      → then writeStatus(status) if recorded further along
         (each a StatusChange row + the status / statusChangedAt cache)
       → set salary / tailored-CV and cover-letter flags; add the comment as a USER Comment
   → REST answers 204 (the web refetches); MCP gets { success, application: { id, company, title } }

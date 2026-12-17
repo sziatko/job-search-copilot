@@ -17,6 +17,7 @@ import {
   commentOn,
   isTimedOut,
   PIPELINE_STATUSES,
+  TRIAGE_STATUSES,
   timedOutWhere,
   writeStatus,
 } from '../domain/status';
@@ -320,22 +321,16 @@ async function findVacancyMatches(
   });
 }
 
-/** The vacancy an application is recorded on: by id, else by url, else by a unique
- * name. Never creates one: a miss is VacancyNotFoundError (ADR-0045). */
+/** The id of the vacancy an application is recorded on: the one given (not checked here,
+ * the write finds out), else by url, else by a unique name. Never creates one: a miss is
+ * VacancyNotFoundError (ADR-0045). */
 async function resolveVacancy(
   db: UserTx,
   userId: string,
   input: RecordApplicationInput,
-): Promise<{ id: number; status: VacancyStatus }> {
+): Promise<number> {
   if (isById(input)) {
-    const vacancy = await db.vacancy.findUnique({
-      where: { id: input.vacancyId },
-      select: { id: true, status: true },
-    });
-    if (!vacancy) {
-      throw new VacancyNotFoundError(`Vacancy ${input.vacancyId} not found`);
-    }
-    return vacancy;
+    return input.vacancyId;
   }
 
   const company = input.company.trim();
@@ -352,10 +347,10 @@ async function resolveVacancy(
     url &&
     (await db.vacancy.findUnique({
       where: { userId_applyUrl: { userId, applyUrl: url } },
-      select: { id: true, status: true },
+      select: { id: true },
     }));
   if (byUrl) {
-    return byUrl;
+    return byUrl.id;
   }
 
   const matches = await findVacancyMatches(db, company, title);
@@ -368,7 +363,7 @@ async function resolveVacancy(
   if (matches.length === 0) {
     throw new VacancyNotFoundError(`"${company}" / "${title}" not found`);
   }
-  return matches[0];
+  return matches[0].id;
 }
 
 async function recordWithin(
@@ -378,20 +373,23 @@ async function recordWithin(
   source: CommentSource,
 ): Promise<ApplicationListItem> {
   const at = new Date();
-  const vacancy = await resolveVacancy(db, userId, input);
+  const id = await resolveVacancy(db, userId, input);
 
-  if (PIPELINE.includes(vacancy.status)) {
-    throw new AlreadyAppliedError(`Vacancy ${vacancy.id} is already ${vacancy.status}`);
+  // APPLIED first, so an application recorded further along still has its applied date. The
+  // write itself checks the status: of two records at once, a check before it passes both.
+  if (!(await writeStatus(db, id, 'APPLIED', at, TRIAGE_STATUSES))) {
+    const vacancy = await db.vacancy.findUnique({ where: { id }, select: { status: true } });
+    if (!vacancy) {
+      throw new VacancyNotFoundError(`Vacancy ${id} not found`);
+    }
+    throw new AlreadyAppliedError(`Vacancy ${id} is already ${vacancy.status}`);
   }
-
-  // APPLIED first, so an application recorded further along still has its applied date.
-  await writeStatus(db, vacancy.id, 'APPLIED', at);
   if (input.status && input.status !== 'APPLIED') {
-    await writeStatus(db, vacancy.id, input.status, at);
+    await writeStatus(db, id, input.status, at);
   }
 
   const row = await db.vacancy.update({
-    where: { id: vacancy.id },
+    where: { id },
     data: {
       salaryInApplication: input.salaryInApplication?.trim() || null,
       usedTailoredResume: input.usedTailoredResume ?? false,
