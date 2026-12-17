@@ -41,17 +41,21 @@ export function useInfiniteList<T>(
   const pageCount = data?.pages.length ?? 0;
   const endReachedAt = useRef<number | null>(null);
   const loadMore = () => {
+    // Nothing is due after the last page, unless a running fetch finds that there is more.
+    if (!hasNextPage && !isFetching) return;
     endReachedAt.current = pageCount;
     // Joins a running fetch rather than cancelling it: the effect below asks after it.
     if (hasNextPage) void fetchNextPage({ cancelRefetch: false });
   };
   useEffect(() => {
     if (isFetching) return;
-    // A failed page waits for the next `loadMore`: asked for here, it would loop.
-    if (isFetchNextPageError) endReachedAt.current = null;
-    if (hasNextPage && endReachedAt.current === pageCount) {
-      void fetchNextPage({ cancelRefetch: false });
+    // A failed page waits for the next `loadMore`: asked for here, it would loop. A page that
+    // came, or a list with no more, is done with the mark: kept, it would match a new filter's.
+    if (isFetchNextPageError || !hasNextPage || endReachedAt.current !== pageCount) {
+      endReachedAt.current = null;
+      return;
     }
+    void fetchNextPage({ cancelRefetch: false });
   }, [isFetching, isFetchNextPageError, hasNextPage, pageCount, fetchNextPage]);
 
   return { query, loading, items, total, loadMore };
