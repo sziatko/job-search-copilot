@@ -109,7 +109,9 @@ The tools are registered in `createServer()` ([ADR-0010](decisions/0010-mcp-serv
 each feature owns its `*.tools.ts`, and a `*.schemas.ts` where its inputs are shared
 (intake's sit in its tools file). Inputs are zod schemas; outputs
 are `JSON.stringify(result, null, 2)` in one text block; a `DomainError` is
-`{ isError: true }` with its message. The write tools answer with a short confirmation
+`{ isError: true }` with its message. A vacancy id past Int4 refuses the whole call as
+"not found", in `save_vacancy_texts` too, which skips any other unknown id.
+The write tools answer with a short confirmation
 — `success` and the row's `id`, `company`, `title`; intake's result per entry and
 `save_vacancy_texts`' `{ saved, skipped }`, as REST's;
 `tag_vacancies`'

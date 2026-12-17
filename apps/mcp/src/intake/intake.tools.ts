@@ -1,4 +1,5 @@
 import {
+  INT4_MAX,
   MAX_LENGTH,
   MIN_TEXT_LENGTH,
   POSTING_TEXTS_MAX,
@@ -6,7 +7,7 @@ import {
 } from '@job-search-copilot/core';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { BATCH_MAX, uniqueIdBatch } from '../common/schemas';
+import { BATCH_MAX, uniqueIdBatch, vacancyId } from '../common/schemas';
 import { json, withDomainErrors } from '../common/tool-result';
 import { TagNamesSchema } from '../vacancies/vacancies.schemas';
 
@@ -24,7 +25,7 @@ const IntakeEntrySchema = z.object({
 });
 
 const PostingTextSchema = z.object({
-  id: z.number().int().describe("The vacancy's id, from intake or list_vacancies."),
+  id: vacancyId.describe("The vacancy's id, from intake or list_vacancies."),
   fullText: z.string().max(MAX_LENGTH.fullText).describe('The whole posting text, not shortened.'),
 });
 
@@ -95,7 +96,8 @@ export function registerIntakeTools(
         'analysis, no status move. With a first analysis, pass `fullText` to the tool that ' +
         'writes it instead. Never replaces a text: a vacancy that has one, an unknown id or a ' +
         `text under ${MIN_TEXT_LENGTH} characters (a login wall, not a posting) is skipped, ` +
-        'not an error. Returns { saved: [id], skipped: [id] }. Max ' +
+        `not an error. An id past ${INT4_MAX} refuses the whole call. Returns ` +
+        '{ saved: [id], skipped: [id] }. Max ' +
         `${POSTING_TEXTS_MAX} per call.`,
       inputSchema: { items: uniqueIdBatch(PostingTextSchema, POSTING_TEXTS_MAX) },
     },

@@ -6,7 +6,7 @@ import {
   VacancyStatus,
 } from '@job-search-copilot/core';
 import { z } from 'zod';
-import { matchScore } from '../common/schemas';
+import { matchScore, vacancyId } from '../common/schemas';
 
 // English only, input and filter alike (invariant 4).
 export const RecommendationEnum = z.enum(Recommendation);
@@ -50,7 +50,7 @@ export const SaveVacancyItemSchema = z.object({
 });
 
 export const SubmitAnalysisItemSchema = z.object({
-  id: z.number().int().describe("The vacancy's id, from list_vacancies."),
+  id: vacancyId.describe("The vacancy's id, from list_vacancies."),
   matchScore,
   recommendation: RecommendationEnum,
   estimationComment,

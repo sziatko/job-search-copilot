@@ -1,8 +1,8 @@
 import { ANALYSIS_BATCH_MAX, MAX_LENGTH, type VacancyService } from '@job-search-copilot/core';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { BATCH_MAX, PAGING_NOTE, pagination, uniqueIdBatch } from '../common/schemas';
-import { json, ref, withDomainErrors } from '../common/tool-result';
+import { BATCH_MAX, PAGING_NOTE, pagination, uniqueIdBatch, vacancyId } from '../common/schemas';
+import { json, ref, toolError, withDomainErrors } from '../common/tool-result';
 import {
   RecommendationEnum,
   SaveVacancyItemSchema,
@@ -153,18 +153,12 @@ export function registerVacancyTools(
         `status, ${TAGS_NOTE}, every comment — [{ id, createdAt, body, source }], oldest ` +
         'first (the latest ANALYZER one, also `estimationComment`, is behind the score) — and ' +
         'its status timeline — [{ status, createdAt }], oldest first.',
-      inputSchema: { id: z.number().int() },
+      inputSchema: { id: vacancyId },
     },
-    async ({ id }) => {
+    withDomainErrors(async ({ id }) => {
       const vacancy = await vacancies.getById(userId, id);
-      if (!vacancy) {
-        return {
-          isError: true,
-          content: [{ type: 'text', text: `Vacancy ${id} not found` }],
-        };
-      }
-      return json(vacancy);
-    },
+      return vacancy ? json(vacancy) : toolError(`Vacancy ${id} not found`);
+    }),
   );
 
   server.registerTool(
@@ -177,7 +171,7 @@ export function registerVacancyTools(
         "['NEW'], hasText: true }) → get_vacancies_batch → score each → " +
         'submit_analyses_batch. An unknown id is an error naming it. Max ' +
         `${ANALYSIS_BATCH_MAX} per call.`,
-      inputSchema: { ids: z.array(z.number().int()).min(1).max(ANALYSIS_BATCH_MAX) },
+      inputSchema: { ids: z.array(vacancyId).min(1).max(ANALYSIS_BATCH_MAX) },
     },
     withDomainErrors(async ({ ids }) => json(await vacancies.getMany(userId, ids))),
   );
@@ -208,7 +202,7 @@ export function registerVacancyTools(
     },
     // One url and one recommendation here; core takes lists. `""` stays a one-item list,
     // so it finds nothing.
-    async ({ applyUrl, recommendation, ...filters }) =>
+    withDomainErrors(async ({ applyUrl, recommendation, ...filters }) =>
       json(
         await vacancies.list(userId, {
           ...filters,
@@ -216,5 +210,6 @@ export function registerVacancyTools(
           recommendation: recommendation && [recommendation],
         }),
       ),
+    ),
   );
 }

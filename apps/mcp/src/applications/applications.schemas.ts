@@ -5,14 +5,13 @@ import {
   type RecordApplicationInput,
 } from '@job-search-copilot/core';
 import { z } from 'zod';
+import { vacancyId } from '../common/schemas';
 
 /** APPLIED … REJECTED: the statuses an application can be recorded or listed in. */
 export const PipelineStatusEnum = z.enum(PIPELINE_STATUSES);
 
 export const RecordApplicationItemSchema = z.object({
-  vacancyId: z
-    .number()
-    .int()
+  vacancyId: vacancyId
     .optional()
     .describe(
       'The vacancy, when you know its id (from list_vacancies / list_applications — e.g. ' +
