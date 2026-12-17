@@ -27,7 +27,7 @@ Linux or Docker Engine inside WSL. CI must prove a change sound before it merges
 - Local dev only: the `postgres/postgres` defaults are not for a deployed environment.
 
 ## Decision — CI (`.github/workflows/`)
-`verify.yml`: Ubuntu, Node 24, a Postgres service, then `npm ci` → `prisma generate` →
+`verify.yml`: Ubuntu, Node 26, a Postgres service, then `npm ci` → `prisma generate` →
 `prisma migrate deploy` → `lint` → `typecheck` → `test` → `test:scripts` → `build`. A PR
 runs it and the Playwright suite ([ADR-0037](0037-e2e-playwright.md)) through `ci.yml`; which
 change gets what, and the check that merges: [ADR-0043](0043-one-merge-gate-by-kind-of-change.md). `images.yml` builds the three

@@ -221,12 +221,6 @@ Behind, one migration per PR: `typescript` 7, `msw` 3, `jsdom` 31,
 `@testing-library/jest-dom` 8, `dotenv` 18, `unplugin-swc` 2; `prisma` 8 once it is
 stable (`latest` is an RC). TypeScript 7 is the big one — every workspace.
 
-### Node 26
-
-Once it is LTS. One PR: the three Dockerfiles' `node:24-alpine`, `verify.yml`'s
-`node-version`, local dev. Dependabot ignores Node majors (`dependabot.yml`), so nothing
-will remind.
-
 ### MCP SDK v2
 
 The SDK is split into v2 packages (`@modelcontextprotocol/server`, `/express`, `/node`).
