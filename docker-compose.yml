@@ -8,12 +8,6 @@ x-repo-volumes: &repo-volumes
 
 x-database-url: &database-url postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-job_search_copilot}
 
-# Bind-mount file change events don't reliably reach containers on Windows/Docker Desktop,
-# so file watchers (tsc --watch, nest start --watch) are told to poll instead.
-x-watch-env: &watch-env
-  CHOKIDAR_USEPOLLING: 'true'
-  CHOKIDAR_INTERVAL: '300'
-
 # This file is for LOCAL DEV ONLY. The postgres credentials default to postgres/postgres
 # and are passed as plain env vars — fine on a laptop, not for a deployed environment.
 # The deployment (compose.prod.yml, docs/deployment.md) reads its secrets from a
@@ -56,7 +50,6 @@ services:
     # (docs/architecture.md § Dev stack). `exec` makes the real process PID 1, so it gets SIGTERM.
     command: sh -c "npm --prefix /repo run generate && exec npm run watch"
     environment:
-      <<: *watch-env
       DATABASE_URL: *database-url
     volumes: *repo-volumes
 
@@ -77,7 +70,6 @@ services:
     # come from .env; `environment:` below overrides what must differ in a container.
     env_file: .env
     environment:
-      <<: *watch-env
       DATABASE_URL: *database-url
       API_PORT: 3000
     ports:
@@ -91,9 +83,9 @@ services:
       start_period: 30s
 
   # Stays up idling (`sleep infinity`) so Claude can `docker exec` into it per
-  # session instead of `docker compose run`. On Docker Desktop/Windows, creating
-  # a brand-new container takes 15-20s — too close to Claude's 30s MCP connect
-  # timeout. `docker exec` into an already-running container takes ~2-3s instead.
+  # session instead of `docker compose run`. A brand-new container takes 15-20s to
+  # answer, most of it Docker filling the node_modules volumes — too close to Claude's
+  # 30s MCP connect timeout. `docker exec` into a running one takes ~2-3s.
   # Each session gets its own `npm run dev` process via exec; requires this
   # container (and thus `docker compose up`) to already be running.
   mcp:
@@ -147,8 +139,6 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    environment:
-      <<: *watch-env
     ports:
       - '5173:5173'
     volumes: *repo-volumes

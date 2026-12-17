@@ -22,11 +22,5 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    // Bind-mount file change events don't reliably reach containers on Windows/Docker
-    // Desktop, so the watcher is told to poll instead (see docker-compose.yml).
-    watch: {
-      usePolling: true,
-      interval: 300,
-    },
   },
 });
