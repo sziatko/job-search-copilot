@@ -14,7 +14,7 @@ function slug(value: string): string {
   );
 }
 
-/** Stand-in applyUrl for a vacancy that has no usable listing URL (`save()`, `record()`).
+/** Stand-in applyUrl for a vacancy that has no usable listing URL (`save()`).
  * Not a real URL — the web app renders these as plain text, not a link. */
 export function buildSyntheticApplyUrl(company: string, title: string, date: Date): string {
   return `tracker://${slug(company)}/${slug(title)}/${date.toISOString().slice(0, 10)}`;

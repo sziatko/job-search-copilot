@@ -88,7 +88,7 @@ restart or a rebuild: [`architecture.md` § Dev stack](architecture.md#dev-stack
 | `npm run screenshots` | retake the README's screenshots (`docs/screenshots/`) on the e2e seed, light and dark |
 | `npm run seed` | reset the e2e database to the made-up seed (refuses any DB not named `*_e2e` / `*_test` / `*_demo`) |
 | `npm run lint` / `npm run lint:fix` / `npm run format` | Biome |
-| `npm run typecheck` | builds core first, then `tsc --noEmit` on core's specs, the apps and e2e |
+| `npm run typecheck` | builds core first, then `tsc --noEmit` on the apps, every package's specs and e2e |
 | `npm run build` | build all workspaces |
 | `npm run generate` | regenerate the Prisma client |
 | `npm run migrate:dev` | create + apply a migration on the dev DB |
@@ -184,9 +184,9 @@ What enforces what; the reasoning stays in the doc each row links.
 ## Gotchas
 
 - **`npm test` can pass while `core` does not build.** Vitest strips types without
-  checking them; `npm run typecheck` is the one thing that typechecks `core`, its specs
-  included (`packages/core/tsconfig.spec.json` — the build leaves them out). Read a
-  build's exit code, not its output files: `tsc` emits JS even when it fails.
+  checking them; `npm run typecheck` is the one thing that typechecks `core` and the specs
+  of `core`, `api` and `mcp` (a `tsconfig.spec.json` in each — the builds leave them out).
+  Read a build's exit code, not its output files: `tsc` emits JS even when it fails.
 - **`npm run typecheck` fails with EACCES on a Linux host** while the stack has run: the
   `core` watcher writes `packages/core/dist` as root. Run the script's `tsc -p …` chain by
   hand, with `--noEmit` for core's build too.

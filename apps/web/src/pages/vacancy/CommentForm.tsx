@@ -1,8 +1,8 @@
-import { type FormEvent, type KeyboardEvent, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Field';
 
-/** A new USER comment. Enter sends, Shift+Enter breaks the line — the ApplyDialog's keys. */
+/** A new USER comment. */
 export function CommentForm({
   saving,
   error,
@@ -14,7 +14,8 @@ export function CommentForm({
 }) {
   const [body, setBody] = useState('');
 
-  function submit() {
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
     if (body.trim() === '' || saving) return;
     onSubmit(body, () => setBody(''));
   }
@@ -22,22 +23,13 @@ export function CommentForm({
   return (
     <form
       className="flex flex-col items-end gap-2 border-t border-border px-4 py-3"
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault();
-        submit();
-      }}
+      onSubmit={handleSubmit}
     >
       <Textarea
         aria-label="Add a comment"
         placeholder="Add a comment…"
         value={body}
         onChange={(e) => setBody(e.target.value)}
-        onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            submit();
-          }
-        }}
         rows={2}
       />
       {error && <p className="self-start text-small text-bad-ink">{error}</p>}

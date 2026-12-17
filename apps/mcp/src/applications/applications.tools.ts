@@ -1,7 +1,7 @@
 import { type ApplicationService, MAX_LENGTH } from '@job-search-copilot/core';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { BATCH_MAX, PAGING_NOTE, pagination } from '../common/schemas';
+import { BATCH_MAX, PAGING_NOTE, pagination, vacancyId } from '../common/schemas';
 import { json, ref, toolError, withDomainErrors } from '../common/tool-result';
 import { TAGS_NOTE, VacancyStatusEnum } from '../vacancies/vacancies.schemas';
 import {
@@ -97,8 +97,9 @@ export function registerApplicationTools(
       },
     },
     // One status here; core takes a list.
-    async ({ status, ...filters }) =>
+    withDomainErrors(async ({ status, ...filters }) =>
       json(await applications.list(userId, { ...filters, status: status && [status] })),
+    ),
   );
 
   server.registerTool(
@@ -130,7 +131,7 @@ export function registerApplicationTools(
         'as a new dated AGENT comment — earlier comments are never changed. Returns ' +
         '{ success: true, vacancy: { id, company, title } }.',
       inputSchema: {
-        id: z.number().int().optional(),
+        id: vacancyId.optional(),
         company: z.string().min(1).max(MAX_LENGTH.name).optional(),
         title: z.string().min(1).max(MAX_LENGTH.name).optional(),
         status: VacancyStatusEnum,
@@ -170,7 +171,7 @@ export function registerApplicationTools(
         'vacancy\'s (from list_applications); an unknown id reports "not found". Returns ' +
         '{ success: true, application: { id, company, title } }.',
       inputSchema: {
-        id: z.number().int(),
+        id: vacancyId,
         salaryInApplication: z.string().max(MAX_LENGTH.name).optional(),
         usedTailoredResume: z.boolean().optional(),
         sentCoverLetter: z.boolean().optional(),
@@ -198,7 +199,7 @@ export function registerApplicationTools(
         'vacancy\'s; an unknown id reports "not found", a blank `body` is an error. ' +
         'Returns { success: true, vacancy: { id, company, title } }.',
       inputSchema: {
-        id: z.number().int(),
+        id: vacancyId,
         body: z.string().min(1).max(MAX_LENGTH.note),
         source: z.enum(['USER', 'AGENT']).default('AGENT'),
       },

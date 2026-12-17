@@ -261,6 +261,82 @@ describe('ApplicationService', () => {
     });
   });
 
+  describe('one application per vacancy', () => {
+    /** The reasons of the calls that failed. */
+    const failures = (results: PromiseSettledResult<unknown>[]) =>
+      results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
+
+    it('two records at once: one wins, the other writes nothing', async () => {
+      for (let n = 0; n < 5; n++) {
+        const { id } = await seedVacancy();
+
+        const results = await Promise.allSettled([
+          applications.record(userId, { vacancyId: id }),
+          applications.record(userId, {
+            vacancyId: id,
+            status: 'INTERVIEW',
+            salaryInApplication: '90 PLN/h',
+            comment: 'From the second.',
+          }),
+        ]);
+
+        const lost = failures(results);
+        expect(lost).toHaveLength(1);
+        expect(lost[0]).toBeInstanceOf(AlreadyAppliedError);
+
+        const secondWon = results[1].status === 'fulfilled';
+        const status = secondWon ? 'INTERVIEW' : 'APPLIED';
+        expect(lost[0].message).toBe(`Vacancy ${id} is already ${status}`);
+        expect(await journal(id)).toEqual([
+          'NEW',
+          'NOT_REVIEWED',
+          'APPLIED',
+          ...(secondWon ? ['INTERVIEW'] : []),
+        ]);
+        const row = await vacancies.getById(userId, id);
+        expect(row).toMatchObject({ status, salaryInApplication: secondWon ? '90 PLN/h' : null });
+        expect(notes(row)).toEqual(
+          secondWon ? [ANALYZED, ['USER', 'From the second.']] : [ANALYZED],
+        );
+        await expectCacheInStep(id);
+      }
+    });
+
+    it('two batches that share a vacancy: one is written whole, the other not at all', async () => {
+      for (let n = 0; n < 5; n++) {
+        const { id: shared } = await seedVacancy();
+        const own = [(await seedVacancy()).id, (await seedVacancy()).id];
+
+        // The shared one last, so the loser has a written row to roll back.
+        const results = await Promise.allSettled(
+          own.map((id) =>
+            applications.recordMany(userId, [{ vacancyId: id }, { vacancyId: shared }]),
+          ),
+        );
+
+        const lost = failures(results);
+        expect(lost).toHaveLength(1);
+        expect(lost[0]).toBeInstanceOf(AlreadyAppliedError);
+
+        const triaged = ['NEW', 'NOT_REVIEWED'];
+        const applied = [...triaged, 'APPLIED'];
+        for (const [i, result] of results.entries()) {
+          expect(await journal(own[i])).toEqual(result.status === 'fulfilled' ? applied : triaged);
+        }
+        expect(await journal(shared)).toEqual(applied);
+      }
+    });
+
+    it('a batch with one vacancy twice is refused whole', async () => {
+      const { id } = await seedVacancy();
+
+      await expect(
+        applications.recordMany(userId, [{ vacancyId: id }, { vacancyId: id }]),
+      ).rejects.toBeInstanceOf(AlreadyAppliedError);
+      expect(await journal(id)).toEqual(['NEW', 'NOT_REVIEWED']);
+    });
+  });
+
   describe('list', () => {
     let acmeId: number;
     let acmeUrl: string;

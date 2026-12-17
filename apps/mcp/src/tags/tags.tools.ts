@@ -6,6 +6,7 @@ import {
 } from '@job-search-copilot/core';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { vacancyId } from '../common/schemas';
 import { json, withDomainErrors } from '../common/tool-result';
 import { TagNamesSchema } from '../vacancies/vacancies.schemas';
 
@@ -41,7 +42,7 @@ export function registerTagTools(server: McpServer, tags: TagService, userId: st
         items: z
           .array(
             z.object({
-              vacancyId: z.number().int(),
+              vacancyId,
               add: TagNamesSchema,
               remove: TagNamesSchema,
             }),

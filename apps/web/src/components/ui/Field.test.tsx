@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import type { FormEvent } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { Checkbox, Input, Label, Textarea } from './Field';
 
 describe('Field', () => {
@@ -34,5 +35,46 @@ describe('Field', () => {
     );
     expect(screen.getByRole('radio', { name: 'All' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Hide Filtered out' })).toBeDisabled();
+  });
+
+  describe('Textarea keys', () => {
+    function renderInForm() {
+      const onSubmit = vi.fn((e: FormEvent) => e.preventDefault());
+      render(
+        <form onSubmit={onSubmit}>
+          <Textarea aria-label="Comment" />
+        </form>,
+      );
+      return onSubmit;
+    }
+
+    it('submits its form once on Enter, adding no line', async () => {
+      const user = userEvent.setup();
+      const onSubmit = renderInForm();
+
+      await user.type(screen.getByRole('textbox', { name: 'Comment' }), 'one{Enter}');
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('one');
+    });
+
+    it('breaks the line on Shift+Enter, submitting nothing', async () => {
+      const user = userEvent.setup();
+      const onSubmit = renderInForm();
+
+      await user.type(
+        screen.getByRole('textbox', { name: 'Comment' }),
+        'one{Shift>}{Enter}{/Shift}two',
+      );
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('one\ntwo');
+    });
+
+    it('breaks the line on Enter when it has no form', async () => {
+      const user = userEvent.setup();
+      render(<Textarea aria-label="Comment" />);
+
+      await user.type(screen.getByRole('textbox', { name: 'Comment' }), 'one{Enter}two');
+      expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('one\ntwo');
+    });
   });
 });

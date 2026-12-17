@@ -36,13 +36,6 @@ export function ApplyDialog({
     onConfirm({ salary, usedTailoredResume, sentCoverLetter, comment });
   }
 
-  function handleTextareaKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      onConfirm({ salary, usedTailoredResume, sentCoverLetter, comment });
-    }
-  }
-
   return (
     <Modal onClose={onCancel} labelledBy={titleId} maxWidthClassName="max-w-md">
       <form onSubmit={handleSubmit}>
@@ -81,7 +74,6 @@ export function ApplyDialog({
               id={commentId}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              onKeyDown={handleTextareaKeyDown}
               rows={3}
             />
           </div>

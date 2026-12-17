@@ -3,15 +3,19 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   ANALYSIS_BATCH_MAX,
+  ApplicationService,
   getPrisma,
+  INT4_MAX,
   MAX_LENGTH,
   POSTING_TEXTS_MAX,
   TAGS_PER_VACANCY_MAX,
   VacancyIntakeService,
+  VacancyService,
 } from '@job-search-copilot/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createServer } from './server';
 
 /** The user the server acts as (ADR-0038): a real row, its vacancies' owner. */
@@ -20,16 +24,19 @@ const userId = randomUUID();
 // Connects a real MCP Client to createServer() over an in-memory transport pair
 // (the SDK's own recommended way to test a server) instead of spawning stdio —
 // exercises the actual registerTool handlers, input schemas, and error shapes.
-async function connectedClient(as = userId) {
-  const server = createServer({ userId: as });
+async function connectedClient(
+  as = userId,
+  services: Omit<Parameters<typeof createServer>[0], 'userId'> = {},
+) {
+  const server = createServer({ userId: as, ...services });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
   return client;
 }
 
-function textOf(result: { content?: Array<{ type: string; text?: string }> }): string {
-  return result.content?.find((c) => c.type === 'text')?.text ?? '';
+function textOf(result: Awaited<ReturnType<Client['callTool']>>): string {
+  return CallToolResultSchema.parse(result).content.find((c) => c.type === 'text')?.text ?? '';
 }
 
 /** A vacancy intake took in (NEW, unanalysed); returns its id. */
@@ -628,6 +635,85 @@ describe('job-search-copilot MCP server', () => {
       arguments: { id: 999_999 },
     });
     expect(result.isError).toBe(true);
+  });
+
+  describe('an id past Int4, such as a LinkedIn job id', () => {
+    const PAST_INT4 = INT4_MAX + 1;
+
+    /** Every number in a JSON Schema, nested ones included, as [path, maximum]. */
+    function numbers(schema: unknown, at: string): [string, unknown][] {
+      if (typeof schema !== 'object' || schema === null) return [];
+      const own: [string, unknown][] =
+        'type' in schema && (schema.type === 'integer' || schema.type === 'number')
+          ? [[at, 'maximum' in schema ? schema.maximum : undefined]]
+          : [];
+      return [
+        ...own,
+        ...Object.entries(schema).flatMap(([key, value]) => numbers(value, `${at}.${key}`)),
+      ];
+    }
+
+    it('every number a tool takes is capped at Int4 or lower in its schema', async () => {
+      const client = await connectedClient();
+      const { tools } = await client.listTools();
+      const found = tools.flatMap((tool) => numbers(tool.inputSchema, tool.name));
+      // The walk reaches a nested item, not only the top level.
+      expect(found.map(([at]) => at)).toContain(
+        'tag_vacancies.properties.items.items.properties.vacancyId',
+      );
+      expect(found.filter(([, max]) => typeof max !== 'number' || max > INT4_MAX)).toEqual([]);
+    });
+
+    it.each([
+      ['get_vacancy', { id: PAST_INT4 }],
+      ['record_application', { vacancyId: PAST_INT4 }],
+      ['update_vacancy_status', { id: PAST_INT4, status: 'DECLINED' }],
+    ])('%s reports it as not found', async (name, args) => {
+      const client = await connectedClient();
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain(`Vacancy ${PAST_INT4} not found`);
+    });
+
+    it('save_vacancy_texts refuses the whole call, the good item beside it not written', async () => {
+      const client = await connectedClient();
+      const id = await queued('https://example.com/int4/1');
+      const fullText = 'A made-up posting. '.padEnd(200, 'x');
+      const result = await client.callTool({
+        name: 'save_vacancy_texts',
+        arguments: {
+          items: [
+            { id, fullText },
+            { id: PAST_INT4, fullText },
+          ],
+        },
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain(`Vacancy ${PAST_INT4} not found`);
+      expect((await prisma.vacancy.findUniqueOrThrow({ where: { id } })).fullText).toBeNull();
+    });
+  });
+
+  describe('an unexpected fault', () => {
+    const vacancies = new VacancyService();
+    const applications = new ApplicationService();
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each([
+      ['get_vacancy', { id: 1 }, () => vi.spyOn(vacancies, 'getById')],
+      ['list_vacancies', {}, () => vi.spyOn(vacancies, 'list')],
+      ['list_applications', {}, () => vi.spyOn(applications, 'list')],
+    ])('%s answers "Internal error", the real one only logged', async (name, args, method) => {
+      const fault = new Error('Invalid `prisma.vacancy.findMany()` invocation: column x');
+      method().mockRejectedValue(fault);
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const client = await connectedClient(userId, { vacancies, applications });
+
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toBe('Internal error');
+      expect(log).toHaveBeenCalledWith(fault);
+    });
   });
 
   it('list_vacancies returns saved vacancies without fullText', async () => {

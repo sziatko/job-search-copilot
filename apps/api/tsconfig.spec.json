@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  // The specs, type-checked by `npm run typecheck` — the build leaves them out. Vitest
+  // runs them as ES modules, hence the bundler resolution.
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false,
+    "declaration": false,
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    // test/contract.e2e.spec.ts imports the web's schemas, and through them the web app:
+    // its DOM libs, JSX and alias. `src` is held to the build's settings by
+    // tsconfig.build.json, with no DOM globals.
+    "rootDir": "../..",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["../web/src/*"]
+    }
+  },
+  "include": ["src", "test", "../web/src/vite-env.d.ts"],
+  "exclude": []
+}

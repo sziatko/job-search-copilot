@@ -56,7 +56,7 @@ describe('MCP over HTTP', () => {
 
   beforeAll(async () => {
     await new Promise<void>((resolve) => {
-      server = createHttpApp({ mcpUrl, issuer, jwks }).listen(0, resolve);
+      server = createHttpApp({ mcpUrl, issuer, jwks }).listen(0, () => resolve());
     });
     // `localhost`, not 127.0.0.1: the Host header must match MCP_PUBLIC_URL's host.
     base = `http://localhost:${(server.address() as AddressInfo).port}`;
