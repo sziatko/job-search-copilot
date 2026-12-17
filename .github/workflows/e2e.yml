@@ -25,7 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --ipc=host
+      # --init: PID 1 reaps killed processes. Without it the e2e run's killed Vite stays a
+      # zombie that still holds its lock, and the visual run's Vite refuses to start.
+      options: --ipc=host --init
 
     services:
       postgres:
