@@ -107,6 +107,12 @@ for (const theme of ['light', 'dark'] as const) {
       await shot(page, 'search-dialog', false);
     });
 
+    test('filters dialog', async ({ page }) => {
+      await open(page, '/vacancies?minScore=50&from=2026-01-01');
+      await page.getByRole('button', { name: /^Filters/ }).click();
+      await shot(page, 'filters-dialog', false);
+    });
+
     for (const [name, path] of [
       ['dashboard', '/'],
       ['inbox', '/inbox'],

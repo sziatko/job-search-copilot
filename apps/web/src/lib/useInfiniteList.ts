@@ -20,8 +20,10 @@ export function useInfiniteList<T>(
     placeholderData: keepPreviousData,
   });
 
-  const { data, hasNextPage, isFetching, fetchNextPage } = query;
+  const { data, hasNextPage, isFetching, isPending, isPlaceholderData, fetchNextPage } = query;
   const items = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
+  // An old list with no rows is nothing to keep on screen, and says nothing about the new one.
+  const loading = isPending || (isPlaceholderData && items.length === 0);
   // The newest page's count: the one fetched last covers the most recent writes.
   const total = data?.pages.at(-1)?.total ?? 0;
   const loadMore = () => {
@@ -29,5 +31,5 @@ export function useInfiniteList<T>(
     if (hasNextPage && !isFetching) void fetchNextPage();
   };
 
-  return { query, items, total, loadMore };
+  return { query, loading, items, total, loadMore };
 }

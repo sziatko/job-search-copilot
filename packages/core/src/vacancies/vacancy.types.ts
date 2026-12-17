@@ -86,9 +86,17 @@ export interface SaveVacancyInput {
 }
 
 export interface ListVacanciesFilters {
-  recommendation?: Recommendation;
+  /** Any of these (`IN`); `[]` filters nothing, as in `status`. */
+  recommendation?: Recommendation[];
   /** Any of these (`IN`). */
   status?: VacancyStatus[];
+  /** Both ends included; either one leaves out the vacancies without a score. */
+  minScore?: number;
+  maxScore?: number;
+  /** `createdAt` from this instant, included. */
+  addedFrom?: Date;
+  /** `createdAt` before this instant, excluded: the start of the day after the last one. */
+  addedTo?: Date;
   /** Matches company OR title, ILIKE '%term%', case-insensitive, OR the id when the
    * term is `123` or `#123`. The search modal's term. Independent of `company`/`title`
    * — combined with them via AND, not OR. */
@@ -113,11 +121,21 @@ export interface ListVacanciesFilters {
   sort?: VacancySort;
 }
 
-/** `newest`: `createdAt desc, id desc` — what `list_vacancies` promises.
- * `recommended`: `recommendation asc` (the enum's declaration order — APPLY,
- * APPLY_WITH_CAVEATS, SKIP — then the unanalysed), `matchScore desc, id desc` — the
- * web's triage order. */
-export const VACANCY_SORTS = ['newest', 'recommended'] as const;
+/** `newest` is `createdAt`, newest first — what `list_vacancies` promises.
+ * `recommended`: APPLY, APPLY_WITH_CAVEATS, SKIP (the enum's declaration order), the highest
+ * score first within each — the web's triage order; `leastRecommended` reverses the
+ * recommendation only. The unanalysed go last in both, and under either score sort.
+ * `statusAsc` is the lifecycle: `VacancyStatus` in its declaration order. */
+export const VACANCY_SORTS = [
+  'newest',
+  'oldest',
+  'recommended',
+  'leastRecommended',
+  'highestScore',
+  'lowestScore',
+  'statusAsc',
+  'statusDesc',
+] as const;
 export type VacancySort = (typeof VACANCY_SORTS)[number];
 
 export interface ListVacanciesResult {

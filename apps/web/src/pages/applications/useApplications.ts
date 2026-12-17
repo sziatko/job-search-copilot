@@ -1,13 +1,19 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useMemo } from 'react';
+import type { TableSort } from '@/components/ui/Table';
 import { listApplicationsPage } from '@/lib/applications/api';
-import type {
-  ApplicationListItem,
-  ApplicationStatus,
-  ApplicationStatusFilter,
-  UpdateApplicationInput,
+import {
+  APPLICATION_SORT,
+  type ApplicationListItem,
+  type ApplicationSort,
+  type ApplicationStatus,
+  type ApplicationStatusFilter,
+  applicationStateSchema,
+  applicationStatusSchema,
+  type UpdateApplicationInput,
 } from '@/lib/applications/types';
+import { dateBounds, type FilterSet, type Filters, readFilters, writeFilters } from '@/lib/filters';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import { fetchStats } from '@/lib/stats/api';
 import { writeVacancyTags } from '@/lib/tags/api';
@@ -16,9 +22,20 @@ import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useRowMutation } from '@/lib/useRowMutation';
 import { updateApplication, updateVacancyStatus } from '@/lib/vacancies/api';
 import { toastDone, toastMoved } from '@/lib/vacancies/constants';
-import { type RowRef, STATUS_FILTER_ALL, VACANCY_ACTION } from '@/lib/vacancies/types';
+import { type RowRef, VACANCY_ACTION } from '@/lib/vacancies/types';
 
 const route = getRouteApi('/_app/applications');
+
+/** Every filter, and none to open with. The date is the last move's, as the Date column's order. */
+export const APPLICATION_FILTERS: FilterSet<ApplicationStatusFilter> = {
+  status: {
+    options: applicationStatusSchema.options,
+    alone: applicationStateSchema.options,
+    initial: [],
+  },
+  analysis: true,
+  dateLabel: 'Last change',
+};
 
 interface StatusChange extends RowRef {
   status: ApplicationStatus;
@@ -32,22 +49,43 @@ export function useApplications() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
 
-  const statusFilter: ApplicationStatusFilter = search.status ?? STATUS_FILTER_ALL;
-
-  const setStatusFilter = (value: ApplicationStatusFilter) => {
+  const filters = readFilters(search, APPLICATION_FILTERS);
+  const setFilters = (
+    next: Filters<ApplicationStatusFilter>,
+    order?: { sort: ApplicationSort | undefined },
+  ) =>
     void navigate({
-      search: (prev) => ({ ...prev, status: value === STATUS_FILTER_ALL ? undefined : value }),
+      search: (prev) => ({ ...prev, ...writeFilters(next, APPLICATION_FILTERS), ...order }),
     });
+
+  const initialSort = APPLICATION_SORT.newest;
+  const currentSort = search.sort ?? initialSort;
+  const sort: TableSort<ApplicationSort> = {
+    current: currentSort,
+    initial: initialSort,
+    onChange: (next) => void navigate({ search: (prev) => ({ ...prev, sort: next }) }),
   };
 
-  // The server filters, counts and pages (ADR-0030); a new filter is a new key, so a
-  // new list from its first page. Writes below go through the prefix. Search is the
+  // The server filters, sorts, counts and pages (ADR-0030); a new filter or order is a
+  // new key, so a new list from its first page. Writes below go through the prefix. Search is the
   // search modal's, never this table's.
-  const { query, items, total, loadMore } = useInfiniteList(
-    queryKeys.applications(statusFilter),
-    (cursor) => listApplicationsPage({ filter: statusFilter, cursor }),
+  const { query, loading, items, total, loadMore } = useInfiniteList(
+    queryKeys.applications(filters, currentSort),
+    (cursor) => {
+      const { from: movedFrom, to: movedTo } = dateBounds(filters);
+      const { status, recommendation, minScore, maxScore } = filters;
+      return listApplicationsPage({
+        status,
+        recommendation,
+        minScore,
+        maxScore,
+        movedFrom,
+        movedTo,
+        sort: currentSort,
+        cursor,
+      });
+    },
   );
-  const loading = query.isPending;
   const loadError = query.error ? query.error.message : null;
 
   // The strip counts the whole pipeline on the server (ADR-0031), not the loaded rows —
@@ -58,16 +96,21 @@ export function useApplications() {
     queryKeys.applications(),
   );
 
-  // The server's order — the last move first, `id` breaking a tie — kept here so an
-  // optimistic move jumps to the top before the refetch lands.
+  // Under `newest`, the server's order — the last move first, `id` breaking a tie — kept
+  // here so an optimistic move jumps to the top before the refetch lands. Under any other
+  // order the row waits in its place for the refetch, and so do the old rows while a new
+  // list loads.
+  const sortHere = currentSort === APPLICATION_SORT.newest && !query.isPlaceholderData;
   const visibleItems = useMemo(
     () =>
-      [...items].sort(
-        (a, b) =>
-          new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime() ||
-          b.id - a.id,
-      ),
-    [items],
+      sortHere
+        ? [...items].sort(
+            (a, b) =>
+              new Date(b.statusChangedAt).getTime() - new Date(a.statusChangedAt).getTime() ||
+              b.id - a.id,
+          )
+        : items,
+    [items, sortHere],
   );
 
   const statusMutation = useMutation({
@@ -145,8 +188,9 @@ export function useApplications() {
     stats,
     savingIds,
     rowErrors,
-    statusFilter,
-    setStatusFilter,
+    filters,
+    setFilters,
+    sort,
     writeTags: tagMutation.mutate,
     changeStatus: ({ id, title, company }: RowRef, status: ApplicationStatus) =>
       statusMutation.mutate({ id, title, company, status }),

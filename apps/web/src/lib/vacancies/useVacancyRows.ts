@@ -46,11 +46,10 @@ export function useVacancyRows(
 
   // The server filters and sorts; `useInfiniteList` keeps the previous rows on screen
   // while a new key loads, so the table does not blank on a filter change.
-  const { query, items, total, loadMore } = useInfiniteList(
+  const { query, loading, items, total, loadMore } = useInfiniteList(
     queryKeys.vacancies(...filters),
     fetchPage,
   );
-  const loading = query.isPending;
   const loadError = query.error ? query.error.message : null;
 
   const [dialog, setDialog] = useState<OpenDialog | null>(null);

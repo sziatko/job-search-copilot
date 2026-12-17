@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { DetailsLink } from '@/components/ui/DetailsLink';
 import { ExpandableText } from '@/components/ui/ExpandableText';
 import { ScorePill } from '@/components/ui/ScorePill';
-import { type Column, Table } from '@/components/ui/Table';
+import { type Column, type ColumnSort, Table, type TableSort } from '@/components/ui/Table';
 import {
   AddTagButton,
   CompanyHistoryButton,
@@ -27,8 +27,10 @@ import {
   ROW_ACTION,
   type RowAction,
   VACANCY_ACTION,
+  VACANCY_SORT,
   type VacancyAction,
   type VacancyListItem,
+  type VacancySort,
 } from '@/lib/vacancies/types';
 import { AnalysisComment } from './AnalysisComment';
 import { CopyVacancyButton } from './CopyVacancyButton';
@@ -94,6 +96,8 @@ export function VacancyTable({
   onRemoveTag,
   onEndReached,
   filterKey,
+  sort,
+  sorts,
 }: {
   loading: boolean;
   items: VacancyListItem[];
@@ -107,12 +111,18 @@ export function VacancyTable({
   onAddTag: (item: VacancyListItem) => void;
   onRemoveTag: (id: number, tag: TagRef) => void;
   onEndReached: () => void;
-  /** The page's filter: a change scrolls the box back to the top. */
+  /** The page's filter and order: a change scrolls the box back to the top. */
   filterKey: string;
+  sort: TableSort<VacancySort>;
+  /** The orders the page offers; a column of any other has a plain header. */
+  sorts: readonly VacancySort[];
 }) {
-  const columns: Column<VacancyListItem>[] = [
+  const offered = (sides: ColumnSort<VacancySort>) =>
+    sorts.includes(sides.desc) ? sides : undefined;
+  const columns: Column<VacancyListItem, VacancySort>[] = [
     {
       header: 'Added',
+      sort: offered({ desc: VACANCY_SORT.newest, asc: VACANCY_SORT.oldest }),
       width: 90,
       cell: (item) => <DateCell date={shortDate(item.createdAt)} />,
     },
@@ -142,6 +152,7 @@ export function VacancyTable({
     },
     {
       header: 'Score',
+      sort: offered({ desc: VACANCY_SORT.highestScore, asc: VACANCY_SORT.lowestScore }),
       width: 90,
       // No analysis, no score. Same rule as the modal's cell — one field decides, so
       // the two cannot disagree.
@@ -149,6 +160,7 @@ export function VacancyTable({
     },
     {
       header: 'Rec.',
+      sort: offered({ desc: VACANCY_SORT.recommended, asc: VACANCY_SORT.leastRecommended }),
       width: 120,
       cell: (item) => <RecommendationTag recommendation={item.recommendation} />,
     },
@@ -163,7 +175,17 @@ export function VacancyTable({
           '—'
         ),
     },
-    { header: 'Status', width: 150, cell: (item) => <StatusTag status={item.status} /> },
+    {
+      header: 'Status',
+      // The lifecycle from its start.
+      sort: offered({
+        desc: VACANCY_SORT.statusDesc,
+        asc: VACANCY_SORT.statusAsc,
+        first: 'asc',
+      }),
+      width: 150,
+      cell: (item) => <StatusTag status={item.status} />,
+    },
     {
       header: 'Action',
       width: 252,
@@ -213,6 +235,7 @@ export function VacancyTable({
     <Table
       label="Vacancies"
       columns={columns}
+      sort={sort}
       items={items}
       loading={loading}
       minWidth={1200}

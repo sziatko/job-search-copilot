@@ -4,10 +4,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // The web's own schemas, imported as they are (the `@` alias in vitest.config.mts) —
 // what its api.ts files parse each response with.
-import { applicationPageSchema } from '@/lib/applications/types';
+import { applicationPageSchema, applicationSortSchema } from '@/lib/applications/types';
 import { statsSchema } from '@/lib/stats/types';
 import { tagListSchema, tagRefSchema, tagToneSchema } from '@/lib/tags/types';
-import { vacancyDetailSchema, vacancyPageSchema } from '@/lib/vacancies/types';
+import { vacancyDetailSchema, vacancyPageSchema, vacancySortSchema } from '@/lib/vacancies/types';
 import {
   type Api,
   analysedVacancy,
@@ -86,7 +86,10 @@ describe('Web↔API contract (e2e)', () => {
       'sameCompanyAs=acme',
       'hasText=true',
       'hasText=false',
-      'sort=recommended',
+      'recommendation=APPLY,SKIP',
+      'minScore=80&maxScore=100',
+      'addedFrom=2026-01-01T00:00:00.000Z&addedTo=2100-01-01T00:00:00.000Z',
+      ...vacancySortSchema.options.map((sort) => `sort=${sort}`),
     ]) {
       const res = await api.get(`/api/v1/vacancies?limit=100&${query}`).expect(200);
       parsesPage(vacancyPageSchema, res.body);
@@ -149,8 +152,13 @@ describe('Web↔API contract (e2e)', () => {
       'state=active',
       'state=timedOut',
       'status=APPLIED',
+      'status=APPLIED,INTERVIEW',
       'search=beta',
       'sameCompanyAs=acme',
+      'recommendation=APPLY,SKIP',
+      'minScore=80&maxScore=100',
+      'movedFrom=2026-01-01T00:00:00.000Z&movedTo=2100-01-01T00:00:00.000Z',
+      ...applicationSortSchema.options.map((sort) => `sort=${sort}`),
     ]) {
       const res = await api.get(`/api/v1/applications?limit=100&${query}`).expect(200);
       parsesPage(applicationPageSchema, res.body);

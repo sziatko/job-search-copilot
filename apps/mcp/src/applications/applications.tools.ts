@@ -96,7 +96,9 @@ export function registerApplicationTools(
         ...pagination(APPLICATION_LIST_MAX),
       },
     },
-    async (filters) => json(await applications.list(userId, filters)),
+    // One status here; core takes a list.
+    async ({ status, ...filters }) =>
+      json(await applications.list(userId, { ...filters, status: status && [status] })),
   );
 
   server.registerTool(

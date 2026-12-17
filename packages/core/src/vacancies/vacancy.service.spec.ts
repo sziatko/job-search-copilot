@@ -21,7 +21,7 @@ import { TagService } from '../tags/tag.service';
 import { TAGS_PER_VACANCY_MAX } from '../tags/tag.types';
 import { VacancyService } from './vacancy.service';
 import type { ListVacanciesFilters, SaveVacancyInput, VacancyListItem } from './vacancy.types';
-import { ANALYSIS_BATCH_MAX } from './vacancy.types';
+import { ANALYSIS_BATCH_MAX, VACANCY_SORTS } from './vacancy.types';
 
 /** Every call acts as this test's user (ADR-0038). */
 let userId: string;
@@ -869,10 +869,59 @@ describe('VacancyService', () => {
       expect((await service.list(userId, { status: [] })).total).toBe(2);
     });
 
-    it('filters by recommendation', async () => {
-      const { items, total } = await service.list(userId, { recommendation: 'SKIP' });
+    it('filters by any of several recommendations', async () => {
+      const { items, total } = await service.list(userId, { recommendation: ['SKIP'] });
       expect(total).toBe(1);
       expect(items[0].company).toBe('Beta Corp');
+
+      const totalOf = async (recommendation: ListVacanciesFilters['recommendation']) =>
+        (await service.list(userId, { recommendation })).total;
+      expect(await totalOf(['APPLY', 'SKIP'])).toBe(2);
+      expect(await totalOf(['APPLY_WITH_CAVEATS'])).toBe(0);
+      expect(await totalOf([])).toBe(2);
+    });
+
+    it('filters by score, both ends included, never an unscored one', async () => {
+      await queued(1);
+      for (const matchScore of [0, 60]) {
+        await service.save(
+          userId,
+          input({ matchScore, applyUrl: `https://example.com/jobs/score-${matchScore}` }),
+        );
+      }
+      const scores = async (filters: ListVacanciesFilters) =>
+        (await service.list(userId, { ...filters, sort: 'lowestScore' })).items.map(
+          (item) => item.matchScore,
+        );
+      expect(await scores({ minScore: 0 })).toEqual([0, 60, 80, 80]);
+      expect(await scores({ minScore: 60 })).toEqual([60, 80, 80]);
+      expect(await scores({ maxScore: 60 })).toEqual([0, 60]);
+      expect(await scores({ minScore: 60, maxScore: 79 })).toEqual([60]);
+      expect(await scores({ minScore: 81 })).toEqual([]);
+    });
+
+    it('filters by the date added: from is included, to is not', async () => {
+      const from = new Date('2026-09-02T22:00:00.000Z');
+      const to = new Date('2026-09-03T22:00:00.000Z');
+      const at: Record<string, Date> = {
+        before: new Date(from.getTime() - 1),
+        first: from,
+        last: new Date(to.getTime() - 1),
+        after: to,
+      };
+      await getPrisma().vacancy.deleteMany({ where: { userId } });
+      for (const [company, createdAt] of Object.entries(at)) {
+        const { vacancy } = await service.save(
+          userId,
+          input({ company, applyUrl: `https://example.com/jobs/${company}` }),
+        );
+        await getPrisma().vacancy.update({ where: { id: vacancy.id }, data: { createdAt } });
+      }
+      const added = async (filters: ListVacanciesFilters) =>
+        (await service.list(userId, { ...filters, sort: 'oldest' })).items.map((i) => i.company);
+      expect(await added({ addedFrom: from, addedTo: to })).toEqual(['first', 'last']);
+      expect(await added({ addedFrom: from })).toEqual(['first', 'last', 'after']);
+      expect(await added({ addedTo: to })).toEqual(['before', 'first', 'last']);
     });
 
     it('filters by company, case-insensitively', async () => {
@@ -912,7 +961,6 @@ describe('VacancyService', () => {
       // dates set by hand so the order has a createdAt tie (Beta Corp, Gamma, Delta)
       // and a matchScore tie (Acme, Echo) that only `id` can break.
       const NEWEST = ['Acme', 'Delta', 'Gamma', 'Beta Corp', 'Echo'];
-      const RECOMMENDED = ['Gamma', 'Echo', 'Acme', 'Delta', 'Beta Corp'];
 
       beforeEach(async () => {
         const more = [
@@ -961,26 +1009,51 @@ describe('VacancyService', () => {
         expect(companies((await service.list(userId, { sort: 'newest' })).items)).toEqual(NEWEST);
       });
 
-      it('sorts recommended: APPLY first, then score, then id', async () => {
-        const { items } = await service.list(userId, { sort: 'recommended' });
-        expect(companies(items)).toEqual(RECOMMENDED);
-      });
-
-      it('pages by cursor without gaps or repeats, in either sort', async () => {
+      it('pages by cursor to the end', async () => {
         expect(await allPages({ limit: 2 })).toEqual(NEWEST);
-        expect(await allPages({ sort: 'recommended', limit: 2 })).toEqual(RECOMMENDED);
         const last = await service.list(userId, { limit: 5 });
         expect(last).toMatchObject({ total: 5, nextCursor: null });
       });
 
-      it('sorts the unanalysed last, and pages across them', async () => {
-        for (const company of ['Zeta', 'Eta']) {
-          await appliedUnanalysed(company);
-        }
-        const { items } = await service.list(userId, { sort: 'recommended' });
-        expect(companies(items).slice(0, 5)).toEqual(RECOMMENDED);
-        expect(items.slice(5).map((item) => item.recommendation)).toEqual([null, null]);
-        expect(await allPages({ sort: 'recommended', limit: 2 })).toEqual(companies(items));
+      describe.each(VACANCY_SORTS)('%s', (sort) => {
+        // Two unanalysed, APPLIED rows more (Zeta, Eta, the newest): every order has a tie
+        // only `id` breaks, and the empty scores are last in both directions.
+        const ORDER = {
+          newest: ['Eta', 'Zeta', ...NEWEST],
+          oldest: ['Echo', 'Beta Corp', 'Gamma', 'Delta', 'Acme', 'Zeta', 'Eta'],
+          recommended: ['Gamma', 'Echo', 'Acme', 'Delta', 'Beta Corp', 'Eta', 'Zeta'],
+          leastRecommended: ['Beta Corp', 'Delta', 'Gamma', 'Echo', 'Acme', 'Eta', 'Zeta'],
+          highestScore: ['Gamma', 'Echo', 'Beta Corp', 'Acme', 'Delta', 'Eta', 'Zeta'],
+          lowestScore: ['Delta', 'Echo', 'Beta Corp', 'Acme', 'Gamma', 'Eta', 'Zeta'],
+          statusAsc: ['Echo', 'Delta', 'Gamma', 'Acme', 'Beta Corp', 'Eta', 'Zeta'],
+          statusDesc: ['Eta', 'Zeta', 'Beta Corp', 'Echo', 'Delta', 'Gamma', 'Acme'],
+        }[sort];
+
+        beforeEach(async () => {
+          await appliedUnanalysed('Zeta');
+          await appliedUnanalysed('Eta');
+        });
+
+        it('orders every row, and pages without gaps or repeats', async () => {
+          expect(companies((await service.list(userId, { sort })).items)).toEqual(ORDER);
+          expect(await allPages({ sort, limit: 2 })).toEqual(ORDER);
+          // One a page: every row is a boundary once.
+          expect(await allPages({ sort, limit: 1 })).toEqual(ORDER);
+        });
+
+        it('pages on when each cursor row has left the filter', async () => {
+          const mine = getPrisma().vacancy;
+          await mine.updateMany({ where: { userId }, data: { title: 'Listed' } });
+          const seen: string[] = [];
+          let cursor: number | undefined;
+          do {
+            const page = await service.list(userId, { title: 'Listed', sort, limit: 2, cursor });
+            seen.push(...companies(page.items));
+            cursor = page.nextCursor ?? undefined;
+            if (cursor) await mine.update({ where: { id: cursor }, data: { title: 'Left' } });
+          } while (cursor !== undefined);
+          expect(seen).toEqual(ORDER);
+        });
       });
 
       it('pages on from a cursor row that has left the filter', async () => {
@@ -1004,6 +1077,29 @@ describe('VacancyService', () => {
         expect(companies(next.items)).toEqual(['Acme', 'Delta']);
         // Beta Corp, a SKIP, was never NOT_REVIEWED: it went to FILTERED_OUT.
         expect(next.total).toBe(3);
+      });
+
+      it('pages on from a cursor row that has left the date range', async () => {
+        const filters = {
+          addedFrom: new Date('2000-01-01T00:00:00Z'),
+          minScore: 0,
+          sort: 'highestScore' as const,
+          limit: 2,
+        };
+        const first = await service.list(userId, filters);
+        expect(companies(first.items)).toEqual(['Gamma', 'Echo']);
+
+        await getPrisma().vacancy.update({
+          where: { id: first.items[1].id },
+          data: { createdAt: new Date('1999-12-31T00:00:00Z') },
+        });
+
+        const next = await service.list(userId, {
+          ...filters,
+          cursor: first.nextCursor ?? undefined,
+        });
+        expect(companies(next.items)).toEqual(['Beta Corp', 'Acme']);
+        expect(next.total).toBe(4);
       });
     });
 
@@ -1168,11 +1264,11 @@ describe('VacancyService', () => {
       it('ANDs with the other filters rather than replacing them', async () => {
         // `search` widens (company OR title); it must not also *drop* the narrowing
         // filters — Acme matches, but no Acme row is SKIP.
-        expect((await service.list(userId, { search: 'acme', recommendation: 'SKIP' })).total).toBe(
-          0,
-        );
         expect(
-          (await service.list(userId, { search: 'acme', recommendation: 'APPLY' })).total,
+          (await service.list(userId, { search: 'acme', recommendation: ['SKIP'] })).total,
+        ).toBe(0);
+        expect(
+          (await service.list(userId, { search: 'acme', recommendation: ['APPLY'] })).total,
         ).toBe(1);
       });
 

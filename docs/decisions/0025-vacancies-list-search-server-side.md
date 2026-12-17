@@ -4,7 +4,7 @@
 
 ## Context
 The vacancy tables load a page at a time ([ADR-0030](0030-cursor-paging.md)), so a
-search over what the page holds would miss everything not loaded yet. Each row also
+search or a filter over what the page holds would miss everything not loaded yet. Each row also
 shows whether its company appeared before. Both reach into `core`'s `list()`, whose
 item shape feeds the API, MCP and the web at once, and is kept by hand in `core` and
 in the web's schema ([ADR-0012](0012-web-hand-written-contract.md)).
@@ -14,6 +14,10 @@ in the web's schema ([ADR-0012](0012-web-hand-written-contract.md)).
    `%term%` with `%` / `_` / `\` escaped (`escapeLikePattern`), ANDed with the other
    filters. Over REST only `company` and `search` exist; core and MCP also take
    `title`.
+   So is every filter: a list of statuses or recommendations (any of them), a score range with
+   both ends included, a date range. The dates cross as instants, the first included and the
+   last excluded, and the browser works them out (`dateBounds` in the web's `lib/filters.ts`):
+   the server does not know the user's time zone, so it cannot tell when "today" starts.
 2. **`companyMatchCount` is derived on the list item**: how many of the user's
    vacancies are the same company by [ADR-0032](0032-same-company-normalised-name.md)'s
    key — the same rows `sameCompanyAs` lists in the company-history modal. Computed in
@@ -30,6 +34,8 @@ in the web's schema ([ADR-0012](0012-web-hand-written-contract.md)).
   rest.
 - **Separate `company` and `title` params for one search box** — the client ORs them
   itself, and the contract grows a field to say one thing.
+- **Days (`YYYY-MM-DD`) as the date params** — the server would read them in its own zone, and a
+  row added in the evening would land on the wrong day.
 - **Search over the analyzer's comment too** — long free text, no trigram index; the
   ask was company and title.
 - **Application dates on every vacancy row** — they would ride in every row of every
@@ -45,6 +51,9 @@ in the web's schema ([ADR-0012](0012-web-hand-written-contract.md)).
 
 ## What this constrains — breaks if you change it
 - `search` as an AND → a term naming a company or a role stops matching, silently.
+- `recommendation` or `status` no longer taking a single plain value → old links and the calls
+  outside the repo, which send one.
+- A date filter sent as a bare day → a `400`.
 - `companyMatchCount` and `sameCompanyAs` counting different rows → the button's
   number disagrees with the modal it opens. Both use `companyGroupKey`.
 - A derived field made required in the web → every status change fails to parse

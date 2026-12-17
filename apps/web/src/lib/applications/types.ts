@@ -8,10 +8,10 @@ import { cursorPageSchema } from '@/lib/api';
 import { tagRefSchema } from '@/lib/tags/types';
 import {
   STATUS_CONTEXT,
-  STATUS_FILTER_ALL,
   type VacancyComment,
   type VacancyStatus,
   vacancyCommentSchema,
+  vacancySortSchema,
 } from '@/lib/vacancies/types';
 
 /** The pipeline: the statuses /applications shows — its context. */
@@ -22,28 +22,26 @@ export function isPipelineStatus(status: VacancyStatus): status is ApplicationSt
   return applicationStatusSchema.safeParse(status).success;
 }
 
-// Extra dropdown options — UI only, never sent as a `status`. ACTIVE and TIMEOUT are
-// derived from dates, not stored: the server owns the rule, and api.ts sends them as
-// `state` (ADR-0031).
-export const STATUS_FILTER_ACTIVE = 'ACTIVE' as const;
-export const STATUS_FILTER_TIMEOUT = 'TIMEOUT' as const;
-export type ApplicationStatusFilter =
-  | ApplicationStatus
-  | typeof STATUS_FILTER_ALL
-  | typeof STATUS_FILTER_ACTIVE
-  | typeof STATUS_FILTER_TIMEOUT;
+/** The Status filter's derived options, UI only and never sent as a `status`: they come from
+ * dates, the server owns the rule, and api.ts sends them as `state` (ADR-0031). */
+export const applicationStateSchema = z.enum(['ACTIVE', 'TIMEOUT']);
+export type ApplicationState = z.infer<typeof applicationStateSchema>;
+/** Named access to the values, e.g. `APPLICATION_STATE.ACTIVE`. */
+export const APPLICATION_STATE = applicationStateSchema.enum;
 
-const extraFilterValues = [STATUS_FILTER_ALL, STATUS_FILTER_ACTIVE, STATUS_FILTER_TIMEOUT] as const;
-
-export const applicationStatusFilterValues: readonly ApplicationStatusFilter[] = [
-  ...extraFilterValues,
-  ...applicationStatusSchema.options,
-];
-/** Same set as a schema, for the router's validateSearch. */
+/** A value of /applications' `?status=`. */
 export const applicationStatusFilterSchema = z.enum([
-  ...extraFilterValues,
+  ...applicationStateSchema.options,
   ...applicationStatusSchema.options,
 ]);
+export type ApplicationStatusFilter = z.infer<typeof applicationStatusFilterSchema>;
+
+/** `GET /applications`' `sort`, and the page's `?sort=`: /vacancies' orders but the
+ * recommendation's. `newest` and `oldest` go by the last status move here. */
+export const applicationSortSchema = vacancySortSchema.exclude(['recommended', 'leastRecommended']);
+export type ApplicationSort = z.infer<typeof applicationSortSchema>;
+/** Named access to the values, e.g. `APPLICATION_SORT.newest`. */
+export const APPLICATION_SORT = applicationSortSchema.enum;
 
 // One comment schema for both views of a vacancy — it lives with the vacancy's (this
 // file imports that one, never the reverse).

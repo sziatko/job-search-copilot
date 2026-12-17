@@ -2,9 +2,8 @@ import { ApplicationStatusSelect } from '@/components/applications/ApplicationSt
 import { IconEdit } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { DetailsLink } from '@/components/ui/DetailsLink';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { ScorePill } from '@/components/ui/ScorePill';
-import { type Column, Table } from '@/components/ui/Table';
+import { type Column, Table, type TableSort } from '@/components/ui/Table';
 import {
   AddTagButton,
   ApplyFlagsCell,
@@ -18,7 +17,12 @@ import { Tip } from '@/components/ui/Tip';
 import { CopyVacancyButton } from '@/components/vacancies/CopyVacancyButton';
 import { VacancyTags } from '@/components/vacancies/VacancyTags';
 import { daysSinceLastMove } from '@/lib/applications/constants';
-import type { ApplicationListItem, ApplicationStatus } from '@/lib/applications/types';
+import {
+  APPLICATION_SORT,
+  type ApplicationListItem,
+  type ApplicationSort,
+  type ApplicationStatus,
+} from '@/lib/applications/types';
 import { date } from '@/lib/dates';
 import type { TagRef } from '@/lib/tags/types';
 import { MergedComment } from './MergedComment';
@@ -37,7 +41,7 @@ export function ApplicationsTable({
   onRemoveTag,
   onEndReached,
   filterKey,
-  emptyMessage,
+  sort,
 }: {
   loading: boolean;
   items: ApplicationListItem[];
@@ -49,13 +53,15 @@ export function ApplicationsTable({
   onAddTag: (item: ApplicationListItem) => void;
   onRemoveTag: (id: number, tag: TagRef) => void;
   onEndReached?: () => void;
-  /** The page's filter: a change scrolls the box back to the top. */
+  /** The page's filters and order: a change scrolls the box back to the top. */
   filterKey: string;
-  emptyMessage: string;
+  sort: TableSort<ApplicationSort>;
 }) {
-  const columns: Column<ApplicationListItem>[] = [
+  const columns: Column<ApplicationListItem, ApplicationSort>[] = [
     {
       header: 'Date',
+      // By the last move — the `upd:` line, not the applied date above it.
+      sort: { desc: APPLICATION_SORT.newest, asc: APPLICATION_SORT.oldest },
       width: 140, // "upd: 01 Dec 2026" on one line (the cell does not wrap)
       cell: (item) => (
         <DateCell
@@ -91,7 +97,12 @@ export function ApplicationsTable({
         </>
       ),
     },
-    { header: 'Score', width: 90, cell: (item) => <ScorePill score={item.matchScore} /> },
+    {
+      header: 'Score',
+      sort: { desc: APPLICATION_SORT.highestScore, asc: APPLICATION_SORT.lowestScore },
+      width: 90,
+      cell: (item) => <ScorePill score={item.matchScore} />,
+    },
     {
       header: 'Salary',
       width: 120,
@@ -135,6 +146,8 @@ export function ApplicationsTable({
     },
     {
       header: 'Status',
+      // The lifecycle from its start.
+      sort: { desc: APPLICATION_SORT.statusDesc, asc: APPLICATION_SORT.statusAsc, first: 'asc' },
       width: 190,
       cell: (item) => (
         <>
@@ -154,9 +167,9 @@ export function ApplicationsTable({
     <Table
       label="Applications"
       columns={columns}
+      sort={sort}
       items={items}
       loading={loading}
-      empty={<EmptyState>{emptyMessage}</EmptyState>}
       minWidth={1210}
       virtual={{ onEndReached, resetKey: filterKey }}
     />

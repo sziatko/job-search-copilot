@@ -1,6 +1,7 @@
 import { SEED_VACANCIES } from '@job-search-copilot/core';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { expectOneRow } from './phone';
 import { seedCount, seedStatus } from './seed';
 
 /** A vacancy's id as its row shows it: `#42`. */
@@ -12,38 +13,167 @@ const rowOf = (page: Page, id: string) =>
 const showing = (n: number, total = n) => `Showing ${n} of ${total}`;
 const ofStatus = (status: string) => seedCount((v) => seedStatus(v) === status);
 
+/** Sets these checkboxes of the filters' Status, and applies. */
+async function filterByStatus(page: Page, statuses: Record<string, boolean>) {
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  for (const [name, checked] of Object.entries(statuses)) {
+    await dialog.getByRole('checkbox', { name }).setChecked(checked);
+  }
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+}
+
 /** The first row of the table on screen: its id (no `#`) and its locator. */
 async function firstRow(page: Page) {
   const id = (await rows(page).getByText(ID).first().textContent())?.slice(1) ?? '';
   return { id, row: rowOf(page, id) };
 }
 
-test('the Status select filters, and the URL keeps it', async ({ page }) => {
+test('the filters: the default chip, the modal, the URL, Back', async ({ page }) => {
   await page.goto('/vacancies');
+  const chips = page.getByRole('list', { name: 'Filters in use' }).getByRole('listitem');
+  const saved = ofStatus('SAVED_FOR_LATER');
   await expect(page.getByText(showing(ofStatus('NOT_REVIEWED')))).toBeVisible();
-  const select = page.getByLabel('Status', { exact: true });
+  await expect(chips).toHaveText(['Status: Not reviewed']);
 
-  await select.selectOption({ label: 'Saved for later' });
+  // The × shows on hover, its place kept.
+  const remove = page.getByRole('button', { name: 'Remove filter Status' });
+  await expect(remove).toHaveCSS('opacity', '0');
+  const width = (await chips.first().boundingBox())?.width;
+  await chips.first().hover();
+  await expect(remove).toHaveCSS('opacity', '1');
+  expect((await chips.first().boundingBox())?.width).toBe(width);
+
+  await filterByStatus(page, { 'Not reviewed': false, 'Saved for later': true });
   await expect(page).toHaveURL(/\?status=SAVED_FOR_LATER$/);
-  await expect(page.getByText(showing(ofStatus('SAVED_FOR_LATER')))).toBeVisible();
-  await expect(rows(page).getByText('Saved for later', { exact: true })).toHaveCount(
-    ofStatus('SAVED_FOR_LATER'),
-  );
+  await expect(page.getByText(showing(saved))).toBeVisible();
+  await expect(chips).toHaveText(['Status: Saved for later']);
+  await expect(rows(page).getByText('Saved for later', { exact: true })).toHaveCount(saved);
 
-  await select.selectOption({ label: 'All' });
+  await remove.click();
   await expect(page).toHaveURL(/\?status=ALL$/);
   const context = ['NOT_REVIEWED', 'SAVED_FOR_LATER', 'DECLINED', 'UNAVAILABLE'];
   await expect(
     page.getByText(showing(seedCount((v) => context.includes(seedStatus(v))))),
   ).toBeVisible();
+  await expect(chips).toHaveCount(0);
 
   // Not reviewed is the absent value.
-  await select.selectOption({ label: 'Not reviewed' });
+  await page.getByRole('button', { name: 'Reset' }).click();
   await expect(page).toHaveURL(/\/vacancies$/);
+  await expect(chips).toHaveText(['Status: Not reviewed']);
+  await page.goBack();
+  await expect(page).toHaveURL(/\?status=ALL$/);
 
   await page.goto('/vacancies?status=DECLINED');
-  await expect(select).toHaveValue('DECLINED');
+  await expect(chips).toHaveText(['Status: Declined']);
   await expect(page.getByText(showing(ofStatus('DECLINED')))).toBeVisible();
+});
+
+test('a score range and a date, together, survive a reload', async ({ page, db }) => {
+  await page.goto('/vacancies?sort=lowestScore');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  await dialog.getByRole('group', { name: 'Score' }).getByLabel('From').fill('70');
+  await dialog.getByRole('radio', { name: 'Custom range' }).check();
+  await dialog.getByRole('group', { name: 'Added' }).getByLabel('From').fill('2020-01-01');
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+
+  const count = await db.vacancy.count({
+    where: { status: 'NOT_REVIEWED', matchScore: { gte: 70 } },
+  });
+  await expect(page).toHaveURL(/sort=lowestScore&minScore=70&from=2020-01-01$/);
+  await expect(page.getByText(showing(count))).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(showing(count))).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Added: from 01 Jan 2020' })).toBeVisible();
+});
+
+test('on a phone: one toolbar row with the number of filters; the sort and Reset in the modal', async ({
+  page,
+}) => {
+  const filters = (n: number) => page.getByRole('button', { name: `Filters (${n})`, exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  const sort = dialog.getByRole('combobox', { name: 'Sort by' });
+  const reset = dialog.getByRole('button', { name: 'Reset' });
+  const apply = dialog.getByRole('button', { name: 'Apply', exact: true });
+
+  // A wide screen has both outside the modal.
+  await page.goto('/vacancies?minScore=70');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await expect(apply).toBeVisible();
+  await expect(sort).toBeHidden();
+  await expect(reset).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectOneRow(page, filters(2));
+  await expect(page.getByRole('list', { name: 'Filters in use' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Reset' })).toBeHidden();
+
+  await filters(2).click();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await sort.selectOption({ label: 'Score, lowest first' });
+  await reset.click();
+  await apply.click();
+  await expect(page).toHaveURL(/\/vacancies\?sort=lowestScore$/);
+  await expect(filters(1)).toBeFocused();
+  await expect(page.getByText(showing(ofStatus('NOT_REVIEWED')))).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?minScore=70$/);
+});
+
+test('a header sorts the list, and its icon shows on hover', async ({ page, db }) => {
+  await page.goto('/vacancies');
+  const header = (name: string) => page.getByRole('columnheader', { name });
+  const score = header('Score').getByRole('button');
+  const firstBy = async (matchScore: 'asc' | 'desc') => {
+    const where = { status: 'NOT_REVIEWED' as const };
+    const { id } = await db.vacancy.findFirstOrThrow({
+      where,
+      orderBy: [{ matchScore }, { id: 'desc' }],
+    });
+    return `#${id}`;
+  };
+  const topId = rows(page).getByText(ID).first();
+  await expect(header('Rec.')).toHaveAttribute('aria-sort', 'descending');
+
+  await expect(score.locator('svg')).toHaveCSS('opacity', '0');
+  await score.hover();
+  await expect(score.locator('svg')).toHaveCSS('opacity', '1');
+
+  await score.click();
+  await expect(page).toHaveURL(/\?sort=highestScore$/);
+  await expect(header('Score')).toHaveAttribute('aria-sort', 'descending');
+  await expect(topId).toHaveText(await firstBy('desc'));
+
+  await score.click();
+  await expect(page).toHaveURL(/\?sort=lowestScore$/);
+  await expect(topId).toHaveText(await firstBy('asc'));
+  await score.click();
+  await expect(page).toHaveURL(/\/vacancies$/);
+  await expect(header('Rec.')).toHaveAttribute('aria-sort', 'descending');
+});
+
+test('a sortable header fits its column', async ({ page }) => {
+  for (const path of ['/vacancies', '/inbox?tab=filtered-out', '/applications']) {
+    await page.goto(path);
+    const buttons = page.getByRole('columnheader').getByRole('button');
+    await expect(buttons).not.toHaveCount(0);
+    for (const button of await buttons.all()) {
+      // The cell's content box, its padding left out.
+      const spare = await button.evaluate((el) => {
+        const cell = el.parentElement as HTMLElement;
+        const { paddingLeft, paddingRight } = getComputedStyle(cell);
+        const room =
+          cell.getBoundingClientRect().width -
+          Number.parseFloat(paddingLeft) -
+          Number.parseFloat(paddingRight);
+        return room - el.scrollWidth;
+      });
+      expect(spare, `${path}: ${await button.textContent()}`).toBeGreaterThanOrEqual(0);
+    }
+  }
 });
 
 test('infinite scroll past 100 rows, and a filter change scrolls back up', async ({ page, db }) => {
@@ -70,7 +200,7 @@ test('infinite scroll past 100 rows, and a filter change scrolls back up', async
   await expect(page.getByText(showing(total))).toBeVisible();
   await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 
-  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'All' });
+  await filterByStatus(page, { 'Not reviewed': false });
   await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBe(0);
 });
 
@@ -128,7 +258,7 @@ test('Mark not reviewed', async ({ page }) => {
   await expect(page.getByText('Moved to Not reviewed')).toBeVisible();
   await expect(rowOf(page, id)).toHaveCount(0);
 
-  await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Not reviewed' });
+  await filterByStatus(page, { 'Saved for later': false, 'Not reviewed': true });
   await expect(rowOf(page, id)).toHaveCount(1);
 });
 

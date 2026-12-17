@@ -1,23 +1,72 @@
 import {
+  APPLICATION_SORTS,
   APPLICATION_STATES,
+  type ApplicationSort,
   type ApplicationState,
   MAX_LENGTH,
   PIPELINE_STATUSES,
   type PipelineStatus,
+  Recommendation,
 } from '@job-search-copilot/core';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsDate,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { queryInstant, queryList, queryNumber } from '../../common/query-params';
 import { IsRowId } from '../../common/row-id';
 
 export class ListApplicationsQueryDto {
+  /** `?status=A,B` — any of them. */
   @IsOptional()
-  @IsIn(PIPELINE_STATUSES)
-  status?: PipelineStatus;
+  @Transform(({ value }) => queryList(value))
+  @IsIn(PIPELINE_STATUSES, { each: true })
+  status?: PipelineStatus[];
 
   /** The derived Active / Timeout split (ADR-0031); ANDs with `status`. */
   @IsOptional()
   @IsIn(APPLICATION_STATES)
   state?: ApplicationState;
+
+  /** `?recommendation=A,B` — any of them. */
+  @IsOptional()
+  @Transform(({ value }) => queryList(value))
+  @IsEnum(Recommendation, { each: true })
+  recommendation?: Recommendation[];
+
+  /** The score range, both ends included; an application without a score is in none. */
+  @IsOptional()
+  @Transform(({ value }) => queryNumber(value))
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  minScore?: number;
+
+  @IsOptional()
+  @Transform(({ value }) => queryNumber(value))
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  maxScore?: number;
+
+  /** Last moved from this instant, included. An instant, as `addedFrom` of /vacancies. */
+  @IsOptional()
+  @Transform(({ value }) => queryInstant(value))
+  @IsDate()
+  movedFrom?: Date;
+
+  /** Last moved before this instant, excluded. */
+  @IsOptional()
+  @Transform(({ value }) => queryInstant(value))
+  @IsDate()
+  movedTo?: Date;
 
   @IsOptional()
   @IsString()
@@ -42,4 +91,8 @@ export class ListApplicationsQueryDto {
   @Type(() => Number)
   @IsRowId()
   cursor?: number;
+
+  @IsOptional()
+  @IsIn(APPLICATION_SORTS)
+  sort?: ApplicationSort;
 }

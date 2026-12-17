@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Modal } from './Modal';
 
@@ -22,6 +22,35 @@ function Host() {
   );
 }
 
+function Openable() {
+  const [open, setOpen] = useState(false);
+  const returnFocus = useRef<HTMLElement>(null);
+  const other = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        opener
+      </button>
+      <button type="button" ref={other}>
+        other
+      </button>
+      {open && (
+        <Modal onClose={() => setOpen(false)} returnFocus={returnFocus}>
+          <button
+            type="button"
+            onClick={() => {
+              returnFocus.current = other.current;
+              setOpen(false);
+            }}
+          >
+            close elsewhere
+          </button>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 describe('Modal', () => {
   it('keeps focus on the field across a parent re-render', async () => {
     const user = userEvent.setup();
@@ -37,5 +66,39 @@ describe('Modal', () => {
     await user.keyboard('x');
     expect(field).toHaveFocus();
     expect(field).toHaveValue('x');
+  });
+
+  it('returns focus to the opener, or to returnFocus once it is set', async () => {
+    const user = userEvent.setup();
+    render(<Openable />);
+
+    await user.click(screen.getByRole('button', { name: 'opener' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'opener' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'opener' }));
+    await user.click(screen.getByRole('button', { name: 'close elsewhere' }));
+    expect(screen.getByRole('button', { name: 'other' })).toHaveFocus();
+  });
+
+  it('keeps Tab inside when the first field is a radio group: its one stop is the checked radio', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">outside</button>
+        <Modal onClose={() => {}}>
+          <input type="radio" name="period" aria-label="any" />
+          <input type="radio" name="period" aria-label="week" defaultChecked />
+          <button type="button">apply</button>
+        </Modal>
+      </>,
+    );
+    const week = screen.getByRole('radio', { name: 'week' });
+    act(() => week.focus());
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'apply' })).toHaveFocus();
+    await user.tab();
+    expect(week).toHaveFocus();
   });
 });

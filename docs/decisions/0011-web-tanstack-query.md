@@ -13,8 +13,8 @@ makes caching, retry, staleness and rollback our own bug surface.
 - one `QueryClient` (`apps/web/src/lib/queryClient.ts`: `staleTime` 30 s, one retry)
   in `main.tsx`;
 - the lists are infinite queries over cursor pages (`useInfiniteList`,
-  [ADR-0030](0030-cursor-paging.md)), keyed by a prefix plus the filters
-  (`['vacancies', …filters]`, `['applications', …]`);
+  [ADR-0030](0030-cursor-paging.md)), keyed by a prefix plus the filters and the order
+  (`queryKeys` in `apps/web/src/lib/queryKeys.ts`);
 - a status move is a `useMutation` with the standard optimistic pattern: `onMutate`
   cancels in-flight queries, snapshots every cached page under the prefix and writes
   the new value; `onError` restores the snapshot and records the row's error;

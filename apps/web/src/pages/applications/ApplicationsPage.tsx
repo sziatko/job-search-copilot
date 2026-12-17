@@ -1,18 +1,19 @@
 import { useState } from 'react';
+import { FilterBar } from '@/components/filters/FilterBar';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
+import { TableOrState } from '@/components/ui/TableOrState';
 import { View } from '@/components/ui/View';
 import { AddTagModal } from '@/components/vacancies/AddTagModal';
 import { ApplyDialog } from '@/components/vacancies/ApplyDialog';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
 import { SearchModal } from '@/components/vacancies/SearchModal';
-import type { ApplicationListItem } from '@/lib/applications/types';
-import { STATUS_CONTEXT, STATUS_FILTER_ALL } from '@/lib/vacancies/types';
-import { ApplicationStatusFilterSelect } from './components/ApplicationStatusFilterSelect';
+import { type ApplicationListItem, applicationSortSchema } from '@/lib/applications/types';
+import { filterChips } from '@/lib/filters';
+import { STATUS_CONTEXT } from '@/lib/vacancies/types';
 import { ApplicationsKpis } from './components/ApplicationsKpis';
 import { ApplicationsTable } from './components/ApplicationsTable';
-import { useApplications } from './useApplications';
+import { APPLICATION_FILTERS, useApplications } from './useApplications';
 
 export function ApplicationsPage() {
   const {
@@ -24,8 +25,9 @@ export function ApplicationsPage() {
     stats,
     savingIds,
     rowErrors,
-    statusFilter,
-    setStatusFilter,
+    filters,
+    setFilters,
+    sort,
     changeStatus,
     editApplication,
     writeTags,
@@ -39,15 +41,19 @@ export function ApplicationsPage() {
   } | null>(null);
   const [searching, setSearching] = useState(false);
 
-  const emptyMessage =
-    statusFilter === STATUS_FILTER_ALL
-      ? 'No applications recorded yet.'
-      : 'No applications match this filter.';
+  const emptyLine =
+    filterChips(filters, APPLICATION_FILTERS).length > 0
+      ? 'No applications match this filter.'
+      : 'No applications recorded yet.';
 
   return (
     <View fill>
       {stats && (
-        <ApplicationsKpis stats={stats} filter={statusFilter} onFilterChange={setStatusFilter} />
+        <ApplicationsKpis
+          stats={stats}
+          status={filters.status}
+          onStatusChange={(status) => setFilters({ ...filters, status })}
+        />
       )}
 
       <ListFrame
@@ -57,13 +63,20 @@ export function ApplicationsPage() {
             <Button className="ml-auto" onClick={() => setSearching(true)}>
               Search
             </Button>
-            <ApplicationStatusFilterSelect value={statusFilter} onChange={setStatusFilter} />
+            <FilterBar
+              set={APPLICATION_FILTERS}
+              filters={filters}
+              sort={sort}
+              sorts={applicationSortSchema.options}
+              onChange={setFilters}
+            />
           </>
         }
       >
-        {loadError ? (
-          <EmptyState>Failed to load applications: {loadError}</EmptyState>
-        ) : (
+        <TableOrState
+          error={loadError && `Failed to load applications: ${loadError}`}
+          empty={!loading && visibleItems.length === 0 ? emptyLine : null}
+        >
           <ApplicationsTable
             loading={loading}
             items={visibleItems}
@@ -75,10 +88,10 @@ export function ApplicationsPage() {
             onAddTag={setAddingTag}
             onRemoveTag={(id, remove) => writeTags({ id, remove })}
             onEndReached={loadMore}
-            filterKey={statusFilter}
-            emptyMessage={emptyMessage}
+            filterKey={JSON.stringify([filters, sort.current])}
+            sort={sort}
           />
-        )}
+        </TableOrState>
       </ListFrame>
 
       {companyHistory && (

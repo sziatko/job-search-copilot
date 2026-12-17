@@ -1,33 +1,18 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
+import { FilterBar } from '@/components/filters/FilterBar';
 import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
+import { TableOrState } from '@/components/ui/TableOrState';
 import { View } from '@/components/ui/View';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
 import { SearchModal } from '@/components/vacancies/SearchModal';
 import { VacancyRowDialogs } from '@/components/vacancies/VacancyRowDialogs';
 import { VacancyTable } from '@/components/vacancies/VacancyTable';
-import { STATUS_CONTEXT } from '@/lib/vacancies/types';
-import { StatusFilterSelect } from './components/StatusFilterSelect';
-import { useVacancies } from './useVacancies';
-
-/** The table's place: why it failed to load, that the filter matches nothing, or the table. */
-function TableOrState({
-  loadError,
-  empty,
-  children,
-}: {
-  loadError: string | null;
-  empty: boolean;
-  children: ReactNode;
-}) {
-  if (loadError) return <EmptyState>Failed to load vacancies: {loadError}</EmptyState>;
-  if (empty) return <EmptyState>No vacancies match this filter.</EmptyState>;
-  return children;
-}
+import { STATUS_CONTEXT, vacancySortSchema } from '@/lib/vacancies/types';
+import { useVacancies, VACANCY_FILTERS } from './useVacancies';
 
 export function VacanciesPage() {
-  const { statusFilter, setStatusFilter, ...rows } = useVacancies();
+  const { filters, setFilters, sort, ...rows } = useVacancies();
   const { loading, loadError, total, items } = rows;
 
   // Which company's history is open, if any — and which of its rows was clicked,
@@ -41,7 +26,7 @@ export function VacanciesPage() {
 
   return (
     <View fill>
-      {/* The status filter goes to the server, so the count is the server's match count.
+      {/* The filters go to the server, so the count is the server's match count.
           Gated: "Showing 0 of 0" during the first load is a claim about the data, and
           there is no data yet. Search is a modal with its own results (SearchModal); it
           never filters this table. */}
@@ -52,16 +37,27 @@ export function VacanciesPage() {
             <Button className="ml-auto" onClick={() => setSearching(true)}>
               Search
             </Button>
-            <StatusFilterSelect value={statusFilter} onChange={setStatusFilter} />
+            <FilterBar
+              set={VACANCY_FILTERS}
+              filters={filters}
+              sort={sort}
+              sorts={vacancySortSchema.options}
+              onChange={setFilters}
+            />
           </>
         }
       >
-        <TableOrState loadError={loadError} empty={!loading && items.length === 0}>
+        <TableOrState
+          error={loadError && `Failed to load vacancies: ${loadError}`}
+          empty={!loading && items.length === 0 ? 'No vacancies match this filter.' : null}
+        >
           <VacancyTable
             loading={loading}
             items={items}
             onEndReached={rows.loadMore}
-            filterKey={statusFilter}
+            filterKey={JSON.stringify([filters, sort.current])}
+            sort={sort}
+            sorts={vacancySortSchema.options}
             savingIds={rows.savingIds}
             rowErrors={rows.rowErrors}
             onActionChange={rows.requestActionChange}

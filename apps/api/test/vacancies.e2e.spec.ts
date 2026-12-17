@@ -4,11 +4,12 @@ import {
   getPrisma,
   MAX_LENGTH,
   POSTING_TEXTS_MAX,
+  VACANCY_SORTS,
   VacancyIntakeService,
 } from '@job-search-copilot/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type Api,
   analysedVacancy,
@@ -436,9 +437,71 @@ describe('Vacancies (e2e)', () => {
       expect(next.body).toMatchObject({ items: [{ company: 'Co 1' }], total: 3, nextCursor: null });
     });
 
-    it('400s on a bad cursor or an unknown sort', async () => {
+    it('takes every sort; 400s on a bad cursor or an unknown sort', async () => {
+      for (const sort of VACANCY_SORTS) {
+        await api.get(`/api/v1/vacancies?sort=${sort}`).expect(200);
+      }
       await api.get('/api/v1/vacancies?cursor=abc').expect(400);
-      await api.get('/api/v1/vacancies?sort=oldest').expect(400);
+      await api.get('/api/v1/vacancies?sort=company').expect(400);
+    });
+
+    describe('?recommendation=, ?minScore= / ?maxScore=, ?addedFrom= / ?addedTo=', () => {
+      const companies = async (query: string) => {
+        const { body } = await api.get(`/api/v1/vacancies?sort=oldest&${query}`).expect(200);
+        return body.items.map((item: { company: string }) => item.company);
+      };
+
+      beforeEach(async () => {
+        for (const [company, recommendation, matchScore, createdAt] of [
+          ['Low', 'SKIP', 30, '2026-09-01T10:00:00.000Z'],
+          ['Mid', 'APPLY_WITH_CAVEATS', 60, '2026-09-02T10:00:00.000Z'],
+          ['High', 'APPLY', 90, '2026-09-03T10:00:00.000Z'],
+        ] as const) {
+          const { id } = await analysedVacancy(api.userId, {
+            company,
+            recommendation,
+            matchScore,
+            applyUrl: `https://example.com/f/${company}`,
+          });
+          await prisma.vacancy.update({ where: { id }, data: { createdAt } });
+        }
+      });
+
+      it('filters by one recommendation, or any of a comma-separated list', async () => {
+        expect(await companies('recommendation=SKIP')).toEqual(['Low']);
+        expect(await companies('recommendation=SKIP,APPLY')).toEqual(['Low', 'High']);
+      });
+
+      it('filters by the score and date bounds', async () => {
+        expect(await companies('minScore=60')).toEqual(['Mid', 'High']);
+        expect(await companies('minScore=30&maxScore=60')).toEqual(['Low', 'Mid']);
+        expect(await companies('addedFrom=2026-09-02T10:00:00.000Z')).toEqual(['Mid', 'High']);
+        expect(await companies('addedTo=2026-09-02T10:00:00.000Z')).toEqual(['Low']);
+        // An offset counts: this is 10:00 UTC.
+        expect(
+          await companies(`addedFrom=${encodeURIComponent('2026-09-03T12:00:00+02:00')}`),
+        ).toEqual(['High']);
+      });
+
+      it.each([
+        'recommendation=',
+        'recommendation=SKIP,MAYBE',
+        'minScore=',
+        'minScore=%20',
+        'minScore=abc',
+        'minScore=-1',
+        'maxScore=101',
+        'maxScore=59.5',
+        'addedFrom=',
+        'addedFrom=today',
+        // No zone: whose midnight?
+        'addedFrom=2026-09-02',
+        'addedTo=2026-09-02T10:00:00',
+        'addedTo=2026-02-31T10:00:00Z',
+        'addedTo=0000-01-01T00:00:00Z',
+      ])('400 on ?%s', async (query) => {
+        await api.get(`/api/v1/vacancies?${query}`).expect(400);
+      });
     });
 
     it('filters by ?search= on either the company or the title', async () => {

@@ -193,6 +193,12 @@ What enforces what; the reasoning stays in the doc each row links.
   checking them; `npm run typecheck` is the one thing that typechecks `core`, its specs
   included (`packages/core/tsconfig.spec.json` — the build leaves them out). Read a
   build's exit code, not its output files: `tsc` emits JS even when it fails.
+- **`npm run typecheck` fails with EACCES on a Linux host** while the stack has run: the
+  `core` watcher writes `packages/core/dist` as root. Run the script's `tsc -p …` chain by
+  hand, with `--noEmit` for core's build too.
+- **`npm run test:e2e` on a host without Chromium's system libraries** fails to start the
+  browser. The Playwright image has them: `docker compose run --rm --build -e E2E_VISUAL=0
+  visual vacancies` (the last words pick the specs).
 - **`npm install -w <workspace> <pkg>` crashes** here (arborist, `reading 'location'`).
   Add the dependency to the workspace's `package.json`, then run `npm install` at the
   root.

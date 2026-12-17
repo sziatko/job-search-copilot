@@ -1,7 +1,8 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
-import { applicationStatusFilterSchema } from '@/lib/applications/types';
-import { statusFilterSchema as vacancyStatusFilterSchema } from '@/lib/vacancies/types';
+import { applicationSortSchema, applicationStatusFilterSchema } from '@/lib/applications/types';
+import { filterSearchSchema, oneOrMore } from '@/lib/filters';
+import { STATUS_CONTEXT, STATUS_FILTER_ALL, vacancySortSchema } from '@/lib/vacancies/types';
 import { RootLayout } from './components/RootLayout';
 import { authClient } from './lib/auth';
 import type { RouteMeta } from './lib/routeMeta';
@@ -102,19 +103,21 @@ const indexRoute = createRoute({
   staticData: DASHBOARD_META,
 });
 
-// Filters in the URL, so a view is shareable and the back button works. Values arrive
+// Filters and the order in the URL, so a view is shareable and the back button works. Values arrive
 // **JSON-parsed** by the router, and a value `validateSearch` throws on replaces the
 // whole page with "Something went wrong!" (there is no `errorComponent` anywhere in the
-// tree) — for a URL a user can trivially type. So junk falls back to "no filter", the
-// same state an absent value means. An unknown key (a stale `?q=`) is dropped by
+// tree) — for a URL a user can trivially type. So junk falls back to "no filter" or the
+// page's default order, the same state an absent value means. An unknown key (a stale `?q=`) is dropped by
 // `z.object`.
-const statusFilterSchema = applicationStatusFilterSchema.optional().catch(undefined);
 
-// /vacancies: the status filter goes to the API (ADR-0030). An absent `status` is the
-// NOT_REVIEWED default — and so is a status outside the page's context
-// (`?status=APPLIED`).
-const vacanciesSearchSchema = z.object({
-  status: vacancyStatusFilterSchema.optional().catch(undefined),
+// /vacancies: the filters go to the API (ADR-0030). An absent `status` is the NOT_REVIEWED
+// default — and so is a status outside the page's context (`?status=APPLIED`).
+const vacanciesSearchSchema = filterSearchSchema.extend({
+  status: z
+    .union([z.literal(STATUS_FILTER_ALL), oneOrMore(STATUS_CONTEXT.vacancies)])
+    .optional()
+    .catch(undefined),
+  sort: vacancySortSchema.optional().catch(undefined),
 });
 
 const vacanciesRoute = createRoute({
@@ -134,9 +137,11 @@ const vacancyRoute = createRoute({
   staticData: VACANCY_META,
 });
 
-// /inbox's tab; junk falls back to the Queue, as an absent value does.
-const inboxSearchSchema = z.object({
+// /inbox's tab; junk falls back to the Queue, as an absent value does. The page ignores an
+// order or a filter its tab does not offer.
+const inboxSearchSchema = filterSearchSchema.extend({
   tab: inboxTabSchema.optional().catch(undefined),
+  sort: vacancySortSchema.optional().catch(undefined),
 });
 
 const inboxRoute = createRoute({
@@ -161,10 +166,13 @@ const settingsRoute = createRoute({
   staticData: SETTINGS_META,
 });
 
-// The /applications status filter. Parsed / validated by zod on every navigation —
-// see the note above on why it is lenient.
-const applicationsSearchSchema = z.object({
-  status: statusFilterSchema,
+// /applications: an absent `status` is no filter, and so is an old link's `ALL`.
+const applicationsSearchSchema = filterSearchSchema.extend({
+  status: z
+    .union([z.literal(STATUS_FILTER_ALL), oneOrMore(applicationStatusFilterSchema)])
+    .optional()
+    .catch(undefined),
+  sort: applicationSortSchema.optional().catch(undefined),
 });
 
 const applicationsRoute = createRoute({

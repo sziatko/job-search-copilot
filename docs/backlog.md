@@ -99,28 +99,22 @@ Store each part of `matchScore` (technical match, location, growth, deal-breaker
 (invariant 2); `matchScore` / `recommendation` stay the headline. Touches the analyzer
 skill, the MCP and REST analysis inputs, a web view.
 
-### Filters per column, in a modal
-
-A range for the date and the score, checkboxes for the recommendation and the status,
-"contains" for company, title and comments; per-column sorting with it. The REST lists
-take one `recommendation` and no ranges today, so the API grows too. It would join the
-controls of `SearchModal`.
-
-### Sort by column
-
-A click on a column header sorts by it, a second click flips the direction. Wanted
-first: the date and the match score; then company, title, and the status (useful only
-when the list shows every status). The vacancies page always asks for
-`sort: 'recommended'` today (`useVacancies.ts`), and `ORDER_BY` in `vacancy.service.ts`
-knows only `newest` and `recommended`, so the API takes a sort key and a direction. The
-default stays as it is. Overlaps [Filters per column](#filters-per-column-in-a-modal)
-above; keyset paging (Improvements) needs each new sort key to page correctly.
-
 ### Filter by tag, and a tag with a date
 
 Tags exist ([ADR-0042](decisions/0042-tags-written-by-anyone.md)); two uses are not built.
-Filter a list by tag, which joins [Filters per column](#filters-per-column-in-a-modal). A tag
-with an optional date ("chase on 3 Nov"), shown on the dashboard when due.
+Filter a list by tag: one more field of the tables' filters modal
+(`apps/web/src/components/filters`). A tag with an optional date ("chase on 3 Nov"), shown on
+the dashboard when due.
+
+A draft for the filter, to settle when it is planned as its own phase, after phase 13:
+
+- On all three tables, in every `/inbox` tab: any vacancy can have a tag.
+- The URL holds the tag's id, not its name, so a link survives a rename. The id of a deleted
+  tag is ignored.
+- One chip for the field: `Tags: remote, chase`.
+- No migration: the tables, `GET /tags` and the web's `useTags` exist. No new filter in the MCP
+  tools.
+- Open: do several tags mean any of them, as Status and Recommendation do, or all of them?
 
 ### Live updates over WebSocket
 
@@ -251,13 +245,6 @@ round-trip. Fix: among several matches, prefer analysed rows, or rows not
 
 At the first genuinely complex form. [ADR-0020](decisions/0020-web-router-tanstack.md).
 
-### An empty `/applications` shows no message on a phone
-
-Its empty line sits inside the 1210px-wide table, so on a phone it is past the edge of the
-screen: only the header shows. `/inbox` and `/vacancies` show theirs outside the table, each
-through its own `TableOrState`. Make that one shared component and use it on all three
-pages; the `applications-empty` visual baselines change. Fits phase 14's small fixes.
-
 ### A tip bubble on the top visible row is clipped
 
 The scroll box cuts it. Flip it below the control there; needs `useVirtualRows` to
@@ -274,11 +261,11 @@ Every project turns per-file isolation off for a speed-up measured once (the roo
 `vitest.config.mts` says how much), at the price of state leaking between files —
 re-measure, and drop it if the gain is small or it turns out to cause the stalls above.
 
-### Keyset paging in `VacancyService.list`
+### Keyset paging for the nullable sorts
 
-The cursor row stays in the result through `{ OR: [where, { id: cursor }] }` and Prisma
-pages the nullable sort in memory, reading every row after the cursor — the `Limit:`
-comment there names the ceiling; a hand-written keyset on (sort key, id) reads one page.
+Under a sort by score or recommendation Prisma pages in memory, reading every row after the
+cursor, on both lists — the `Limit:` comment on `keepCursorRow` (`packages/core/src/db/paging.ts`)
+names the ceiling; a hand-written keyset on (sort key, id) reads one page.
 
 ### `StatsService.get` reads no snapshot
 

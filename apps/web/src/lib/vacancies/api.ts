@@ -4,6 +4,7 @@ import {
   type Recommendation,
   type VacancyDetail,
   type VacancyListItem,
+  type VacancySort,
   type VacancyStatus,
   vacancyDetailSchema,
   vacancyPageSchema,
@@ -17,7 +18,14 @@ export async function listVacanciesPage(
     limit?: number;
     /** Any of these. */
     status?: readonly VacancyStatus[];
-    recommendation?: Recommendation;
+    /** Any of these. */
+    recommendation?: readonly Recommendation[];
+    /** Both ends included; a vacancy without a score is in no range. */
+    minScore?: number;
+    maxScore?: number;
+    /** `addedFrom` included, `addedTo` excluded. */
+    addedFrom?: Date;
+    addedTo?: Date;
     /** Free text over company OR title, or an id (`123`, `#123`), filtered server-side (ADR-0025). */
     search?: string;
     /** With (`true`) or without (`false`) posting text; both when absent. */
@@ -26,14 +34,18 @@ export async function listVacanciesPage(
      * company modal and the vacancy page's other vacancies. */
     sameCompanyAs?: string;
     /** The server's order (ADR-0030); it defaults to `newest`. */
-    sort?: 'newest' | 'recommended';
+    sort?: VacancySort;
     /** The `id` of the last row loaded; the page starts after it. */
     cursor?: number;
   } = {},
 ): Promise<VacancyPage> {
   const query = new URLSearchParams({ limit: String(params.limit ?? 100) });
   if (params.status?.length) query.set('status', params.status.join(','));
-  if (params.recommendation) query.set('recommendation', params.recommendation);
+  if (params.recommendation?.length) query.set('recommendation', params.recommendation.join(','));
+  if (params.minScore !== undefined) query.set('minScore', String(params.minScore));
+  if (params.maxScore !== undefined) query.set('maxScore', String(params.maxScore));
+  if (params.addedFrom) query.set('addedFrom', params.addedFrom.toISOString());
+  if (params.addedTo) query.set('addedTo', params.addedTo.toISOString());
   if (params.search) query.set('search', params.search);
   if (params.sameCompanyAs) query.set('sameCompanyAs', params.sameCompanyAs);
   if (params.hasText !== undefined) query.set('hasText', String(params.hasText));

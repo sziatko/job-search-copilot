@@ -11,6 +11,7 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsDate,
   IsEnum,
   IsIn,
   IsInt,
@@ -21,6 +22,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { queryInstant, queryList, queryNumber } from '../../common/query-params';
 import { IsRowId } from '../../common/row-id';
 
 // One page holds every match of a full `applyUrl` batch: the extension never pages.
@@ -34,15 +36,45 @@ function queryBoolean(value: unknown): unknown {
 }
 
 export class ListVacanciesQueryDto {
+  /** `?recommendation=A,B` — any of them. */
   @IsOptional()
-  @IsEnum(Recommendation)
-  recommendation?: Recommendation;
+  @Transform(({ value }) => queryList(value))
+  @IsEnum(Recommendation, { each: true })
+  recommendation?: Recommendation[];
 
-  /** `?status=A,B` — any of them. A repeated `?status=A&status=B` works too. */
+  /** `?status=A,B` — any of them. */
   @IsOptional()
-  @Transform(({ value }) => (value == null ? value : String(value).split(',')))
+  @Transform(({ value }) => queryList(value))
   @IsEnum(VacancyStatus, { each: true })
   status?: VacancyStatus[];
+
+  /** The score range, both ends included; a vacancy without a score is in none. */
+  @IsOptional()
+  @Transform(({ value }) => queryNumber(value))
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  minScore?: number;
+
+  @IsOptional()
+  @Transform(({ value }) => queryNumber(value))
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  maxScore?: number;
+
+  /** Added from this instant, included. An instant, not a day: only the browser knows the
+   * user's time zone. */
+  @IsOptional()
+  @Transform(({ value }) => queryInstant(value))
+  @IsDate()
+  addedFrom?: Date;
+
+  /** Added before this instant, excluded. */
+  @IsOptional()
+  @Transform(({ value }) => queryInstant(value))
+  @IsDate()
+  addedTo?: Date;
 
   @IsOptional()
   @IsString()
