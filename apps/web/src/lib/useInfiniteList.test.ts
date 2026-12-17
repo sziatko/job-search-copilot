@@ -264,6 +264,18 @@ describe('useInfiniteList', () => {
     expect(cursors()).toEqual([undefined, undefined]);
   });
 
+  it('loads a next page that a refetch finds, when the end was reached during it', async () => {
+    const { server, cursors, answerLast, ids, loadMore, refetch } = await setup(2);
+
+    await refetch();
+    await loadMore();
+    server.rows.push({ id: 3, label: 'old' });
+    await answerLast();
+    expect(cursors()).toEqual([undefined, undefined, 2]);
+    await answerLast();
+    expect(ids()).toEqual([1, 2, 3]);
+  });
+
   it('with Table: a refetch that changes the row count asks for one next page, not two', async () => {
     const { server, fetchPage, cursors, answerLast } = fakeServer(6);
     const { client, wrapper } = queryWrapper();
