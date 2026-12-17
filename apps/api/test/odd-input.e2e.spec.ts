@@ -24,7 +24,7 @@ const ENTRY = {
 };
 
 /** Every route with an id on its path, with a body that passes on its own. */
-const ID_ROUTES = [
+const ID_ROUTES: ['get' | 'patch' | 'post' | 'delete', string, object | undefined][] = [
   ['get', '/api/v1/vacancies/:id', undefined],
   ['patch', '/api/v1/vacancies/:id/status', { status: 'SAVED_FOR_LATER' }],
   ['patch', '/api/v1/vacancies/:id', {}],
@@ -32,7 +32,7 @@ const ID_ROUTES = [
   ['post', '/api/v1/vacancies/:id/comments', { body: 'A note.' }],
   ['patch', '/api/v1/tags/:id', { name: 'Renamed' }],
   ['delete', '/api/v1/tags/:id', undefined],
-] as const;
+];
 
 describe('Odd input on REST (e2e)', () => {
   let app: NestExpressApplication;

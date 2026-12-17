@@ -14,6 +14,7 @@ import {
 } from '@job-search-copilot/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createServer } from './server';
 
@@ -34,8 +35,8 @@ async function connectedClient(
   return client;
 }
 
-function textOf(result: { content?: Array<{ type: string; text?: string }> }): string {
-  return result.content?.find((c) => c.type === 'text')?.text ?? '';
+function textOf(result: Awaited<ReturnType<Client['callTool']>>): string {
+  return CallToolResultSchema.parse(result).content.find((c) => c.type === 'text')?.text ?? '';
 }
 
 /** A vacancy intake took in (NEW, unanalysed); returns its id. */

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  // The specs, type-checked by `npm run typecheck` — the build leaves them out. Vitest
+  // runs them as ES modules, hence the bundler resolution.
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "module": "preserve",
+    "moduleResolution": "bundler"
+  },
+  "exclude": []
+}
