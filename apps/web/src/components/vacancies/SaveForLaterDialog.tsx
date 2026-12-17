@@ -5,8 +5,7 @@ import { Label, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 
 /** Save for later, with an optional note on why — saved as a USER comment with the
- * move. A blank one is sent as no comment at all. Enter sends, Shift+Enter breaks the
- * line — the ApplyDialog's keys. */
+ * move. A blank one is sent as no comment at all. */
 export function SaveForLaterDialog({
   company,
   title,
@@ -22,18 +21,9 @@ export function SaveForLaterDialog({
   const commentId = useId();
   const titleId = useId();
 
-  const confirm = () => onConfirm(comment.trim() || undefined);
-
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    confirm();
-  }
-
-  function handleTextareaKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      confirm();
-    }
+    onConfirm(comment.trim() || undefined);
   }
 
   return (
@@ -50,7 +40,6 @@ export function SaveForLaterDialog({
             id={commentId}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            onKeyDown={handleTextareaKeyDown}
             rows={3}
             placeholder="Why set it aside? (optional)"
           />

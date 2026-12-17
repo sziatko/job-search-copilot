@@ -1859,5 +1859,21 @@ describe('VacanciesPage / useVacancies', () => {
       // only the bubble's opacity changed.
       expect(bubble()).toHaveTextContent(/^Copied$/);
     });
+
+    it('says so when copying fails, and shows no Copied', async () => {
+      mswServer.use(...buildHandlers([vacancy({ id: 1, company: 'Acme' })]));
+      renderVacancies();
+      await screen.findByText('Acme');
+      const errorToast = vi.spyOn(toast, 'error');
+
+      // After `setup`, which puts its own clipboard in place of the browser's.
+      const user = userEvent.setup();
+      vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+      const copy = rowOf('Acme').getByRole('button', { name: /^Copy / });
+      await user.click(copy);
+
+      await waitFor(() => expect(errorToast).toHaveBeenCalledWith('Could not copy the vacancy'));
+      expect(within(copy).getByRole('status')).toHaveTextContent(/^Copy$/);
+    });
   });
 });

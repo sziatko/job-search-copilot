@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { IconCopy } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { Tip } from '@/components/ui/Tip';
@@ -43,7 +44,7 @@ URL: ${applyUrl}`;
       await navigator.clipboard.writeText(text);
       setCopied(true);
     } catch {
-      // Silent fail — clipboard API can fail in HTTP/iframes
+      toast.error('Could not copy the vacancy');
     }
   };
 

@@ -17,8 +17,9 @@
  * group, but their two `Senior Frontend Developer` postings stay two matches.
  *
  * Changing `normalizeCompanyKey` or `normalizeTitleKey` leaves every stored key in the
- * old shape — it needs a backfill (`scripts/backfill-match-keys.ts`), like a
- * `normalizeApplyUrl` change. `companyGroupKey` is not stored: a change applies at once.
+ * old shape — it needs a backfill, like a `normalizeApplyUrl` change.
+ * `scripts/backfill-match-keys.ts` fills only empty keys: make it recompute the stored
+ * ones first. `companyGroupKey` is not stored: a change applies at once.
  */
 
 /** Lowercase; every run of punctuation and whitespace becomes one space. */

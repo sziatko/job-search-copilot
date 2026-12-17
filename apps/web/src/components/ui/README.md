@@ -17,6 +17,8 @@ each with a one-line doc comment saying what it is for.
   stylesheet emits later wins — so a `className` that restyles a primitive is a bug
   waiting for a reordering.
 - **A page's body is a `View`** (`fill` on a list page), under the shell's topbar.
+- **A `Textarea` in a form sends it on Enter**, Shift+Enter breaks the line: the form's
+  `onSubmit` is the one place for the work and its guards, never a key handler.
 - **A link that looks like a button** takes `buttonClass(variant)` (`Button.tsx`).
 - **A list is a `Table` of column definitions** — each a header, a width and a `cell`
   — never a `<table>` by hand; its cells come from `TableCells.tsx` where one fits. A
