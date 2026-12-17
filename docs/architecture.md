@@ -179,8 +179,8 @@ Both transports call the same core service methods; there is no business logic i
   > **Breaks if you change it:** `watchFile` back to TypeScript's default → after a
   > `git switch`, some edits silently don't rebuild. The repo on a Windows drive → no
   > events, so no rebuilds or HMR.
-- **`mcp` idles** on `sleep infinity`. A fresh container would generate its Prisma
-  client first, while Claude's MCP connect timeout runs.
+- **`mcp` idles** on `sleep infinity`. A fresh container takes 15–20s, most of it
+  Docker filling the `node_modules` volumes — too close to Claude's ~30s MCP connect timeout.
   A session `docker exec`s into the already-running container and starts its own
   `npm run dev` (the container's workdir is `apps/mcp`).
   > **Breaks if you change it:** giving `mcp` a real long-running `command` →

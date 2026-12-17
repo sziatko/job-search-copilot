@@ -128,13 +128,6 @@ test DB, so every delete, count and lookup a test makes filters by its user: a b
 `count()` or `findFirst()` sees another file's rows, and passes only when the file runs
 alone. Why: [ADR-0015](decisions/0015-testing-strategy.md).
 
-On Windows, run the tests, `npm run test:e2e` and `npm run screenshots` from a cwd with
-an upper-case drive letter (`C:\…`). From a lower-case one (`c:\…`, what VS Code hands
-its terminals) Node loads `react` and `react-dom` under two path spellings, two React
-copies, and most web tests fail with `Cannot read properties of null (reading
-'useContext')`. Vite dev's pre-bundle does the same in the e2e: `/applications` fails
-with `… (reading 'useReducer')`.
-
 `apps/web/src/styles.test.ts` holds the web's styling rules (`components/ui/README.md`,
 "Styling a new page") by reading every source file as text, comments included.
 
@@ -213,10 +206,6 @@ What enforces what; the reasoning stays in the doc each row links.
   the `pages/**` override and the `components/**`, `lib/**` one. A new ban goes into every override that
   covers its files. In a ban's `group`, `*` matches one path segment: `pkg/*` lets
   `pkg/dist/index` through, so a package is banned as `pkg` and `pkg/**`.
-- **Vitest from Git Bash after `cd /c/...`** fails every web file with "Vitest failed
-  to find the runner", or most web tests with "Invalid Chai property:
-  toBeInTheDocument" (the drive letter's case). Run it from PowerShell, or from the
-  default working directory.
 - **`allowScripts` in the root `package.json` names exact versions.** An update that
   moves one of its packages blocks that package's install script until the entry is
   moved to the new version; `npm install-scripts ls` lists what is blocked.
@@ -225,9 +214,8 @@ What enforces what; the reasoning stays in the doc each row links.
   patched `effect` itself (`npm view @prisma/config dependencies.effect`).
 - **Vitest's first run can fail with "Failed to start forks worker"** — a cold-start
   timeout, not a test failure; the rerun passes.
-- **A full visual run is slow on Windows** (vite dev over the bind mount), and the first
-  one builds the image. Don't run `npm test` beside it: the load can time a screenshot
-  out.
+- **The first visual run builds the image.** Don't run `npm test` beside a visual run: the
+  load can time a screenshot out.
 - **CSS is invisible to the web tests.** `index.css` never loads in jsdom, so layout,
   hover and placement need a browser (Playwright, `npm run test:e2e`, `npm run test:visual`).
 - **MSW in the web tests:** a later `server.use()` wins, but inside one call the first

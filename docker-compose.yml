@@ -83,8 +83,9 @@ services:
       start_period: 30s
 
   # Stays up idling (`sleep infinity`) so Claude can `docker exec` into it per
-  # session instead of `docker compose run`: a new container would generate its Prisma
-  # client first, and Claude's MCP connect timeout is already running by then.
+  # session instead of `docker compose run`. A brand-new container takes 15-20s to
+  # answer, most of it Docker filling the node_modules volumes — too close to Claude's
+  # 30s MCP connect timeout. `docker exec` into a running one takes ~2-3s.
   # Each session gets its own `npm run dev` process via exec; requires this
   # container (and thus `docker compose up`) to already be running.
   mcp:

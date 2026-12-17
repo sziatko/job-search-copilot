@@ -17,8 +17,8 @@ Linux or Docker Engine inside WSL. CI must prove a change sound before it merges
   (`watchFile: useFsEventsOnParentDirectory` in `tsconfig.base.json`). The repo stays on a
   Linux filesystem, inside WSL on Windows.
 - **`mcp` idles** on `sleep infinity`; a Claude session `docker exec`s in and runs its
-  own `npm run dev`. A fresh container would generate its Prisma client first, while the MCP
-  client's connect timeout runs.
+  own `npm run dev`. A fresh container takes 15–20 s to start, most of it Docker filling the
+  `node_modules` volumes: too close to the MCP client's connect timeout.
 - **Healthchecks gate startup:** `api` and `mcp` wait for `postgres`'s `pg_isready`;
   `web` waits for `api`'s `/health`.
 - **Multi-stage Dockerfiles** (`dev` / `build` / `production`): `dev` installs
