@@ -155,13 +155,6 @@ characters such as U+200B, so such a name is accepted and the chip looks nameles
 call on core's `dist/`, not over HTTP. The check belongs there, since every write of a name passes
 through it; it must reject only and not strip, or an emoji joined by a ZWJ breaks.
 
-### A body nested thousands of levels deep
-
-Left over from the odd-input fixes: a JSON body nested about 3000 levels overflows
-`plainToInstance`, which should answer a 500 (seen in a direct call, not over HTTP). The guard
-runs first, so only a signed-in caller reaches it, and nothing is written. A depth limit in the
-body parser would close it.
-
 ### A rejected item in `save_vacancies_batch`
 
 Its error does not say which item stopped the batch, so the caller sends all of it again,
