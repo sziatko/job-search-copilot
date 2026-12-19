@@ -254,12 +254,6 @@ Under a sort by score or recommendation Prisma pages in memory, reading every ro
 cursor, on both lists — the `Limit:` comment on `keepCursorRow` (`packages/core/src/db/paging.ts`)
 names the ceiling; a hand-written keyset on (sort key, id) reads one page.
 
-### `StatsService.get` reads no snapshot
-
-Its counts are separate queries run side by side, so a write landing mid-request (the
-analyzer moving a vacancy out of `NEW`) can count one vacancy in two buckets or none;
-one `REPEATABLE READ` transaction reads them all at one instant.
-
 ### A `contracts` package for api, mcp and web
 
 One Prisma-free workspace of zod schemas the three apps share would end the hand-written
