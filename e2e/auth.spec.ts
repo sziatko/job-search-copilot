@@ -94,7 +94,7 @@ test('a second account signs in to an empty dashboard', async ({ db, page }) => 
     page.getByTestId('kpi-tile').filter({ hasText: 'Logged' }).getByTestId('kpi-value'),
   ).toHaveText('0');
   await expect(page.getByText('Everything is triaged. Nice.')).toBeVisible();
-  await expect(page.getByText('No status changes yet.')).toBeVisible();
+  await expect(page.getByText('No status changes in the last 48 hours.')).toBeVisible();
 });
 
 test.describe('consent for an MCP client', () => {

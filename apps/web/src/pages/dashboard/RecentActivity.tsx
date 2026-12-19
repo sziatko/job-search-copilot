@@ -18,14 +18,21 @@ const VERB: Record<ApplicationStatus, string> = {
   REJECTED: 'Rejected',
 };
 
-/** The latest pipeline moves, newest first. */
+/** One height for the list and its empty text: 10 rows, then the list scrolls inside its card. */
+const BOX = 'h-155';
+
+/** The pipeline moves of the last 48 hours, newest first. */
 export function RecentActivity({ items }: { items: RecentMove[] }) {
   if (items.length === 0) {
-    return <EmptyState>No status changes yet.</EmptyState>;
+    return (
+      <div className={BOX}>
+        <EmptyState>No status changes in the last 48 hours.</EmptyState>
+      </div>
+    );
   }
 
   return (
-    <ul className="flex flex-col" aria-label="Recent activity">
+    <ul className={`flex flex-col overflow-y-auto ${BOX}`} aria-label="Recent activity">
       {items.map((item) => (
         <li
           className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"

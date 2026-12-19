@@ -121,7 +121,7 @@ export function DashboardPage() {
         <CardHead>
           <div>
             <CardTitle>Recent activity</CardTitle>
-            <CardSub>Latest status changes across applications</CardSub>
+            <CardSub>Status changes in the last 48 hours</CardSub>
           </div>
         </CardHead>
         <RecentActivity items={stats.recent} />

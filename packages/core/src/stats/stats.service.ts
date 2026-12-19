@@ -8,8 +8,10 @@ import {
   timedOutWhere,
 } from '../domain/status';
 
-/** How many journal rows `recent` carries — the dashboard's activity feed. */
-const RECENT_SIZE = 6;
+/** How far back `recent` reaches — the dashboard's activity feed. Hours, not calendar
+ * days: the server does not know the user's time zone. */
+const RECENT_HOURS = 48;
+const HOUR = 3_600_000;
 
 /** Past a reply: the company has answered. */
 const RESPONDED: VacancyStatus[] = ['ACTION_NEEDED', 'INTERVIEW', 'AWAITING', 'OFFER'];
@@ -42,7 +44,7 @@ export interface Stats {
     timedOut: number;
     total: number;
   };
-  /** The latest pipeline moves, newest first. */
+  /** Every pipeline move of the last 48 hours, newest first. */
   recent: {
     id: number;
     vacancyId: number;
@@ -59,7 +61,8 @@ export class StatsService {
   constructor(private readonly db: Unscoped = getPrisma()) {}
 
   /** One user's numbers (`forUser`, ADR-0038), all from one snapshot. @param now the
-   * timeout clock's "today"; a parameter so a test can pin it. */
+   * timeout clock's "today", and the end of the `recent` window; a parameter so a test
+   * can pin it. */
   async get(userId: string, now = new Date()): Promise<Stats> {
     const [
       logged,
@@ -102,9 +105,11 @@ export class StatsService {
           }),
           await db.vacancy.count({ where: timedOutWhere(now) }),
           await db.statusChange.findMany({
-            where: { status: { in: [...PIPELINE_STATUSES] } },
+            where: {
+              status: { in: [...PIPELINE_STATUSES] },
+              createdAt: { gte: new Date(now.getTime() - RECENT_HOURS * HOUR) },
+            },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            take: RECENT_SIZE,
             select: {
               id: true,
               vacancyId: true,
