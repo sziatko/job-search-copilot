@@ -140,6 +140,14 @@ or Resend.
 npm workspaces is enough for four packages. Wanted for learning, in its own phase; would
 also answer [`core` dev-loop friction](#core-dev-loop-friction) below.
 
+### Search from the top bar, on every page
+
+The Search button sits in the toolbar of three pages (Inbox, Vacancies, Applications), and
+each opens the same `SearchModal`. It is its own modal, so it belongs in the top bar once,
+reachable from any page, the dashboard too; maybe named "Find" or "Quick search". Open:
+the modal's "this page" scope (`context`, the page's statuses) needs a page that has one;
+from the top bar it could follow the current route, or drop to "all" off those pages.
+
 ## Improvements and fixes
 
 ### A Dependabot security update that fails on the submodule
@@ -213,6 +221,14 @@ findings.
 Behind, one migration per PR: `typescript` 7, `msw` 3, `jsdom` 31,
 `@testing-library/jest-dom` 8, `dotenv` 18, `unplugin-swc` 2; `prisma` 8 once it is
 stable (`latest` is an RC). TypeScript 7 is the big one — every workspace.
+
+### Prisma 8: `forUser`, and which ORM
+
+Prisma 8 drops `$extends`, which `forUser` (ADR-0038) stands on, so moving off Prisma 7
+rewrites it either way. That is the moment to compare, not before: Prisma 8 (typed raw
+SQL, RLS policies in the schema), Drizzle and Kysely (both write a filtered aggregate like
+`count(*) FILTER (WHERE …)`, which Prisma's API cannot). The cost of leaving Prisma: the
+services in `core`, Better Auth's adapter, the migration history and the tests.
 
 ### MCP SDK v2
 
