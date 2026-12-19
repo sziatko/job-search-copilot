@@ -217,7 +217,10 @@ The status journal: one row per change of status. Append-only.
 | `id` | `Int` autoincrement | The tie-break for rows that share a `createdAt`. |
 | `createdAt` | `DateTime` | The date of that change — the only one. |
 | `status` | `VacancyStatus` | The status moved to. |
-| `vacancyId` | `Int` | FK to `Vacancy`, `onDelete: Cascade`, `@@index([vacancyId, createdAt])`. |
+| `vacancyId` | `Int` | FK to `Vacancy`, `onDelete: Cascade`. |
+
+Indexes: `@@index([vacancyId, createdAt])`, `@@index([status, vacancyId])`, the second read by
+the "ever reached" counts and `recent` on the dashboard.
 
 **`writeStatus(tx, vacancyId, status, at = now, from?)` is the only writer of status.** In
 the caller's transaction it moves `status` + `statusChangedAt` and inserts the row, both

@@ -54,6 +54,16 @@ async function seed(
 }
 
 describe('StatsService.get', () => {
+  it('has the index the funnel reads by status', async () => {
+    const rows = await prisma.$queryRaw<{ indexdef: string }[]>`
+      SELECT indexdef FROM pg_indexes
+      WHERE schemaname = current_schema()
+        AND tablename = 'StatusChange'
+        AND indexname = 'StatusChange_status_vacancyId_idx'`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.indexdef).toMatch(/\(status, "vacancyId"\)$/);
+  });
+
   it('is all zeros on an empty database', async () => {
     expect(await stats.get(userId, NOW)).toEqual({
       logged: 0,
