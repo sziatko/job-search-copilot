@@ -1,7 +1,7 @@
 import type { VacancyStatus } from '@prisma/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createUser } from '../../tests/user';
-import { forUser } from '../db/for-user';
+import { forUser, type Unscoped } from '../db/for-user';
 import { getPrisma } from '../db/prisma-client';
 import { TIMEOUT_DAYS, writeStatus } from '../domain/status';
 import { VacancyIntakeService } from '../intake/vacancy-intake.service';
@@ -119,6 +119,75 @@ describe('StatsService.get', () => {
       awaitingAnalysis: 2,
       notRecommended: 3,
       recommended: 2,
+    });
+  });
+
+  it('reads every number from one snapshot', async () => {
+    await new VacancyIntakeService().intakeMany(userId, [
+      { applyUrl: 'https://a.com/snapshot', company: 'A', title: 'Dev' },
+    ]);
+    const { id } = await prisma.vacancy.findUniqueOrThrow({
+      where: { userId_applyUrl: { userId, applyUrl: 'https://a.com/snapshot' } },
+    });
+    let resolveFirstCountRan: () => void = () => undefined;
+    const firstCountRan = new Promise<void>((resolve) => {
+      resolveFirstCountRan = resolve;
+    });
+    let firstTaken = false;
+    let move: Promise<unknown> | undefined;
+    // The first count runs; every later one waits until the vacancy has left NEW.
+    const racing = prisma.$extends({
+      query: {
+        vacancy: {
+          async count({ args, query }) {
+            if (!firstTaken) {
+              firstTaken = true;
+              const result = await query(args);
+              resolveFirstCountRan();
+              return result;
+            }
+            await firstCountRan;
+            move ??= vacancies.submitAnalysis(userId, {
+              id,
+              matchScore: 80,
+              recommendation: 'APPLY',
+              estimationComment: 'Strong match.',
+            });
+            await move;
+            return query(args);
+          },
+        },
+      },
+    });
+
+    const result = await new StatsService(racing as unknown as Unscoped).get(userId, NOW);
+
+    expect(result).toEqual({
+      logged: 1,
+      awaitingAnalysis: 1,
+      awaitingTriage: 0,
+      recommended: 0,
+      notRecommended: 0,
+      applied: 0,
+      declined: 0,
+      unavailable: 0,
+      responded: 0,
+      interview: 0,
+      actionNeeded: 0,
+      pipeline: {
+        byStatus: {
+          APPLIED: 0,
+          ACTION_NEEDED: 0,
+          INTERVIEW: 0,
+          AWAITING: 0,
+          OFFER: 0,
+          REJECTED: 0,
+        },
+        active: 0,
+        timedOut: 0,
+        total: 0,
+      },
+      recent: [],
     });
   });
 

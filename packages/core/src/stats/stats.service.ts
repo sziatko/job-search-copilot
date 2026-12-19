@@ -1,4 +1,4 @@
-import type { VacancyStatus } from '@prisma/client';
+import { Prisma, type VacancyStatus } from '@prisma/client';
 import { forUser, type Unscoped } from '../db/for-user';
 import { getPrisma } from '../db/prisma-client';
 import {
@@ -58,13 +58,9 @@ export class StatsService {
    *   same rationale as VacancyService. Nest passes its managed client. */
   constructor(private readonly db: Unscoped = getPrisma()) {}
 
-  /** One user's numbers (`forUser`, ADR-0038). @param now the timeout clock's "today"; a
-   * parameter so a test can pin it. */
+  /** One user's numbers (`forUser`, ADR-0038), all from one snapshot. @param now the
+   * timeout clock's "today"; a parameter so a test can pin it. */
   async get(userId: string, now = new Date()): Promise<Stats> {
-    const db = forUser(this.db, userId);
-    const everReached = (statuses: VacancyStatus[]) =>
-      db.vacancy.count({ where: { statusChanges: { some: { status: { in: statuses } } } } });
-
     const [
       logged,
       awaitingAnalysis,
@@ -79,38 +75,48 @@ export class StatsService {
       groups,
       timedOut,
       recent,
-    ] = await Promise.all([
-      db.vacancy.count(),
-      db.vacancy.count({ where: { status: 'NEW' } }),
-      db.vacancy.count({ where: { status: 'NOT_REVIEWED' } }),
-      db.vacancy.count({ where: { recommendation: { in: ['APPLY', 'APPLY_WITH_CAVEATS'] } } }),
-      db.vacancy.count({
-        where: { OR: [{ status: 'FILTERED_OUT' }, { recommendation: 'SKIP' }] },
-      }),
-      everReached(['APPLIED']),
-      db.vacancy.count({ where: { status: 'DECLINED' } }),
-      db.vacancy.count({ where: { status: 'UNAVAILABLE' } }),
-      everReached(RESPONDED),
-      everReached(INTERVIEWED),
-      db.vacancy.groupBy({
-        by: ['status'],
-        where: { status: { in: [...PIPELINE_STATUSES] } },
-        _count: { _all: true },
-      }),
-      db.vacancy.count({ where: timedOutWhere(now) }),
-      db.statusChange.findMany({
-        where: { status: { in: [...PIPELINE_STATUSES] } },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: RECENT_SIZE,
-        select: {
-          id: true,
-          vacancyId: true,
-          status: true,
-          createdAt: true,
-          vacancy: { select: { company: true, title: true } },
-        },
-      }),
-    ]);
+    ] = await forUser(this.db, userId).$transaction(
+      async (db) => {
+        const everReached = (statuses: VacancyStatus[]) =>
+          db.vacancy.count({ where: { statusChanges: { some: { status: { in: statuses } } } } });
+
+        return [
+          await db.vacancy.count(),
+          await db.vacancy.count({ where: { status: 'NEW' } }),
+          await db.vacancy.count({ where: { status: 'NOT_REVIEWED' } }),
+          await db.vacancy.count({
+            where: { recommendation: { in: ['APPLY', 'APPLY_WITH_CAVEATS'] } },
+          }),
+          await db.vacancy.count({
+            where: { OR: [{ status: 'FILTERED_OUT' }, { recommendation: 'SKIP' }] },
+          }),
+          await everReached(['APPLIED']),
+          await db.vacancy.count({ where: { status: 'DECLINED' } }),
+          await db.vacancy.count({ where: { status: 'UNAVAILABLE' } }),
+          await everReached(RESPONDED),
+          await everReached(INTERVIEWED),
+          await db.vacancy.groupBy({
+            by: ['status'],
+            where: { status: { in: [...PIPELINE_STATUSES] } },
+            _count: { _all: true },
+          }),
+          await db.vacancy.count({ where: timedOutWhere(now) }),
+          await db.statusChange.findMany({
+            where: { status: { in: [...PIPELINE_STATUSES] } },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: RECENT_SIZE,
+            select: {
+              id: true,
+              vacancyId: true,
+              status: true,
+              createdAt: true,
+              vacancy: { select: { company: true, title: true } },
+            },
+          }),
+        ] as const;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
 
     const byStatus = Object.fromEntries(PIPELINE_STATUSES.map((s) => [s, 0])) as Record<
       PipelineStatus,
