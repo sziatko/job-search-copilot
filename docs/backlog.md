@@ -34,7 +34,9 @@ comments can only be appended.
 
 The dashboard shows the 6 latest **pipeline** moves only. Wanted: every move, wherever
 it came from — the journal does not record a move's source yet — then a scrolling table
-of the latest 100 with a status filter. Overlaps the journal UI above.
+of the latest 100 with a status filter. Overlaps the journal UI above. `StatusChange` has
+no `("createdAt" DESC, id DESC)` index (it costs on every write and walks other users' rows
+first); measure one when the table is built.
 
 ### Collectors in the app, not n8n
 

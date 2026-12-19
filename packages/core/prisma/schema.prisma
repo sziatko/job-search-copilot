@@ -75,6 +75,7 @@ model StatusChange {
   vacancy   Vacancy       @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
 
   @@index([vacancyId, createdAt])
+  @@index([status, vacancyId])
 }
 
 // One note on a vacancy, append-only: no edit, no delete. `source` says who wrote it —
