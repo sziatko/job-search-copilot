@@ -1,9 +1,10 @@
 import 'reflect-metadata';
 import { getPrisma } from '@job-search-copilot/core';
+import { BadRequestException } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { RejectNulPipe } from '../src/common/reject-nul.pipe';
+import { MAX_DEPTH, RejectNulPipe } from '../src/common/reject-nul.pipe';
 import {
   type Api,
   createApiKey,
@@ -130,6 +131,37 @@ describe('Odd input on REST (e2e)', () => {
       ['?search= on applications', () => api.get('/api/v1/applications').query({ search: '\0' })],
     ])('%s is a 400', async (_, send) => {
       await send().expect(400);
+    });
+  });
+
+  describe('a body nested too deep', () => {
+    const DEPTH_MESSAGE = `nest deeper than ${MAX_DEPTH} levels`;
+
+    it('the limit is 20 levels', () => {
+      expect(MAX_DEPTH).toBe(20);
+    });
+
+    it.each([
+      ['array', '['.repeat(5000) + ']'.repeat(5000)],
+      ['object', `${'{"a":'.repeat(5000)}1${'}'.repeat(5000)}`],
+    ])('a 5000-level %s is a 400', async (_, raw) => {
+      const { body } = await api
+        .post('/api/v1/tags')
+        .set('Content-Type', 'application/json')
+        .send(raw)
+        .expect(400);
+      expect(body.message).toContain(DEPTH_MESSAGE);
+    });
+
+    it('passes MAX_DEPTH levels and refuses one more', () => {
+      const pipe = new RejectNulPipe();
+      const arrays = (levels: number) =>
+        Array.from({ length: levels }).reduce<unknown>((inner) => [inner], 'text');
+      const meta = { type: 'body' } as const;
+
+      const ok = arrays(MAX_DEPTH);
+      expect(pipe.transform(ok, meta)).toBe(ok);
+      expect(() => pipe.transform(arrays(MAX_DEPTH + 1), meta)).toThrow(BadRequestException);
     });
   });
 
