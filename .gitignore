@@ -163,7 +163,7 @@ skills/
 extension/
 
 # The software factory's specs and hidden scenarios: a separate private repo, cloned here.
-factory/
+/factory/
 
 # A phase's plan is the agent's working file, never committed (docs/README.md).
 docs/phases/
