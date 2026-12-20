@@ -195,13 +195,13 @@ whole table:
 >   ([ADR-0012](decisions/0012-web-hand-written-contract.md)). Touch:
 >   - core: a migration (`ADD VALUE … AFTER`: the enum's order is the order of a sort by
 >     status, ADR-0030), `TRIAGE_STATUSES` or `PIPELINE_STATUSES`
->     in [`status.ts`](../packages/core/src/domain/status.ts), a `StatsService` count if
->     the dashboard shows it;
+>     in [`status.ts`](../packages/core/src/domain/status.ts), `RECENT_STATUSES` there if
+>     the dashboard's activity feed shows it, a `StatsService` count if the dashboard shows it;
 >   - MCP: the enums follow core and Prisma; touch only the tool descriptions and
 >     `SERVER_INSTRUCTIONS` that list statuses;
 >   - API: `@IsIn(PIPELINE_STATUSES)` follows; `@IsEnum(VacancyStatus)` too;
 >   - web: `vacancyStatusSchema` and the page's `STATUS_CONTEXT`, the `extract` lists
->     (`VacancyAction`, `RowAction`), `STATUS_LABELS` / `STATUS_TAGS`, `VacancyTable`'s
+>     (`VacancyAction`, `RowAction`, `recentStatusSchema` for a feed one), `STATUS_LABELS` / `STATUS_TAGS`, `VacancyTable`'s
 >     `ROW_BUTTONS` / `actionsFor` for a `/vacancies` one (the filters take their options from
 >     the context),
 >     `InboxPage`'s `TABS` for an inbox one, `Timeline.tsx`'s `CLOSED_BAD` if it ends a

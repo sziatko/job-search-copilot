@@ -188,6 +188,50 @@ describe('DashboardPage', () => {
     );
   });
 
+  it('lists triage moves with their verb and status', async () => {
+    const at = new Date().toISOString();
+    renderDashboard(
+      fakeStats({
+        recent: [
+          {
+            id: 3,
+            vacancyId: 1,
+            status: 'DECLINED',
+            createdAt: at,
+            company: 'Acme',
+            title: 'Backend Engineer',
+          },
+          {
+            id: 2,
+            vacancyId: 2,
+            status: 'SAVED_FOR_LATER',
+            createdAt: at,
+            company: 'Acme',
+            title: 'Backend Engineer',
+          },
+          {
+            id: 1,
+            vacancyId: 3,
+            status: 'UNAVAILABLE',
+            createdAt: at,
+            company: 'Acme',
+            title: 'Backend Engineer',
+          },
+        ],
+      }),
+      [],
+    );
+
+    const activity = await screen.findByRole('list', { name: 'Recent activity' });
+    const rows = within(activity).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Declined — Acme');
+    expect(rows[0]).toHaveTextContent('Backend Engineer · Declined');
+    expect(rows[1]).toHaveTextContent('Saved for later — Acme');
+    expect(rows[1]).toHaveTextContent('Backend Engineer · Saved for later');
+    expect(rows[2]).toHaveTextContent('Marked unavailable — Acme');
+    expect(rows[2]).toHaveTextContent('Backend Engineer · Unavailable');
+  });
+
   it('says there were no status changes in the last 48 hours', async () => {
     renderDashboard(fakeStats({ recent: [] }), []);
 

@@ -2,23 +2,24 @@ import { Link } from '@tanstack/react-router';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Meta } from '@/components/ui/Meta';
 import { TONE_DOT } from '@/components/ui/tone';
-import { APPLICATION_STATUS_LABELS } from '@/lib/applications/constants';
-import type { ApplicationStatus } from '@/lib/applications/types';
 import { timeAgo } from '@/lib/dates';
-import type { RecentMove } from '@/lib/stats/types';
-import { STATUS_TAGS } from '@/lib/vacancies/constants';
+import type { RecentMove, RecentStatus } from '@/lib/stats/types';
+import { STATUS_LABELS, STATUS_TAGS } from '@/lib/vacancies/constants';
 
 /** What each status change reads as in the feed; its dot is its status tag's tone. */
-const VERB: Record<ApplicationStatus, string> = {
+const VERB: Record<RecentStatus, string> = {
   APPLIED: 'Applied',
   ACTION_NEEDED: 'Action needed',
   INTERVIEW: 'Interview scheduled',
   AWAITING: 'Awaiting their reply',
   OFFER: 'Offer received',
   REJECTED: 'Rejected',
+  SAVED_FOR_LATER: 'Saved for later',
+  DECLINED: 'Declined',
+  UNAVAILABLE: 'Marked unavailable',
 };
 
-/** The pipeline moves of the last 48 hours, newest first. */
+/** The status changes of the last 48 hours, newest first. */
 export function RecentActivity({ items }: { items: RecentMove[] }) {
   if (items.length === 0) {
     return (
@@ -54,7 +55,7 @@ export function RecentActivity({ items }: { items: RecentMove[] }) {
               >
                 {item.title}
               </Link>{' '}
-              · {APPLICATION_STATUS_LABELS[item.status]}
+              · {STATUS_LABELS[item.status]}
             </div>
           </div>
           <Meta as="div" className="flex-none">

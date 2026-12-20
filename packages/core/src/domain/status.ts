@@ -50,6 +50,18 @@ export const PIPELINE_STATUSES = [
 
 export type PipelineStatus = (typeof PIPELINE_STATUSES)[number];
 
+/** The statuses the dashboard's activity feed shows, in this order: the pipeline, then the
+ * user's triage moves. NEW, NOT_REVIEWED and FILTERED_OUT stay out: intake and analysis write
+ * them in large batches. */
+export const RECENT_STATUSES = [
+  ...PIPELINE_STATUSES,
+  'SAVED_FOR_LATER',
+  'DECLINED',
+  'UNAVAILABLE',
+] as const satisfies readonly VacancyStatus[];
+
+export type RecentStatus = (typeof RECENT_STATUSES)[number];
+
 /**
  * The timeout rule (ADR-0022, ADR-0031) — derived, and in this one place. REJECTED and
  * OFFER are closed; any other pipeline row whose last move is more than TIMEOUT_DAYS
