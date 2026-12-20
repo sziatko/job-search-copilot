@@ -12,6 +12,19 @@ async function addMoves(db: PrismaClient, page: Page, count: number) {
   await page.reload();
 }
 
+/** The feed's statuses as the chips and the rows name them. */
+const FEED_LABELS: Record<string, string> = {
+  APPLIED: 'Applied',
+  ACTION_NEEDED: 'Action needed',
+  INTERVIEW: 'Interview',
+  AWAITING: 'Awaiting',
+  OFFER: 'Offer',
+  REJECTED: 'Rejected',
+  SAVED_FOR_LATER: 'Saved for later',
+  DECLINED: 'Declined',
+  UNAVAILABLE: 'Unavailable',
+};
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
@@ -79,6 +92,34 @@ test('a Recent activity link opens its vacancy', async ({ page }) => {
   await link.click();
   await expect(page).toHaveURL(/\/vacancies\/\d+$/);
   await expect(page.getByRole('heading', { level: 1, name: title ?? '' })).toBeVisible();
+});
+
+test('Recent activity filters by a chip', async ({ page }) => {
+  const feed = page.getByRole('list', { name: 'Recent activity' });
+  const rows = feed.getByRole('listitem');
+  const chips = page.getByRole('group', { name: 'Filter by status' });
+  // Counted as the feed above is: a move `j` steps before its vacancy's last is `daysAgo + j` old.
+  const counts = new Map<string, number>();
+  for (const v of SEED_VACANCIES) {
+    v.moves.forEach((move, k) => {
+      if (
+        (RECENT_STATUSES as readonly string[]).includes(move.to) &&
+        v.daysAgo + (v.moves.length - 1 - k) < 2
+      ) {
+        counts.set(move.to, (counts.get(move.to) ?? 0) + 1);
+      }
+    });
+  }
+  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+  const [status, count] = [...counts.entries()].sort((a, b) => a[1] - b[1])[0];
+  const label = FEED_LABELS[status];
+
+  await chips.getByRole('button', { name: `${label}: ${count}` }).click();
+  await expect(rows).toHaveCount(count);
+  for (const row of await rows.all()) await expect(row).toContainText(`· ${label}`);
+
+  await chips.getByRole('button', { name: `All: ${total}` }).click();
+  await expect(rows).toHaveCount(total);
 });
 
 test('Recent activity scrolls inside its card past 10 rows', async ({ db, page }) => {
