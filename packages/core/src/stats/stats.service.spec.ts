@@ -268,11 +268,19 @@ describe('StatsService.get', () => {
     expect(actionNeeded).toBe(1);
   });
 
-  it('lists the six latest pipeline moves, newest first, with company and title', async () => {
+  it('lists every pipeline move of the last 48 hours, newest first, with company and title', async () => {
+    const windowStart = NOW.getTime() - 2 * DAY;
     const id = await seed(['APPLIED', 'ACTION_NEEDED', 'INTERVIEW'], { lastMoveAt: NOW });
-    for (let i = 1; i <= 4; i += 1) {
-      await seed(['APPLIED'], { lastMoveAt: new Date(NOW.getTime() - i * DAY) });
+    const inside: number[] = [];
+    // The first vacancy holds NOW, NOW − 1 min and NOW − 2 min.
+    for (let i = 3; i <= 11; i += 1) {
+      const at = NOW.getTime() - i * MINUTE;
+      await seed(['APPLIED'], { lastMoveAt: new Date(at) });
+      inside.push(at);
     }
+    await seed(['OFFER'], { lastMoveAt: new Date(windowStart) }); // exactly 48 h: in
+    await seed(['REJECTED'], { lastMoveAt: new Date(windowStart - 1) }); // 1 ms older: out
+    await seed(['SAVED_FOR_LATER'], { lastMoveAt: NOW }); // triage-like, not a pipeline move
 
     const { recent } = await stats.get(userId, NOW);
 
@@ -281,9 +289,16 @@ describe('StatsService.get', () => {
       'INTERVIEW',
       'ACTION_NEEDED',
       'APPLIED',
-      'APPLIED',
-      'APPLIED',
-      'APPLIED',
+      ...inside.map(() => 'APPLIED'),
+      'OFFER',
+    ]);
+    expect(recent).toHaveLength(13);
+    expect(recent.map((row) => row.createdAt.getTime())).toEqual([
+      NOW.getTime(),
+      NOW.getTime() - MINUTE,
+      NOW.getTime() - 2 * MINUTE,
+      ...inside,
+      windowStart,
     ]);
     expect(recent[0]).toMatchObject({
       vacancyId: id,

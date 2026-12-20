@@ -27,7 +27,7 @@ export const statsSchema = z.object({
     timedOut: z.number(),
     total: z.number(),
   }),
-  /** The latest pipeline moves, newest first. */
+  /** Every pipeline move of the last 48 hours, newest first. */
   recent: z.array(
     z.object({
       id: z.number(),

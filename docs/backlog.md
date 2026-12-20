@@ -32,7 +32,7 @@ comments can only be appended.
 
 ### Recent activity: every move, and a full table
 
-The dashboard shows the 6 latest **pipeline** moves only. Wanted: every move, wherever
+The dashboard shows the **pipeline** moves of the last 48 hours only. Wanted: every move, wherever
 it came from — the journal does not record a move's source yet — then a scrolling table
 of the latest 100 with a status filter. Overlaps the journal UI above. `StatusChange` has
 no `("createdAt" DESC, id DESC)` index (it costs on every write and walks other users' rows

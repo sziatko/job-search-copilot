@@ -18,7 +18,7 @@ export function DashboardSkeleton() {
         <SkeletonCard lines={14} />
         <SkeletonCard lines={9} />
       </SplitGrid>
-      <SkeletonCard lines={5} className="mt-4" />
+      <SkeletonCard lines={32} className="mt-4" />
     </View>
   );
 }

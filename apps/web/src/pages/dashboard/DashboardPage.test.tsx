@@ -176,6 +176,7 @@ describe('DashboardPage', () => {
     );
 
     expect(await screen.findByText('Interview scheduled — Acme')).toBeInTheDocument();
+    expect(screen.getByText('Status changes in the last 48 hours')).toBeInTheDocument();
     // The title leads to the vacancy's page.
     expect(screen.getByRole('link', { name: 'Backend Engineer' })).toHaveAttribute(
       'href',
@@ -185,6 +186,13 @@ describe('DashboardPage', () => {
     expect(within(activity).getByRole('listitem')).toHaveTextContent(
       'Backend Engineer · Interview',
     );
+  });
+
+  it('says there were no status changes in the last 48 hours', async () => {
+    renderDashboard(fakeStats({ recent: [] }), []);
+
+    expect(await screen.findByText('No status changes in the last 48 hours.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Recent activity' })).not.toBeInTheDocument();
   });
 
   it('draws skeleton tiles while it loads, the numbers after', async () => {

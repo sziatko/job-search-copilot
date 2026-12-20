@@ -18,14 +18,22 @@ const VERB: Record<ApplicationStatus, string> = {
   REJECTED: 'Rejected',
 };
 
-/** The latest pipeline moves, newest first. */
+/** The pipeline moves of the last 48 hours, newest first. */
 export function RecentActivity({ items }: { items: RecentMove[] }) {
   if (items.length === 0) {
-    return <EmptyState>No status changes yet.</EmptyState>;
+    return (
+      <div className="h-155 stacked:h-auto">
+        <EmptyState>No status changes in the last 48 hours.</EmptyState>
+      </div>
+    );
   }
 
   return (
-    <ul className="flex flex-col" aria-label="Recent activity">
+    // h-155: 10 rows of 62 px (py-3 24 + body 20 + mt-px 1 + caption 16 + border 1)
+    <ul
+      className="flex flex-col h-155 stacked:h-auto stacked:max-h-155 overflow-y-auto"
+      aria-label="Recent activity"
+    >
       {items.map((item) => (
         <li
           className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"

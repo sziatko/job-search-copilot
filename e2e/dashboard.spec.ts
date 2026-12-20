@@ -1,6 +1,16 @@
-import { SEED_VACANCIES } from '@job-search-copilot/core';
+import { PIPELINE_STATUSES, type PrismaClient, SEED_VACANCIES } from '@job-search-copilot/core';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { reached, seedCount, seedStatus } from './seed';
+
+/** Adds `count` pipeline moves, made now, to the seed's first vacancies, and reloads. */
+async function addMoves(db: PrismaClient, page: Page, count: number) {
+  const vacancies = await db.vacancy.findMany({ take: count, orderBy: { id: 'asc' } });
+  await db.statusChange.createMany({
+    data: vacancies.map((v) => ({ vacancyId: v.id, status: 'APPLIED', createdAt: new Date() })),
+  });
+  await page.reload();
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -53,11 +63,60 @@ test('a "Needs your review" link opens its vacancy', async ({ page }) => {
 
 test('a Recent activity link opens its vacancy', async ({ page }) => {
   const items = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem');
-  await expect(items).toHaveCount(6);
+  // A move `j` steps before its vacancy's last is `daysAgo + j` days old (`resetToSeed`);
+  // the api's clock runs after the seed's, so exactly 2 days is out.
+  const inside = SEED_VACANCIES.flatMap((v) =>
+    v.moves.filter(
+      (move, k) =>
+        (PIPELINE_STATUSES as readonly string[]).includes(move.to) &&
+        v.daysAgo + (v.moves.length - 1 - k) < 2,
+    ),
+  ).length;
+  await expect(items).toHaveCount(inside);
   const link = items.first().getByRole('link');
   const title = await link.textContent();
 
   await link.click();
   await expect(page).toHaveURL(/\/vacancies\/\d+$/);
   await expect(page.getByRole('heading', { level: 1, name: title ?? '' })).toBeVisible();
+});
+
+test('Recent activity scrolls inside its card past 10 rows', async ({ db, page }) => {
+  const feed = page.getByRole('list', { name: 'Recent activity' });
+  const items = feed.getByRole('listitem');
+  const heights = async () => ({
+    feed: (await feed.boundingBox())?.height,
+    page: await page.evaluate(() => document.documentElement.scrollHeight),
+  });
+  await expect(feed).toBeVisible();
+  const seeded = await heights();
+
+  await addMoves(db, page, 15);
+  await expect(feed).toBeVisible();
+  const after15 = await heights();
+  expect(after15.feed).toBe(seeded.feed);
+  expect(await feed.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+
+  const count = await items.count();
+  await items.first().getByRole('link').focus();
+  for (let i = 1; i < count; i += 1) await page.keyboard.press('Tab');
+  await expect(items.last().getByRole('link')).toBeFocused();
+  expect(await feed.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+
+  await addMoves(db, page, 5);
+  await expect(feed).toBeVisible();
+  expect((await heights()).page).toBe(after15.page);
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('Recent activity stops at 10 rows on a phone', async ({ db, page }) => {
+    const feed = page.getByRole('list', { name: 'Recent activity' });
+    await addMoves(db, page, 15);
+    await expect(feed).toBeVisible();
+
+    expect((await feed.boundingBox())?.height).toBeLessThanOrEqual(620); // h-155, 10 rows
+    expect(await feed.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  });
 });
