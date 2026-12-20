@@ -194,8 +194,12 @@
 @custom-variant compact ([data-compact] &);
 /* /applications' KPI strip (`KpiRow`): one row of chips once the page scrolls, and
    always on a narrow screen. A list page's `View` (`data-view=fill`) scopes it, so
-   the dashboard's tiles keep their grid. */
+   the dashboard's tiles keep their grid — except a row with `variant="chips"`
+   (`data-chips`), which has the look anywhere. */
 @custom-variant strip {
+  &:is([data-chips], [data-chips] *) {
+    @slot;
+  }
   [data-compact] [data-view="fill"] & {
     @slot;
   }

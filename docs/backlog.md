@@ -33,7 +33,7 @@ comments can only be appended.
 ### Recent activity: every move, and a full table
 
 The dashboard shows the pipeline moves and the triage moves (saved, declined, unavailable) of the
-last 48 hours. `NEW`, `NOT_REVIEWED` and `FILTERED_OUT` are not in it: intake and analysis write
+last 48 hours, and the card filters them by status (chips, one at a time). `NEW`, `NOT_REVIEWED` and `FILTERED_OUT` are not in it: intake and analysis write
 them in large batches. Wanted: every move, wherever
 it came from — the journal does not record a move's source yet — then a scrolling table
 of the latest 100 with a status filter. Overlaps the journal UI above. `StatusChange` has

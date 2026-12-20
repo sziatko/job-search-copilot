@@ -7,7 +7,7 @@ import { View } from '@/components/ui/View';
 import { TIMEOUT_DAYS } from '@/lib/applications/constants';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { Funnel, type FunnelStep } from './Funnel';
-import { RecentActivity } from './RecentActivity';
+import { RecentActivityCard } from './RecentActivityCard';
 import { ReviewQueue } from './ReviewQueue';
 import { useDashboard } from './useDashboard';
 
@@ -117,15 +117,7 @@ export function DashboardPage() {
         </Card>
       </SplitGrid>
 
-      <Card className="mt-4">
-        <CardHead>
-          <div>
-            <CardTitle>Recent activity</CardTitle>
-            <CardSub>Status changes in the last 48 hours</CardSub>
-          </div>
-        </CardHead>
-        <RecentActivity items={stats.recent} />
-      </Card>
+      <RecentActivityCard items={stats.recent} />
     </View>
   );
 }

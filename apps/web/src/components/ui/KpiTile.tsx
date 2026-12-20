@@ -3,11 +3,16 @@ import { Skeleton } from './Skeleton';
 import { TONE_TEXT, type Tone } from './tone';
 
 /** A row of `KpiTile`s: a grid that fits as many as the width takes (two on a narrow
- * screen) — and, on the table pages, the `strip` of chips. */
-export function KpiRow(props: HTMLAttributes<HTMLDivElement>) {
+ * screen) — and, on the table pages, the `strip` of chips. `variant="chips"` gives the
+ * chips' look on any page. */
+export function KpiRow({
+  variant,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { variant?: 'chips' }) {
   return (
     <div
       className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 narrow:grid-cols-2 strip:flex strip:gap-2 strip:overflow-x-auto"
+      data-chips={variant === 'chips' ? '' : undefined}
       {...props}
     />
   );

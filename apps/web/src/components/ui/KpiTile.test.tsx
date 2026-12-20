@@ -1,7 +1,20 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { KpiTile } from './KpiTile';
+import { KpiRow, KpiTile } from './KpiTile';
+
+describe('KpiRow', () => {
+  it('variant="chips" marks the row for the chips\' look', () => {
+    render(
+      <>
+        <KpiRow variant="chips" data-testid="chips" />
+        <KpiRow data-testid="plain" />
+      </>,
+    );
+    expect(screen.getByTestId('chips')).toHaveAttribute('data-chips');
+    expect(screen.getByTestId('plain')).not.toHaveAttribute('data-chips');
+  });
+});
 
 describe('KpiTile', () => {
   it('is inert without an onClick', () => {

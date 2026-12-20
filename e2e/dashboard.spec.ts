@@ -12,6 +12,33 @@ async function addMoves(db: PrismaClient, page: Page, count: number) {
   await page.reload();
 }
 
+/** The feed's statuses as the chips and the rows name them. */
+const FEED_LABELS: Record<(typeof RECENT_STATUSES)[number], string> = {
+  APPLIED: 'Applied',
+  ACTION_NEEDED: 'Action needed',
+  INTERVIEW: 'Interview',
+  AWAITING: 'Awaiting',
+  OFFER: 'Offer',
+  REJECTED: 'Rejected',
+  SAVED_FOR_LATER: 'Saved for later',
+  DECLINED: 'Declined',
+  UNAVAILABLE: 'Unavailable',
+};
+
+/**
+ * The statuses of the seed's moves that the feed shows. A move `j` steps before its
+ * vacancy's last is `daysAgo + j` days old (`resetToSeed`); the api's clock runs after the
+ * seed's, so exactly 2 days is out.
+ */
+function feedStatuses() {
+  return SEED_VACANCIES.flatMap((v) =>
+    v.moves.flatMap((move, k) => {
+      const status = RECENT_STATUSES.find((s) => s === move.to);
+      return status && v.daysAgo + (v.moves.length - 1 - k) < 2 ? [status] : [];
+    }),
+  );
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
@@ -63,22 +90,32 @@ test('a "Needs your review" link opens its vacancy', async ({ page }) => {
 
 test('a Recent activity link opens its vacancy', async ({ page }) => {
   const items = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem');
-  // A move `j` steps before its vacancy's last is `daysAgo + j` days old (`resetToSeed`);
-  // the api's clock runs after the seed's, so exactly 2 days is out.
-  const inside = SEED_VACANCIES.flatMap((v) =>
-    v.moves.filter(
-      (move, k) =>
-        (RECENT_STATUSES as readonly string[]).includes(move.to) &&
-        v.daysAgo + (v.moves.length - 1 - k) < 2,
-    ),
-  ).length;
-  await expect(items).toHaveCount(inside);
+  await expect(items).toHaveCount(feedStatuses().length);
   const link = items.first().getByRole('link');
   const title = await link.textContent();
 
   await link.click();
   await expect(page).toHaveURL(/\/vacancies\/\d+$/);
   await expect(page.getByRole('heading', { level: 1, name: title ?? '' })).toBeVisible();
+});
+
+test('Recent activity filters by a chip', async ({ page }) => {
+  const feed = page.getByRole('list', { name: 'Recent activity' });
+  const rows = feed.getByRole('listitem');
+  const chips = page.getByRole('group', { name: 'Filter by status' });
+  const statuses = feedStatuses();
+  const counts = new Map<(typeof RECENT_STATUSES)[number], number>();
+  for (const s of statuses) counts.set(s, (counts.get(s) ?? 0) + 1);
+  const total = statuses.length;
+  const [status, count] = [...counts.entries()].sort((a, b) => a[1] - b[1])[0];
+  const label = FEED_LABELS[status];
+
+  await chips.getByRole('button', { name: `${label}: ${count}` }).click();
+  await expect(rows).toHaveCount(count);
+  for (const row of await rows.all()) await expect(row).toContainText(`· ${label}`);
+
+  await chips.getByRole('button', { name: `All: ${total}` }).click();
+  await expect(rows).toHaveCount(total);
 });
 
 test('Recent activity scrolls inside its card past 10 rows', async ({ db, page }) => {

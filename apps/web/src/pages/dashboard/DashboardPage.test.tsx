@@ -1,10 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterContextProvider,
+  RouterProvider,
+} from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Stats } from '@/lib/stats/types';
+import type { RecentMove, Stats } from '@/lib/stats/types';
 import { routeTree } from '@/router';
 import {
   API_URL,
@@ -16,6 +22,7 @@ import {
 } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
 import { expectLoadedPage, expectSkeletonPage } from '@/test/skeleton';
+import { RecentActivityCard } from './RecentActivityCard';
 
 // The server counts (ADR-0031); what is left here is how the numbers are shown — the
 // funnel's labels and conversions, the response rate — and that the review queue is
@@ -239,9 +246,136 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('list', { name: 'Recent activity' })).not.toBeInTheDocument();
   });
 
+  it('filters Recent activity by a status chip', async () => {
+    const user = userEvent.setup();
+    const at = new Date().toISOString();
+    renderDashboard(
+      fakeStats({
+        recent: [
+          { id: 3, vacancyId: 1, status: 'DECLINED', createdAt: at, company: 'Acme', title: 'One' },
+          {
+            id: 2,
+            vacancyId: 2,
+            status: 'INTERVIEW',
+            createdAt: at,
+            company: 'Acme',
+            title: 'Two',
+          },
+          {
+            id: 1,
+            vacancyId: 3,
+            status: 'DECLINED',
+            createdAt: at,
+            company: 'Acme',
+            title: 'Three',
+          },
+        ],
+      }),
+      [],
+    );
+
+    const chips = await screen.findByRole('group', { name: 'Filter by status' });
+    expect(
+      within(chips)
+        .getAllByRole('button')
+        .map((chip) => chip.getAttribute('aria-label')),
+    ).toEqual(['All: 3', 'Interview: 1', 'Declined: 2']);
+
+    await user.click(within(chips).getByRole('button', { name: 'Declined: 2' }));
+
+    const activity = screen.getByRole('list', { name: 'Recent activity' });
+    expect(within(activity).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(chips).getByRole('button', { name: 'Declined: 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(chips).getByRole('button', { name: 'All: 3' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(within(chips).getByRole('button', { name: 'Interview: 1' })).toBeInTheDocument();
+
+    await user.click(within(chips).getByRole('button', { name: 'All: 3' }));
+    expect(within(activity).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('switches a chip from the keyboard', async () => {
+    const user = userEvent.setup();
+    renderDashboard(
+      fakeStats({
+        recent: [
+          {
+            id: 1,
+            vacancyId: 1,
+            status: 'OFFER',
+            createdAt: new Date().toISOString(),
+            company: 'Acme',
+            title: 'One',
+          },
+        ],
+      }),
+      [],
+    );
+
+    const chips = await screen.findByRole('group', { name: 'Filter by status' });
+    const offer = within(chips).getByRole('button', { name: 'Offer: 1' });
+    await user.click(within(chips).getByRole('button', { name: 'All: 1' }));
+    await user.tab();
+    expect(offer).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(offer).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('goes back to All when the chosen status leaves the feed', async () => {
+    const user = userEvent.setup();
+    const at = new Date().toISOString();
+    const declined: RecentMove = {
+      id: 2,
+      vacancyId: 2,
+      status: 'DECLINED',
+      createdAt: at,
+      company: 'Acme',
+      title: 'Two',
+    };
+    const applied: RecentMove = { ...declined, id: 1, vacancyId: 1, status: 'APPLIED' };
+    const router = createRouter({ routeTree, history: createMemoryHistory() });
+    const card = (items: RecentMove[]) => (
+      <RouterContextProvider router={router}>
+        <RecentActivityCard items={items} />
+      </RouterContextProvider>
+    );
+    const { rerender } = render(card([declined, applied]));
+
+    await user.click(screen.getByRole('button', { name: 'Declined: 1' }));
+    rerender(card([applied]));
+    expect(screen.getByRole('button', { name: 'All: 1' })).toHaveAttribute('aria-pressed', 'true');
+
+    rerender(card([declined, applied]));
+    expect(screen.getByRole('button', { name: 'All: 2' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('has no chips for an empty feed', async () => {
+    renderDashboard(fakeStats({ recent: [] }), []);
+
+    await screen.findByText('No status changes in the last 48 hours.');
+    expect(screen.queryByRole('group', { name: 'Filter by status' })).not.toBeInTheDocument();
+  });
+
   it('draws skeleton tiles while it loads, the numbers after', async () => {
+    const at = new Date().toISOString();
     const hold = holdGet('/stats');
-    mswServer.use(hold.handler, ...buildHandlers([fakeVacancy()]), statsHandler(fakeStats()));
+    mswServer.use(
+      hold.handler,
+      ...buildHandlers([fakeVacancy()]),
+      statsHandler(
+        fakeStats({
+          recent: [
+            { id: 2, vacancyId: 1, status: 'APPLIED', createdAt: at, company: 'Acme', title: 'A' },
+            { id: 1, vacancyId: 2, status: 'DECLINED', createdAt: at, company: 'Acme', title: 'B' },
+          ],
+        }),
+      ),
+    );
     renderIndex();
 
     const page = await expectSkeletonPage();
@@ -250,9 +384,11 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByRole('heading', { name: /pipeline funnel/i })).toBeInTheDocument();
     expectLoadedPage();
-    // A skeleton for each tile the page draws, so a new one is not missed. The cards'
-    // shapes are the visual tests' to compare.
-    expect(screen.getAllByTestId('kpi-tile')).toHaveLength(tiles);
+    // A skeleton for each tile the page draws, so a new one is not missed. The chips
+    // are data, not tiles. The cards' shapes are the visual tests' to compare.
+    const chips = screen.getByRole('group', { name: 'Filter by status' });
+    const loaded = screen.getAllByTestId('kpi-tile').filter((tile) => !chips.contains(tile));
+    expect(loaded).toHaveLength(tiles);
   });
 
   it('surfaces a load error instead of throwing', async () => {
