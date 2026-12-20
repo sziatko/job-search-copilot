@@ -35,7 +35,7 @@ read `git diff <reviewed sha>..HEAD`, not the whole PR. The rule itself is `deci
 `scripts/review-status.mjs`.
 
 **Where the tests run.** The full `npm test` runs locally on every step and again in `verify`. The
-full e2e and visual sets run only in CI ([ADR-0037](0037-e2e-playwright.md)).
+full e2e and visual sets run in CI ([ADR-0037](0037-e2e-playwright.md)).
 
 **`main`.** The ruleset requires `gate` and `review`, allows only a squash, and has no bypass actors.
 A code merge builds the images, passes `verify` on `main`'s own commit, and deploys unless newer

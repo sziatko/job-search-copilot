@@ -30,8 +30,9 @@ there and the api's clock starts there, so no date on a screenshot moves. Fonts 
 self-hosted (`@fontsource`), and every run's seed starts its ids at 1.
 
 It runs: locally, the spec of the area being changed, when a covered feature is edited; the
-full set and the visual tests only in CI, on every pull request that is not docs alone
-([ADR-0043](0043-one-merge-gate-by-kind-of-change.md)).
+full set and the visual tests in CI, on every pull request that is not docs alone
+([ADR-0043](0043-one-merge-gate-by-kind-of-change.md)). They can also run locally in the
+Playwright image. It is CI's image, so the screenshots come out the same.
 
 ## Why this and not the alternatives
 - **Cypress** — no multi-tab, no virtual WebAuthn authenticator; Playwright has both,
@@ -51,9 +52,9 @@ full set and the visual tests only in CI, on every pull request that is not docs
 - The seed is also the future public demo's: changing it changes the demo, and moves
   the e2e counts (they come from `e2e/seed.ts`, derived from `SEED_VACANCIES`).
 - A spec imports `test` / `expect` from `./fixtures`, never from `@playwright/test`.
-- An intended look change updates its baselines in the same PR, from a CI run
-  ([`development.md` § Testing](../development.md#testing)). The local fallback's first run
-  builds its image: minutes.
+- An intended look change updates its baselines in the same PR, from a CI run or a local
+  run in the image ([`development.md` § Testing](../development.md#testing)). A local run's
+  first start builds the image: minutes.
 
 ## What this constrains — breaks if you change it
 - The restore and `emptyVacancies` wipe the tables and `resetToSeed` deletes one user's
