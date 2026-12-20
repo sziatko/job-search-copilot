@@ -13,7 +13,7 @@ async function addMoves(db: PrismaClient, page: Page, count: number) {
 }
 
 /** The feed's statuses as the chips and the rows name them. */
-const FEED_LABELS: Record<string, string> = {
+const FEED_LABELS: Record<(typeof RECENT_STATUSES)[number], string> = {
   APPLIED: 'Applied',
   ACTION_NEEDED: 'Action needed',
   INTERVIEW: 'Interview',
@@ -26,17 +26,16 @@ const FEED_LABELS: Record<string, string> = {
 };
 
 /**
- * The seed's moves that the feed shows. A move `j` steps before its vacancy's last is
- * `daysAgo + j` days old (`resetToSeed`); the api's clock runs after the seed's, so exactly
- * 2 days is out.
+ * The statuses of the seed's moves that the feed shows. A move `j` steps before its
+ * vacancy's last is `daysAgo + j` days old (`resetToSeed`); the api's clock runs after the
+ * seed's, so exactly 2 days is out.
  */
-function feedMoves() {
+function feedStatuses() {
   return SEED_VACANCIES.flatMap((v) =>
-    v.moves.filter(
-      (move, k) =>
-        (RECENT_STATUSES as readonly string[]).includes(move.to) &&
-        v.daysAgo + (v.moves.length - 1 - k) < 2,
-    ),
+    v.moves.flatMap((move, k) => {
+      const status = RECENT_STATUSES.find((s) => s === move.to);
+      return status && v.daysAgo + (v.moves.length - 1 - k) < 2 ? [status] : [];
+    }),
   );
 }
 
@@ -91,7 +90,7 @@ test('a "Needs your review" link opens its vacancy', async ({ page }) => {
 
 test('a Recent activity link opens its vacancy', async ({ page }) => {
   const items = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem');
-  await expect(items).toHaveCount(feedMoves().length);
+  await expect(items).toHaveCount(feedStatuses().length);
   const link = items.first().getByRole('link');
   const title = await link.textContent();
 
@@ -104,10 +103,10 @@ test('Recent activity filters by a chip', async ({ page }) => {
   const feed = page.getByRole('list', { name: 'Recent activity' });
   const rows = feed.getByRole('listitem');
   const chips = page.getByRole('group', { name: 'Filter by status' });
-  const moves = feedMoves();
-  const counts = new Map<string, number>();
-  for (const move of moves) counts.set(move.to, (counts.get(move.to) ?? 0) + 1);
-  const total = moves.length;
+  const statuses = feedStatuses();
+  const counts = new Map<(typeof RECENT_STATUSES)[number], number>();
+  for (const s of statuses) counts.set(s, (counts.get(s) ?? 0) + 1);
+  const total = statuses.length;
   const [status, count] = [...counts.entries()].sort((a, b) => a[1] - b[1])[0];
   const label = FEED_LABELS[status];
 
