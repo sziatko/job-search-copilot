@@ -285,6 +285,11 @@ describe('StatsService.get', () => {
     await seed(['REJECTED'], { lastMoveAt: new Date(at(13)) });
     // Inside the window, so only the status keeps it out, not its date.
     await seed(['FILTERED_OUT'], { lastMoveAt: new Date(at(14)) });
+    // Its intake, dated inside the window: save() dates the NEW row with the real clock.
+    await prisma.statusChange.updateMany({
+      where: { vacancyId: id, status: 'NEW' },
+      data: { createdAt: new Date(at(15)) },
+    });
     // Saved, then taken back: the save is in, the move back to NOT_REVIEWED is not.
     await seed(['SAVED_FOR_LATER', 'NOT_REVIEWED'], { lastMoveAt: new Date(at(20)) });
     await seed(['OFFER'], { lastMoveAt: new Date(windowStart) }); // exactly 48 h: in
