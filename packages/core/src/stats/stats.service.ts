@@ -5,6 +5,8 @@ import {
   OPEN_PIPELINE_STATUSES,
   PIPELINE_STATUSES,
   type PipelineStatus,
+  RECENT_STATUSES,
+  type RecentStatus,
   timedOutWhere,
 } from '../domain/status';
 
@@ -44,11 +46,11 @@ export interface Stats {
     timedOut: number;
     total: number;
   };
-  /** Every pipeline move of the last 48 hours, newest first. */
+  /** Every status change to a `RECENT_STATUSES` status in the last 48 hours, newest first. */
   recent: {
     id: number;
     vacancyId: number;
-    status: PipelineStatus;
+    status: RecentStatus;
     createdAt: Date;
     company: string;
     title: string;
@@ -106,7 +108,7 @@ export class StatsService {
           await db.vacancy.count({ where: timedOutWhere(now) }),
           await db.statusChange.findMany({
             where: {
-              status: { in: [...PIPELINE_STATUSES] },
+              status: { in: [...RECENT_STATUSES] },
               createdAt: { gte: new Date(now.getTime() - RECENT_HOURS * HOUR) },
             },
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -150,7 +152,7 @@ export class StatsService {
       },
       recent: recent.map(({ vacancy, ...row }) => ({
         ...row,
-        status: row.status as PipelineStatus,
+        status: row.status as RecentStatus,
         ...vacancy,
       })),
     };

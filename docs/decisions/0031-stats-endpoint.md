@@ -29,7 +29,7 @@ funnel would shrink every time a company says no — and the paged tables
 | `interview` | with an `INTERVIEW` or `OFFER` row, ever |
 | `actionNeeded` | currently `ACTION_NEEDED` — the user's move |
 | `pipeline` | the strip: `byStatus` (current), `active`, `timedOut`, `total` |
-| `recent` | every **pipeline** `StatusChange` row of the last 48 hours (`createdAt >= now − 48 h`), with company and title |
+| `recent` | every `StatusChange` row to a pipeline status or to `SAVED_FOR_LATER`, `DECLINED` or `UNAVAILABLE` (`RECENT_STATUSES`; not `NEW`, `NOT_REVIEWED` or `FILTERED_OUT`) of the last 48 hours (`createdAt >= now − 48 h`), with company and title |
 
 The funnel is Logged → Recommended → Applied → Got a response → Interview: past
 Recommended it counts the journal. Under it, "Dropped out": not recommended

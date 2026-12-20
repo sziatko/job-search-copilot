@@ -1,11 +1,16 @@
 import 'reflect-metadata';
-import { getPrisma, TagTone, VacancyIntakeService } from '@job-search-copilot/core';
+import {
+  getPrisma,
+  RECENT_STATUSES,
+  TagTone,
+  VacancyIntakeService,
+} from '@job-search-copilot/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // The web's own schemas, imported as they are (the `@` alias in vitest.config.mts) —
 // what its api.ts files parse each response with.
 import { applicationPageSchema, applicationSortSchema } from '@/lib/applications/types';
-import { statsSchema } from '@/lib/stats/types';
+import { recentStatusSchema, statsSchema } from '@/lib/stats/types';
 import { tagListSchema, tagRefSchema, tagToneSchema } from '@/lib/tags/types';
 import { vacancyDetailSchema, vacancyPageSchema, vacancySortSchema } from '@/lib/vacancies/types';
 import {
@@ -109,6 +114,10 @@ describe('Web↔API contract (e2e)', () => {
 
   it('the web knows every tag colour the database has', () => {
     expect([...tagToneSchema.options].sort()).toEqual(Object.values(TagTone).sort());
+  });
+
+  it("the feed's statuses are core's, in its order", () => {
+    expect([...recentStatusSchema.options]).toEqual([...RECENT_STATUSES]);
   });
 
   it('GET, POST and PATCH /tags: their schemas', async () => {

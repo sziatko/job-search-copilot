@@ -268,36 +268,48 @@ describe('StatsService.get', () => {
     expect(actionNeeded).toBe(1);
   });
 
-  it('lists every pipeline move of the last 48 hours, newest first, with company and title', async () => {
+  it('lists every feed move of the last 48 hours, newest first, with company and title', async () => {
     const windowStart = NOW.getTime() - 2 * DAY;
     const id = await seed(['APPLIED', 'ACTION_NEEDED', 'INTERVIEW'], { lastMoveAt: NOW });
-    const inside: number[] = [];
     // The first vacancy holds NOW, NOW − 1 min and NOW − 2 min.
-    for (let i = 3; i <= 11; i += 1) {
-      const at = NOW.getTime() - i * MINUTE;
-      await seed(['APPLIED'], { lastMoveAt: new Date(at) });
-      inside.push(at);
+    const at = (minutes: number) => NOW.getTime() - minutes * MINUTE;
+    await seed(['SAVED_FOR_LATER'], { lastMoveAt: new Date(at(3)) });
+    await seed(['DECLINED'], { lastMoveAt: new Date(at(4)) });
+    await seed(['UNAVAILABLE'], { lastMoveAt: new Date(at(5)) });
+    const applied: number[] = [];
+    for (let i = 6; i <= 11; i += 1) {
+      await seed(['APPLIED'], { lastMoveAt: new Date(at(i)) });
+      applied.push(at(i));
     }
+    // Saved, then taken back: the save is in, the move back to NOT_REVIEWED is not.
+    await seed(['SAVED_FOR_LATER', 'NOT_REVIEWED'], { lastMoveAt: new Date(at(20)) });
     await seed(['OFFER'], { lastMoveAt: new Date(windowStart) }); // exactly 48 h: in
     await seed(['REJECTED'], { lastMoveAt: new Date(windowStart - 1) }); // 1 ms older: out
-    await seed(['SAVED_FOR_LATER'], { lastMoveAt: NOW }); // triage-like, not a pipeline move
+    // Every vacancy's analysis made a NOT_REVIEWED, and this one's a FILTERED_OUT: out.
+    await seed([], { recommendation: 'SKIP' });
 
     const { recent } = await stats.get(userId, NOW);
 
-    // Triage rows (every vacancy's first NOT_REVIEWED) are not activity.
     expect(recent.map((row) => row.status)).toEqual([
       'INTERVIEW',
       'ACTION_NEEDED',
       'APPLIED',
-      ...inside.map(() => 'APPLIED'),
+      'SAVED_FOR_LATER',
+      'DECLINED',
+      'UNAVAILABLE',
+      ...applied.map(() => 'APPLIED'),
+      'SAVED_FOR_LATER',
       'OFFER',
     ]);
-    expect(recent).toHaveLength(13);
     expect(recent.map((row) => row.createdAt.getTime())).toEqual([
       NOW.getTime(),
-      NOW.getTime() - MINUTE,
-      NOW.getTime() - 2 * MINUTE,
-      ...inside,
+      at(1),
+      at(2),
+      at(3),
+      at(4),
+      at(5),
+      ...applied,
+      at(21),
       windowStart,
     ]);
     expect(recent[0]).toMatchObject({

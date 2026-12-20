@@ -1,4 +1,4 @@
-import { PIPELINE_STATUSES, type PrismaClient, SEED_VACANCIES } from '@job-search-copilot/core';
+import { type PrismaClient, RECENT_STATUSES, SEED_VACANCIES } from '@job-search-copilot/core';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { reached, seedCount, seedStatus } from './seed';
@@ -68,7 +68,7 @@ test('a Recent activity link opens its vacancy', async ({ page }) => {
   const inside = SEED_VACANCIES.flatMap((v) =>
     v.moves.filter(
       (move, k) =>
-        (PIPELINE_STATUSES as readonly string[]).includes(move.to) &&
+        (RECENT_STATUSES as readonly string[]).includes(move.to) &&
         v.daysAgo + (v.moves.length - 1 - k) < 2,
     ),
   ).length;
