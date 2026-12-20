@@ -138,14 +138,15 @@ job runs in): font rendering differs on Windows and macOS, so a baseline from th
 would never match. Like `test:e2e`, they read core's `dist/` (the stack's `core`
 watcher, or `npm run build --workspace=@job-search-copilot/core`).
 
-When a change is meant to look different, CI takes the new baselines, on the pushed branch:
+When a change is meant to look different, take the new baselines in the Playwright image,
+locally or in CI: both give the same PNGs. Locally: `npm run test:visual:update` (its first
+run builds the image). In CI, on the pushed branch:
 
     gh workflow run e2e.yml --ref <branch> -f update_snapshots=true
     rm -r e2e/visual.spec.ts-snapshots    # the artifact holds the whole folder
     gh run download <run id> -n visual-baselines -D e2e/visual.spec.ts-snapshots
 
-Open the changed PNGs in the diff and commit them on that branch.
-`npm run test:visual:update` does the same locally, slowly. `npm run test:visual --
+Open the changed PNGs in the diff and commit them on that branch. `npm run test:visual --
 -g dashboard` narrows a run. A failed run's diffs are in `playwright-report/`
 (`npx playwright show-report`), and in CI in the `playwright-report` artifact. A new page,
 dialog or empty state gets a test there.
