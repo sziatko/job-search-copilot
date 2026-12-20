@@ -29,6 +29,7 @@ export function RecentActivity({ items }: { items: RecentMove[] }) {
   }
 
   return (
+    // h-155: 10 rows of 62 px (py-3 24 + body 20 + mt-px 1 + caption 16 + border 1)
     <ul
       className="flex flex-col h-155 stacked:h-auto stacked:max-h-155 overflow-y-auto"
       aria-label="Recent activity"
