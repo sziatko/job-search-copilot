@@ -25,6 +25,21 @@ const FEED_LABELS: Record<string, string> = {
   UNAVAILABLE: 'Unavailable',
 };
 
+/**
+ * The seed's moves that the feed shows. A move `j` steps before its vacancy's last is
+ * `daysAgo + j` days old (`resetToSeed`); the api's clock runs after the seed's, so exactly
+ * 2 days is out.
+ */
+function feedMoves() {
+  return SEED_VACANCIES.flatMap((v) =>
+    v.moves.filter(
+      (move, k) =>
+        (RECENT_STATUSES as readonly string[]).includes(move.to) &&
+        v.daysAgo + (v.moves.length - 1 - k) < 2,
+    ),
+  );
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
 });
@@ -76,16 +91,7 @@ test('a "Needs your review" link opens its vacancy', async ({ page }) => {
 
 test('a Recent activity link opens its vacancy', async ({ page }) => {
   const items = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem');
-  // A move `j` steps before its vacancy's last is `daysAgo + j` days old (`resetToSeed`);
-  // the api's clock runs after the seed's, so exactly 2 days is out.
-  const inside = SEED_VACANCIES.flatMap((v) =>
-    v.moves.filter(
-      (move, k) =>
-        (RECENT_STATUSES as readonly string[]).includes(move.to) &&
-        v.daysAgo + (v.moves.length - 1 - k) < 2,
-    ),
-  ).length;
-  await expect(items).toHaveCount(inside);
+  await expect(items).toHaveCount(feedMoves().length);
   const link = items.first().getByRole('link');
   const title = await link.textContent();
 
@@ -98,19 +104,10 @@ test('Recent activity filters by a chip', async ({ page }) => {
   const feed = page.getByRole('list', { name: 'Recent activity' });
   const rows = feed.getByRole('listitem');
   const chips = page.getByRole('group', { name: 'Filter by status' });
-  // Counted as the feed above is: a move `j` steps before its vacancy's last is `daysAgo + j` old.
+  const moves = feedMoves();
   const counts = new Map<string, number>();
-  for (const v of SEED_VACANCIES) {
-    v.moves.forEach((move, k) => {
-      if (
-        (RECENT_STATUSES as readonly string[]).includes(move.to) &&
-        v.daysAgo + (v.moves.length - 1 - k) < 2
-      ) {
-        counts.set(move.to, (counts.get(move.to) ?? 0) + 1);
-      }
-    });
-  }
-  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+  for (const move of moves) counts.set(move.to, (counts.get(move.to) ?? 0) + 1);
+  const total = moves.length;
   const [status, count] = [...counts.entries()].sort((a, b) => a[1] - b[1])[0];
   const label = FEED_LABELS[status];
 
