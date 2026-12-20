@@ -283,12 +283,12 @@ describe('StatsService.get', () => {
     }
     await seed(['AWAITING'], { lastMoveAt: new Date(at(12)) });
     await seed(['REJECTED'], { lastMoveAt: new Date(at(13)) });
+    // Inside the window, so only the status keeps it out, not its date.
+    await seed(['FILTERED_OUT'], { lastMoveAt: new Date(at(14)) });
     // Saved, then taken back: the save is in, the move back to NOT_REVIEWED is not.
     await seed(['SAVED_FOR_LATER', 'NOT_REVIEWED'], { lastMoveAt: new Date(at(20)) });
     await seed(['OFFER'], { lastMoveAt: new Date(windowStart) }); // exactly 48 h: in
     await seed(['REJECTED'], { lastMoveAt: new Date(windowStart - 1) }); // 1 ms older: out
-    // Every vacancy's analysis made a NOT_REVIEWED, and this one's a FILTERED_OUT: out.
-    await seed([], { recommendation: 'SKIP' });
 
     const { recent } = await stats.get(userId, NOW);
 
