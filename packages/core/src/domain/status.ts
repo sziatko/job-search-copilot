@@ -50,9 +50,9 @@ export const PIPELINE_STATUSES = [
 
 export type PipelineStatus = (typeof PIPELINE_STATUSES)[number];
 
-/** The statuses the dashboard's activity feed shows, in the order the feed's filter lists
- * them: the pipeline, then the user's triage moves. NEW, NOT_REVIEWED and FILTERED_OUT stay
- * out: intake and analysis write them in large batches. */
+/** The statuses the dashboard's activity feed shows, in this order: the pipeline, then the
+ * user's triage moves. NEW, NOT_REVIEWED and FILTERED_OUT stay out: intake and analysis write
+ * them in large batches. */
 export const RECENT_STATUSES = [
   ...PIPELINE_STATUSES,
   'SAVED_FOR_LATER',
