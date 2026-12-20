@@ -281,6 +281,8 @@ describe('StatsService.get', () => {
       await seed(['APPLIED'], { lastMoveAt: new Date(at(i)) });
       applied.push(at(i));
     }
+    await seed(['AWAITING'], { lastMoveAt: new Date(at(12)) });
+    await seed(['REJECTED'], { lastMoveAt: new Date(at(13)) });
     // Saved, then taken back: the save is in, the move back to NOT_REVIEWED is not.
     await seed(['SAVED_FOR_LATER', 'NOT_REVIEWED'], { lastMoveAt: new Date(at(20)) });
     await seed(['OFFER'], { lastMoveAt: new Date(windowStart) }); // exactly 48 h: in
@@ -298,6 +300,8 @@ describe('StatsService.get', () => {
       'DECLINED',
       'UNAVAILABLE',
       ...applied.map(() => 'APPLIED'),
+      'AWAITING',
+      'REJECTED',
       'SAVED_FOR_LATER',
       'OFFER',
     ]);
@@ -309,6 +313,8 @@ describe('StatsService.get', () => {
       at(4),
       at(5),
       ...applied,
+      at(12),
+      at(13),
       at(21),
       windowStart,
     ]);
