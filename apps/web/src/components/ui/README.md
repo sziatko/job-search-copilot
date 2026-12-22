@@ -16,7 +16,8 @@ each with a one-line doc comment saying what it is for.
   same property do not override each other by order in the string — whichever the
   stylesheet emits later wins — so a `className` that restyles a primitive is a bug
   waiting for a reordering.
-- **A page's body is a `View`** (`fill` on a list page), under the shell's topbar.
+- **A page's body is a `View`** (`fill` on a list page), under the shell's topbar. It is
+  the page's `<main>`, so a page has one.
 - **A `Textarea` in a form sends it on Enter**, Shift+Enter breaks the line: the form's
   `onSubmit` is the one place for the work and its guards, never a key handler.
 - **A link that looks like a button** takes `buttonClass(variant)` (`Button.tsx`).

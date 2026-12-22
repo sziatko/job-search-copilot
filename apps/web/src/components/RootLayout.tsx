@@ -19,7 +19,7 @@ export function RootLayout() {
   const [override, setOverride] = useState<{ path: string; value: boolean } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const mainRef = useRef<HTMLDivElement>(null);
+  const columnRef = useRef<HTMLDivElement>(null);
 
   const collapsed = override?.path === pathname ? override.value : (meta.rail ?? false);
 
@@ -29,7 +29,7 @@ export function RootLayout() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the trigger for the reset, not a value the body reads
   useEffect(() => {
     window.scrollTo(0, 0);
-    mainRef.current?.removeAttribute('data-compact');
+    columnRef.current?.removeAttribute('data-compact');
   }, [pathname]);
 
   // The header goes compact once anything scrolls — the window or a table's own
@@ -38,14 +38,14 @@ export function RootLayout() {
   // shrink moves the scroll, and one threshold would make it jitter.
   useEffect(() => {
     const onScroll = (event: Event) => {
-      const main = mainRef.current;
-      if (!main) return;
+      const column = columnRef.current;
+      if (!column) return;
       const top =
         event.target instanceof Element
           ? event.target.scrollTop
           : (document.scrollingElement?.scrollTop ?? 0);
-      if (top > 24) main.setAttribute('data-compact', '');
-      else if (top <= 0) main.removeAttribute('data-compact');
+      if (top > 24) column.setAttribute('data-compact', '');
+      else if (top <= 0) column.removeAttribute('data-compact');
     };
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     return () => document.removeEventListener('scroll', onScroll, { capture: true });
@@ -53,7 +53,7 @@ export function RootLayout() {
 
   return (
     // min-h-dvh, not min-h-screen: on a phone 100vh is the height with the URL bar
-    // hidden, so a shell of 100vh around a main of 100dvh left the window a bar's
+    // hidden, so a shell of 100vh around a column of 100dvh left the window a bar's
     // height (~50–100px) to scroll: a second scroll after the list's own, and an
     // empty band under the page.
     <div className="flex min-h-dvh" data-rail={collapsed || undefined}>
@@ -73,7 +73,7 @@ export function RootLayout() {
         onCloseMobile={() => setMobileOpen(false)}
       />
       <div
-        ref={mainRef}
+        ref={columnRef}
         // A list page's View fills the window: dvh, as a phone's collapsing URL bar would
         // otherwise leave the page a bar's height to scroll.
         className="ml-sidebar flex min-w-0 flex-1 flex-col transition-[margin-left] has-[>[data-view=fill]]:h-dvh rail:ml-rail narrow:ml-0"
