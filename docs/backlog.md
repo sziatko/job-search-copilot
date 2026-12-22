@@ -154,6 +154,15 @@ from the top bar it could follow the current route, or drop to "all" off those p
 
 ## Improvements and fixes
 
+### The dashboard's skeleton does not match its content
+
+While `/stats` loads, `DashboardSkeleton` does not look like the loaded page. On a wide screen the
+placeholder of the funnel and Needs your review row is much shorter than the loaded row (about 330
+against 700 px on an older build). So everything below it, Recent activity too, moves down when the
+data comes. Seen by hand on `main`. The fix: each placeholder takes the shape and height of its loaded
+card, on wide and narrow screens. To check it: Chrome's Layout Shift Regions, or a test that compares
+the cards' boxes before and after the data.
+
 ### A Dependabot security update that fails on the submodule
 
 A security update of `minimatch` failed with `Cloning of submodule failed` for the private `.claude`
@@ -335,3 +344,10 @@ two ways.
 
 `GET /vacancies` takes `limit` up to 100, `GET /applications` up to 500 (their DTOs, and
 MCP's `pagination` the same), with different defaults in core.
+
+### An accessibility audit of the web app
+
+The page's body has been the `<main>` landmark since `View` became one; nothing has checked the
+rest. Audit it: landmarks, headings, names of icon buttons, focus order, contrast in both themes.
+An automatic check in e2e (axe) may find most of it; try it on one page first, and keep the fixes
+and the new check as separate changes.
