@@ -3,20 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { View } from './View';
 
 describe('View', () => {
-  it('is a region when named, and marks a list page for the shell to fill', () => {
-    const { rerender } = render(<View aria-label="Vacancies page">body</View>);
-    const page = screen.getByRole('region', { name: 'Vacancies page' });
+  it('is the main landmark, and marks a list page for the shell to fill', () => {
+    const { rerender } = render(<View>body</View>);
+    const page = screen.getByRole('main');
     expect(page).toHaveTextContent('body');
     expect(page).not.toHaveAttribute('data-view');
 
-    rerender(
-      <View fill aria-label="Vacancies page">
-        body
-      </View>,
-    );
-    expect(screen.getByRole('region', { name: 'Vacancies page' })).toHaveAttribute(
-      'data-view',
-      'fill',
-    );
+    rerender(<View fill>body</View>);
+    expect(screen.getByRole('main')).toHaveAttribute('data-view', 'fill');
   });
 });

@@ -142,7 +142,7 @@ describe('router', () => {
     mswServer.use(...buildHandlers([]));
     const { container } = renderAt('/vacancies');
     await screen.findByRole('heading', { level: 1, name: 'Analyzed vacancies' });
-    // The shell's main column carries the state; `data-compact` is the CSS hook.
+    // The shell's column carries the state; `data-compact` is the CSS hook.
     const compact = () => container.querySelector('[data-compact]');
     // Any scroll box, not only the window: scroll does not bubble, the shell
     // listens in the capture phase.
@@ -160,5 +160,36 @@ describe('router', () => {
     scrollTo(0);
     expect(compact()).toBeNull();
     box.remove();
+  });
+
+  it.each([
+    { path: '/', heading: 'Dashboard', text: 'Pipeline funnel' },
+    { path: '/vacancies', heading: 'Analyzed vacancies', text: 'Acme' },
+    // The page's own h1, inside main: the top bar has a second one.
+    { path: '/vacancies/1', heading: 'Data Engineer', text: 'Acme' },
+  ])(
+    'has one main landmark on $path, and the top bar as banner outside it',
+    async ({ path, heading, text }) => {
+      mswServer.use(
+        ...buildHandlers([fakeVacancy({ id: 1, company: 'Acme', title: 'Data Engineer' })]),
+        statsHandler(),
+      );
+      renderAt(path);
+      await screen.findByRole('heading', { level: 1, name: heading });
+      // The loading skeleton is a View too: wait for the page's own content.
+      const content = await screen.findAllByText(text);
+
+      const mains = screen.getAllByRole('main');
+      expect(mains).toHaveLength(1);
+      const main = mains[0] as HTMLElement;
+      for (const node of content) expect(main).toContainElement(node);
+      expect(main).not.toContainElement(screen.getByRole('banner'));
+    },
+  );
+
+  it('keeps one main landmark on /login', async () => {
+    renderAt('/login');
+    await screen.findByRole('heading', { name: /sign in/i });
+    expect(screen.getAllByRole('main')).toHaveLength(1);
   });
 });
