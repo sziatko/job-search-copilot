@@ -1,3 +1,5 @@
+import type { VacancyStatus } from '@/lib/vacancies/types';
+
 /**
  * Per-route chrome metadata, read by RootLayout via `useMatches().at(-1)`.
  *
@@ -8,10 +10,14 @@
  * `rail`: table-heavy views start with the sidebar collapsed to an icon rail so the
  * tables get the width, while the dashboard keeps it open. A manual toggle overrides
  * it until the next navigation.
+ *
+ * `searchContext`: the statuses the top bar's search can be limited to on this page (its
+ * `STATUS_CONTEXT`), or null where the page has no context.
  */
 export interface RouteMeta {
   title: string;
   rail: boolean;
+  searchContext: readonly VacancyStatus[] | null;
 }
 
 declare module '@tanstack/react-router' {

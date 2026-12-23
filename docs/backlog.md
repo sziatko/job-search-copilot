@@ -144,14 +144,6 @@ or Resend.
 npm workspaces is enough for four packages. Wanted for learning, in its own phase; would
 also answer [`core` dev-loop friction](#core-dev-loop-friction) below.
 
-### Search from the top bar, on every page
-
-The Search button sits in the toolbar of three pages (Inbox, Vacancies, Applications), and
-each opens the same `SearchModal`. It is its own modal, so it belongs in the top bar once,
-reachable from any page, the dashboard too; maybe named "Find" or "Quick search". Open:
-the modal's Context scope (`context`, the page's statuses) needs a page that has one;
-from the top bar it could follow the current route, or drop to "all" off those pages.
-
 ## Improvements and fixes
 
 ### The dashboard's skeleton does not match its content

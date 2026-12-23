@@ -1,16 +1,13 @@
 import { useState } from 'react';
 import { FilterBar } from '@/components/filters/FilterBar';
-import { Button } from '@/components/ui/Button';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
 import { TableOrState } from '@/components/ui/TableOrState';
 import { View } from '@/components/ui/View';
 import { AddTagModal } from '@/components/vacancies/AddTagModal';
 import { ApplyDialog } from '@/components/vacancies/ApplyDialog';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
-import { SearchModal } from '@/components/vacancies/SearchModal';
 import { type ApplicationListItem, applicationSortSchema } from '@/lib/applications/types';
 import { filterChips } from '@/lib/filters';
-import { STATUS_CONTEXT } from '@/lib/vacancies/types';
 import { ApplicationsKpis } from './components/ApplicationsKpis';
 import { ApplicationsTable } from './components/ApplicationsTable';
 import { APPLICATION_FILTERS, useApplications } from './useApplications';
@@ -39,7 +36,6 @@ export function ApplicationsPage() {
     company: string;
     vacancyId: number;
   } | null>(null);
-  const [searching, setSearching] = useState(false);
 
   const emptyLine =
     filterChips(filters, APPLICATION_FILTERS).length > 0
@@ -59,10 +55,9 @@ export function ApplicationsPage() {
       <ListFrame
         toolbar={
           <>
-            {!loadError && !loading && <ListCount shown={visibleItems.length} total={total} />}
-            <Button className="ml-auto" onClick={() => setSearching(true)}>
-              Search
-            </Button>
+            <div className="mr-auto">
+              {!loadError && !loading && <ListCount shown={visibleItems.length} total={total} />}
+            </div>
             <FilterBar
               set={APPLICATION_FILTERS}
               filters={filters}
@@ -99,13 +94,6 @@ export function ApplicationsPage() {
           company={companyHistory.company}
           currentId={companyHistory.vacancyId}
           onClose={() => setCompanyHistory(null)}
-        />
-      )}
-
-      {searching && (
-        <SearchModal
-          context={STATUS_CONTEXT.applications.options}
-          onClose={() => setSearching(false)}
         />
       )}
 

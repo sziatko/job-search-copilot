@@ -98,7 +98,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('search dialog', async ({ page }) => {
       await open(page, '/vacancies');
-      await page.getByRole('button', { name: 'Search', exact: true }).click();
+      await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
       await page
         .getByRole('dialog')
         .getByRole('searchbox', { name: 'Search company, role or #id' })

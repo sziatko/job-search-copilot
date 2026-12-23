@@ -1,10 +1,23 @@
 import { SEED_VACANCIES } from '@job-search-copilot/core';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { seedStatus } from './seed';
 
 const title = (page: Page) => page.getByRole('banner').getByRole('heading', { level: 1 });
 const sidebar = (page: Page) => page.getByRole('complementary');
+const topbar = (page: Page) => page.getByRole('banner');
+const searchButton = (page: Page) =>
+  topbar(page).getByRole('button', { name: 'Search', exact: true });
+const signOutButton = (page: Page) => topbar(page).getByRole('button', { name: 'Sign out' });
+const themeButton = (page: Page) => topbar(page).getByRole('button', { name: /theme/i });
+
+/** The box of a top bar button: 30 × 30 as an icon button, wider with its word. An `sr-only`
+ * word still counts as visible to Playwright, so the box is the check. */
+async function boxOf(button: Locator) {
+  const box = await button.boundingBox();
+  if (!box) throw new Error('a top bar button is not on screen');
+  return box;
+}
 
 test('each sidebar link opens its page', async ({ page }) => {
   await page.goto('/');
@@ -92,6 +105,27 @@ test.describe('at 390px', () => {
     await expect(sidebar(page)).not.toBeInViewport();
   });
 
+  test('the top bar is one row of icon buttons, and the search dialog fits the window', async ({
+    page,
+  }) => {
+    await page.goto('/applications');
+    const buttons = [searchButton(page), themeButton(page), signOutButton(page)];
+    for (const button of buttons) await expect(button).toBeInViewport({ ratio: 1 });
+    const middles: number[] = [];
+    for (const button of [...buttons, title(page)]) {
+      const box = await boxOf(button);
+      middles.push(box.y + box.height / 2);
+    }
+    expect(Math.max(...middles) - Math.min(...middles), String(middles)).toBeLessThan(8);
+    for (const button of [searchButton(page), signOutButton(page)]) {
+      const { width, height } = await boxOf(button);
+      expect([width, height]).toEqual([30, 30]);
+    }
+
+    await searchButton(page).click();
+    await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
+  });
+
   test('every page title fits on one line', async ({ page }) => {
     for (const path of ['/', '/vacancies', '/applications', '/inbox', '/profile', '/settings']) {
       await page.goto(path);
@@ -106,7 +140,7 @@ test.describe('at 390px', () => {
   });
 });
 
-test('the search modal: a term, All / Context, Hide Filtered out, open details', async ({
+test('the search modal: a term, Search in context, Hide Filtered out, open details', async ({
   page,
   db,
 }) => {
@@ -117,7 +151,7 @@ test('the search modal: a term, All / Context, Hide Filtered out, open details',
   const counted = (n: number) => `${n} vacancies, newest first`;
 
   await page.goto('/vacancies');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await searchButton(page).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Type a company, role or #id.')).toBeVisible();
 
@@ -129,13 +163,13 @@ test('the search modal: a term, All / Context, Hide Filtered out, open details',
   await dialog.getByLabel('Hide Filtered out').uncheck();
   await expect(dialog.getByText(counted(ofCompany.length))).toBeVisible();
 
-  await dialog.getByLabel('Context', { exact: true }).check();
+  await dialog.getByLabel('Search in context').check();
   await expect(dialog.getByLabel('Hide Filtered out')).toBeDisabled();
   await expect(
     dialog.getByText(counted(ofCompany.filter((s) => context.includes(s)).length)),
   ).toBeVisible();
 
-  await dialog.getByLabel('All', { exact: true }).check();
+  await dialog.getByLabel('Search in context').uncheck();
   await expect(dialog.getByText(counted(ofCompany.length))).toBeVisible();
 
   // Details opens a new tab: the modal stays.
@@ -154,9 +188,21 @@ test('the search modal: a term, All / Context, Hide Filtered out, open details',
   await expect(dialog).toBeVisible();
 });
 
+test('at a desktop width the top bar buttons show their words, and the dialog fits', async ({
+  page,
+}) => {
+  await page.goto('/');
+  for (const button of [searchButton(page), signOutButton(page)]) {
+    expect((await boxOf(button)).width).toBeGreaterThan(30);
+  }
+  await searchButton(page).click();
+  await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('dialog').getByLabel('Search in context')).toHaveCount(0);
+});
+
 test('Sign out lands on /login, and a guarded route then sends there too', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOutButton(page).click();
   await expect(page).toHaveURL(/\/login$/);
 
   await page.goto('/vacancies');
@@ -165,7 +211,7 @@ test('Sign out lands on /login, and a guarded route then sends there too', async
 
 test('a 401 mid-session lands on /login', async ({ page, db }) => {
   await page.goto('/vacancies');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await searchButton(page).click();
 
   await db.session.deleteMany(); // the session ends under the open page
   // A request, not a navigation: the router guard checks only on navigation.

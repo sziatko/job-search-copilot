@@ -1,4 +1,5 @@
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]';
@@ -17,7 +18,9 @@ function tabStops(dialog: HTMLElement): HTMLElement[] {
 }
 
 /** A modal dialog with a focus trap, Escape and a backdrop that close it (ADR-0013);
- * its content is built from the `Dialog` parts. */
+ * its content is built from the `Dialog` parts. It renders into `document.body`: a parent
+ * with a `backdrop-filter` or a `transform` (the sticky top bar) would otherwise be the box
+ * a `fixed` child is placed in, and its stacking would hold the modal under the page. */
 export function Modal({
   onClose,
   labelledBy,
@@ -86,7 +89,7 @@ export function Modal({
     };
   }, []);
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* A real <button> so the click-to-close backdrop carries keyboard semantics for
           free; kept out of the tab order (Esc and the explicit buttons close it). */}
@@ -107,6 +110,7 @@ export function Modal({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

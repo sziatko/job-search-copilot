@@ -69,31 +69,38 @@ const consentRoute = createRoute({
 const DASHBOARD_META: RouteMeta = {
   title: 'Dashboard',
   rail: false,
+  searchContext: null,
 };
 const VACANCIES_META: RouteMeta = {
   title: 'Analyzed vacancies',
   rail: true,
+  searchContext: STATUS_CONTEXT.vacancies.options,
 };
 const APPLICATIONS_META: RouteMeta = {
   title: 'Application tracker',
   rail: true,
+  searchContext: STATUS_CONTEXT.applications.options,
 };
 const INBOX_META: RouteMeta = {
   title: 'Inbox',
   rail: true,
+  searchContext: STATUS_CONTEXT.inbox.options,
 };
 const VACANCY_META: RouteMeta = {
   title: 'Vacancy details',
   rail: false,
+  searchContext: null,
 };
 const PROFILE_META: RouteMeta = {
   title: 'Profile & forms',
   rail: false,
+  searchContext: null,
 };
 
 const SETTINGS_META: RouteMeta = {
   title: 'Settings',
   rail: false,
+  searchContext: null,
 };
 
 const indexRoute = createRoute({

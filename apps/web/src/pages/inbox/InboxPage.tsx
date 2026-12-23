@@ -2,14 +2,12 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { z } from 'zod';
 import { FilterBar } from '@/components/filters/FilterBar';
-import { Button } from '@/components/ui/Button';
 import { ListCount, ListFrame } from '@/components/ui/ListFrame';
 import type { TableSort } from '@/components/ui/Table';
 import { TableOrState } from '@/components/ui/TableOrState';
 import { Tabs } from '@/components/ui/Tabs';
 import { View } from '@/components/ui/View';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
-import { SearchModal } from '@/components/vacancies/SearchModal';
 import { VacancyRowDialogs } from '@/components/vacancies/VacancyRowDialogs';
 import { VacancyTable } from '@/components/vacancies/VacancyTable';
 import {
@@ -137,7 +135,6 @@ export function InboxPage() {
     company: string;
     vacancyId: number;
   } | null>(null);
-  const [searching, setSearching] = useState(false);
 
   return (
     <View fill>
@@ -162,9 +159,6 @@ export function InboxPage() {
             </div>
             <div className="ml-auto flex items-center gap-2 narrow:flex-1">
               {!loadError && !loading && <ListCount shown={items.length} total={total} />}
-              <Button className="narrow:ml-auto" onClick={() => setSearching(true)}>
-                Search
-              </Button>
             </div>
             <FilterBar
               set={filterSet}
@@ -206,10 +200,6 @@ export function InboxPage() {
       )}
 
       <VacancyRowDialogs rows={rows} />
-
-      {searching && (
-        <SearchModal context={STATUS_CONTEXT.inbox.options} onClose={() => setSearching(false)} />
-      )}
     </View>
   );
 }

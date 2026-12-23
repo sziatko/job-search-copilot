@@ -52,6 +52,17 @@ function Openable() {
 }
 
 describe('Modal', () => {
+  it('renders in document.body, outside the element that renders it', () => {
+    render(
+      <div data-testid="wrapper">
+        <Modal onClose={() => {}}>content</Modal>
+      </div>,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(document.body).toContainElement(dialog);
+    expect(screen.getByTestId('wrapper')).not.toContainElement(dialog);
+  });
+
   it('keeps focus on the field across a parent re-render', async () => {
     const user = userEvent.setup();
     render(<Host />);

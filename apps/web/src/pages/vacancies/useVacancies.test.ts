@@ -390,7 +390,9 @@ describe('VacanciesPage / useVacancies', () => {
       );
       renderVacancies();
       const user = userEvent.setup();
-      await user.click(await screen.findByRole('button', { name: 'Search' }));
+      await user.click(
+        within(await screen.findByRole('banner')).getByRole('button', { name: 'Search' }),
+      );
       const dialog = within(await screen.findByRole('dialog', { name: 'Search vacancies' }));
 
       await user.type(dialog.getByRole('searchbox'), 'acme');
