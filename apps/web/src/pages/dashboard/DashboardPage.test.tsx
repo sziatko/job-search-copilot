@@ -250,6 +250,13 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('list', { name: 'Recent activity' })).not.toBeInTheDocument();
   });
 
+  it('says everything is triaged when the review queue is empty', async () => {
+    renderDashboard(fakeStats(), []);
+
+    expect(await screen.findByText('Everything is triaged. Nice.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Needs your review' })).not.toBeInTheDocument();
+  });
+
   it('filters Recent activity by a status chip', async () => {
     const user = userEvent.setup();
     const at = new Date().toISOString();

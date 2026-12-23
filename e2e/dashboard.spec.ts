@@ -1,5 +1,5 @@
 import { type PrismaClient, RECENT_STATUSES, SEED_VACANCIES } from '@job-search-copilot/core';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { reached, seedCount, seedStatus } from './seed';
 
@@ -223,6 +223,27 @@ test('Recent activity filters by a chip', async ({ page }) => {
   await expect(rows).toHaveCount(total);
 });
 
+/** The step from one row's top to the next row's top, for each neighbouring pair. */
+async function rowSteps(rows: Locator): Promise<number[]> {
+  const tops: number[] = [];
+  for (const row of await rows.all()) {
+    const box = await row.boundingBox();
+    if (!box) throw new Error('A row has no box');
+    tops.push(box.y);
+  }
+  return tops.slice(1).map((top, i) => top - tops[i]);
+}
+
+test('Recent activity rows are 62 px apart', async ({ db, page }) => {
+  const rows = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem');
+  await addMoves(db, page, 12);
+  await expect(rows.nth(10)).toBeAttached();
+
+  const steps = await rowSteps(rows);
+  expect(steps.length).toBeGreaterThanOrEqual(10);
+  expect(new Set(steps)).toEqual(new Set([62]));
+});
+
 test('Recent activity scrolls inside its card past 10 rows', async ({ db, page }) => {
   const feed = page.getByRole('list', { name: 'Recent activity' });
   const items = feed.getByRole('listitem');
@@ -275,9 +296,9 @@ test.describe('on a phone', () => {
       expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
       expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
     }
-    for (const row of await rows.all()) {
-      expect((await row.boundingBox())?.height).toBeLessThanOrEqual(62);
-    }
+    const steps = await rowSteps(rows);
+    expect(steps.length).toBeGreaterThan(0);
+    expect(new Set(steps)).toEqual(new Set([62]));
   });
 
   test('on a phone the time moves into the caption', async ({ page }) => {
