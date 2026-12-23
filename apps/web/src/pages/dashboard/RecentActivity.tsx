@@ -1,23 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LinkRow, rowLinkClass } from '@/components/ui/LinkRow';
 import { Meta } from '@/components/ui/Meta';
-import { TONE_DOT } from '@/components/ui/tone';
+import { StatusTag } from '@/components/vacancies/StatusTag';
 import { timeAgo } from '@/lib/dates';
-import type { RecentMove, RecentStatus } from '@/lib/stats/types';
-import { STATUS_LABELS, STATUS_TAGS } from '@/lib/vacancies/constants';
-
-/** What each status change reads as in the feed; its dot is its status tag's tone. */
-const VERB: Record<RecentStatus, string> = {
-  APPLIED: 'Applied',
-  ACTION_NEEDED: 'Action needed',
-  INTERVIEW: 'Interview scheduled',
-  AWAITING: 'Awaiting their reply',
-  OFFER: 'Offer received',
-  REJECTED: 'Rejected',
-  SAVED_FOR_LATER: 'Saved for later',
-  DECLINED: 'Declined',
-  UNAVAILABLE: 'Marked unavailable',
-};
+import type { RecentMove } from '@/lib/stats/types';
 
 /** The status changes of the last 48 hours, newest first. */
 export function RecentActivity({ items }: { items: RecentMove[] }) {
@@ -32,36 +19,34 @@ export function RecentActivity({ items }: { items: RecentMove[] }) {
   return (
     // h-155: 10 rows of 62 px (py-3 24 + body 20 + mt-px 1 + caption 16 + border 1)
     <ul
-      className="flex flex-col h-155 stacked:h-auto stacked:max-h-155 overflow-y-auto"
+      className="flex flex-col h-155 stacked:h-auto stacked:max-h-155 overflow-y-auto rounded-b-xl"
       aria-label="Recent activity"
     >
       {items.map((item) => (
-        <li
-          className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
-          key={item.id}
-        >
-          <div
-            className={`size-2 flex-none rounded-full ${TONE_DOT[STATUS_TAGS[item.status].tone]}`}
-          />
+        <LinkRow key={item.id}>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-body font-bold">
-              {VERB[item.status]} — {item.company}
-            </div>
-            <div className="mt-px text-caption text-ink-muted">
-              <Link
-                to="/vacancies/$id"
-                params={{ id: String(item.vacancyId) }}
-                className="text-ink no-underline hover:text-accent-ink hover:underline"
-              >
-                {item.title}
-              </Link>{' '}
-              · {STATUS_LABELS[item.status]}
+            <Link
+              to="/vacancies/$id"
+              params={{ id: String(item.vacancyId) }}
+              className={rowLinkClass}
+            >
+              {item.title}
+            </Link>
+            {/* On a phone the time shows only here: a long company is cut, never the time. */}
+            <div className="mt-px flex text-caption text-ink-muted">
+              <span className="min-w-0 truncate">
+                {item.company} <span className="text-ink-faint">#{item.vacancyId}</span>
+              </span>
+              <span className="hidden flex-none whitespace-pre narrow:inline">{` · ${timeAgo(item.createdAt)}`}</span>
             </div>
           </div>
-          <Meta as="div" className="flex-none">
+          <div className="w-28 flex-none">
+            <StatusTag status={item.status} />
+          </div>
+          <Meta as="div" className="w-24 flex-none text-right narrow:hidden">
             {timeAgo(item.createdAt)}
           </Meta>
-        </li>
+        </LinkRow>
       ))}
     </ul>
   );

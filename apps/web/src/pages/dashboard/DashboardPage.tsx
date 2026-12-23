@@ -111,7 +111,7 @@ export function DashboardPage() {
               list out of that height, so the funnel card alone sets it, and the list
               fills what is left under its heading and scrolls. Stacked, the card is a
               row of its own and sizes to its list again. */}
-          <div className="min-h-0 flex-1 overflow-y-auto contain-size stacked:contain-none">
+          <div className="min-h-0 flex-1 overflow-y-auto rounded-b-xl contain-size stacked:contain-none">
             <ReviewQueue items={reviewQueue} />
           </div>
         </Card>
