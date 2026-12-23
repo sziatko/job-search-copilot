@@ -32,9 +32,12 @@ export function RecentActivity({ items }: { items: RecentMove[] }) {
             >
               {item.title}
             </Link>
-            <div className="mt-px truncate text-caption text-ink-muted">
-              {item.company} <span className="text-ink-faint">#{item.vacancyId}</span>
-              <span className="hidden narrow:inline"> · {timeAgo(item.createdAt)}</span>
+            {/* On a phone the time shows only here: a long company is cut, never the time. */}
+            <div className="mt-px flex text-caption text-ink-muted">
+              <span className="min-w-0 truncate">
+                {item.company} <span className="text-ink-faint">#{item.vacancyId}</span>
+              </span>
+              <span className="hidden flex-none whitespace-pre narrow:inline">{` · ${timeAgo(item.createdAt)}`}</span>
             </div>
           </div>
           <div className="w-28 flex-none">

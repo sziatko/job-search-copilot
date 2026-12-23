@@ -9,7 +9,7 @@ export const rowLinkClass =
  * with a hover background, a focus ring inside the row and a `›` at the end. */
 export function LinkRow({ children }: { children: ReactNode }) {
   return (
-    <li className="relative flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 hover:bg-surface-alt has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent-soft-border">
+    <li className="relative flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 hover:bg-surface-alt has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent">
       {children}
       <span aria-hidden="true" className="flex-none text-ink-faint">
         ›

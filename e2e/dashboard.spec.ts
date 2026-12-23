@@ -190,14 +190,23 @@ for (const card of ['Recent activity', 'Needs your review']) {
 
     const style = await scrollBox.evaluate((el) => {
       const s = getComputedStyle(el);
+      // The card: the nearest box above that rounds its corners.
+      let card = el.parentElement;
+      while (card && getComputedStyle(card).borderBottomLeftRadius === '0px') {
+        card = card.parentElement;
+      }
+      if (!card) throw new Error('no rounded box above the list');
+      const cardStyle = getComputedStyle(card);
       return {
         left: s.borderBottomLeftRadius,
         right: s.borderBottomRightRadius,
+        card: cardStyle.borderBottomLeftRadius,
         overflowY: s.overflowY,
       };
     });
-    expect(parseFloat(style.left)).toBeGreaterThan(0);
-    expect(parseFloat(style.right)).toBeGreaterThan(0);
+    expect(parseFloat(style.card)).toBeGreaterThan(0);
+    expect(style.left).toBe(style.card);
+    expect(style.right).toBe(style.card);
     expect(style.overflowY).not.toBe('visible');
   });
 }
@@ -299,6 +308,24 @@ test.describe('on a phone', () => {
     const steps = await rowSteps(rows);
     expect(steps.length).toBeGreaterThan(0);
     expect(new Set(steps)).toEqual(new Set([62]));
+  });
+
+  test('a long company name never hides the time on a phone', async ({ db, page }) => {
+    const [vacancy] = await db.vacancy.findMany({ take: 1, orderBy: { id: 'asc' } });
+    await db.vacancy.update({
+      where: { id: vacancy.id },
+      data: { company: 'Northwind Logistics Solutions International Group' },
+    });
+    await addMoves(db, page, 1); // that vacancy's move is the newest: the first row
+    const first = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem').first();
+    const time = first.getByText(/^\s*· /);
+    const caption = time.locator('..');
+
+    const [timeBox, captionBox] = [await time.boundingBox(), await caption.boundingBox()];
+    expect(timeBox && captionBox).toBeTruthy();
+    if (!timeBox || !captionBox) return;
+    expect(timeBox.width).toBeGreaterThan(0);
+    expect(timeBox.x + timeBox.width).toBeLessThanOrEqual(captionBox.x + captionBox.width + 0.5);
   });
 
   test('on a phone the time moves into the caption', async ({ page }) => {
