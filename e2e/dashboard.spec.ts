@@ -175,6 +175,33 @@ test('a row shows the focus ring on Tab', async ({ page }) => {
   await expect(row).toHaveCSS('outline-offset', '-2px');
 });
 
+for (const card of ['Recent activity', 'Needs your review']) {
+  test(`the last "${card}" row shows a hover background inside the card's rounded corners`, async ({
+    page,
+  }) => {
+    const list = page.getByRole('list', { name: card });
+    const last = list.getByRole('listitem').last();
+    const scrollBox = card === 'Recent activity' ? list : list.locator('..');
+    await last.scrollIntoViewIfNeeded();
+    const before = await last.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    await last.hover();
+    await expect(last).not.toHaveCSS('background-color', before);
+
+    const style = await scrollBox.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return {
+        left: s.borderBottomLeftRadius,
+        right: s.borderBottomRightRadius,
+        overflowY: s.overflowY,
+      };
+    });
+    expect(parseFloat(style.left)).toBeGreaterThan(0);
+    expect(parseFloat(style.right)).toBeGreaterThan(0);
+    expect(style.overflowY).not.toBe('visible');
+  });
+}
+
 test('Recent activity filters by a chip', async ({ page }) => {
   const feed = page.getByRole('list', { name: 'Recent activity' });
   const rows = feed.getByRole('listitem');
