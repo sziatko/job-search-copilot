@@ -1,14 +1,17 @@
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]';
 
 const isRadio = (element: HTMLElement): element is HTMLInputElement =>
   element instanceof HTMLInputElement && element.type === 'radio';
 
-/** Where Tab stops in the dialog. A radio group is one stop, its checked radio. */
+/** Where Tab stops in the dialog. A radio group is one stop, its checked radio. A negative
+ * `tabIndex` is no stop, on any kind of element: the browser skips it. */
 function tabStops(dialog: HTMLElement): HTMLElement[] {
-  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => el.tabIndex >= 0,
+  );
   const checkedGroups = focusable.filter(isRadio).flatMap((r) => (r.checked ? [r.name] : []));
   return focusable.filter((el) => !isRadio(el) || el.checked || !checkedGroups.includes(el.name));
 }
@@ -65,7 +68,8 @@ export function Modal({
       }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      // The dialog itself has the focus on open (no `initialFocus`); it is before `first`.
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
