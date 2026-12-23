@@ -318,9 +318,11 @@ test.describe('on a phone', () => {
     });
     await addMoves(db, page, 1); // that vacancy's move is the newest: the first row
     const first = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem').first();
+    await expect(first).toContainText('Northwind');
     const time = first.getByText(/^\s*· /);
     const caption = time.locator('..');
 
+    expect((await first.boundingBox())?.height).toBeLessThanOrEqual(62); // the caption stays one line
     const [timeBox, captionBox] = [await time.boundingBox(), await caption.boundingBox()];
     expect(timeBox && captionBox).toBeTruthy();
     if (!timeBox || !captionBox) return;
