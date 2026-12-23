@@ -102,6 +102,23 @@ describe('Modal', () => {
     expect(week).toHaveFocus();
   });
 
+  it('keeps Shift+Tab inside when the focus is on the dialog itself, as it is on open', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">outside</button>
+        <Modal onClose={() => {}}>
+          <button type="button">first</button>
+          <button type="button">last</button>
+        </Modal>
+      </>,
+    );
+    expect(screen.getByRole('dialog')).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'last' })).toHaveFocus();
+  });
+
   it('keeps Tab inside when a tabindex -1 button is first or last: Tab skips it', async () => {
     const user = userEvent.setup();
     render(
