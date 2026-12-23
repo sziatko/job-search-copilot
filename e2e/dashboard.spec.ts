@@ -115,6 +115,36 @@ test('a click anywhere on a Recent activity row opens its vacancy', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: title ?? '' })).toBeVisible();
 });
 
+test('a click anywhere on a "Needs your review" row opens its vacancy', async ({ page }) => {
+  const row = page.getByRole('list', { name: 'Needs your review' }).getByRole('listitem').first();
+  const title = await row.getByRole('link').textContent();
+  const score = await row.getByText(/^(\d+%|—)$/).boundingBox();
+  const box = await row.boundingBox();
+  if (!score || !box) throw new Error('The row or its score has no box');
+
+  await row.click({
+    position: { x: score.x + score.width / 2 - box.x, y: score.y + score.height / 2 - box.y },
+  });
+  await expect(page).toHaveURL(/\/vacancies\/\d+$/);
+  await expect(page.getByRole('heading', { level: 1, name: title ?? '' })).toBeVisible();
+});
+
+test('on a desktop the time stands between the status and the arrow', async ({ page }) => {
+  const row = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem').first();
+  const captionTime = row.getByText(/^\s*· /);
+  const time = ((await captionTime.textContent()) ?? '').replace(/^\s*·\s*/, '');
+  const meta = row.getByText(time, { exact: true });
+
+  await expect(captionTime).toBeHidden();
+  await expect(meta).toBeVisible();
+  const tag = await row.getByText(STATUS_TEXT).boundingBox();
+  const metaBox = await meta.boundingBox();
+  const arrow = await row.getByText('›').boundingBox();
+  if (!tag || !metaBox || !arrow) throw new Error('A box is missing');
+  expect(metaBox.x).toBeGreaterThanOrEqual(tag.x + tag.width);
+  expect(metaBox.x + metaBox.width).toBeLessThanOrEqual(arrow.x);
+});
+
 test('a row shows the focus ring on Tab', async ({ page }) => {
   const row = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem').first();
   const link = row.getByRole('link');
@@ -124,6 +154,7 @@ test('a row shows the focus ring on Tab', async ({ page }) => {
   }
   await expect(link).toBeFocused();
   await expect(row).toHaveCSS('outline-style', 'solid');
+  await expect(row).toHaveCSS('outline-offset', '-2px');
 });
 
 test('Recent activity filters by a chip', async ({ page }) => {
@@ -202,5 +233,15 @@ test.describe('on a phone', () => {
     for (const row of await rows.all()) {
       expect((await row.boundingBox())?.height).toBeLessThanOrEqual(62);
     }
+  });
+
+  test('on a phone the time moves into the caption', async ({ page }) => {
+    const first = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem').first();
+    const captionTime = first.getByText(/^\s*· /);
+    const time = ((await captionTime.textContent()) ?? '').replace(/^\s*·\s*/, '');
+
+    await expect(captionTime).toBeVisible();
+    expect(time).not.toBe('');
+    await expect(first.getByText(time, { exact: true })).toBeHidden();
   });
 });
