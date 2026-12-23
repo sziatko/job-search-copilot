@@ -148,11 +148,12 @@ test('on a desktop the time stands between the status and the arrow', async ({ p
 test('the status tags line up whatever the time says', async ({ db, page }) => {
   await addMoves(db, page, 1); // "this minute", beside the seed's older moves
   const rows = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem');
+  await expect(rows).toHaveCount(feedStatuses().length + 1);
   const times = new Set<string>();
   const lefts = new Set<number>();
   for (const row of await rows.all()) {
-    const meta = row.locator('div.font-mono');
-    times.add(((await meta.textContent()) ?? '').trim());
+    const caption = await row.getByText(/^\s*· /).textContent();
+    times.add((caption ?? '').replace(/^\s*·\s*/, ''));
     const tag = await row.getByText(STATUS_TEXT).boundingBox();
     if (!tag) throw new Error('A row has no tag');
     lefts.add(tag.x);
