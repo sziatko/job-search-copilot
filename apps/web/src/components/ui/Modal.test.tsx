@@ -101,4 +101,31 @@ describe('Modal', () => {
     await user.tab();
     expect(week).toHaveFocus();
   });
+
+  it('keeps Tab inside when a tabindex -1 button is first or last: Tab skips it', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">outside</button>
+        <Modal onClose={() => {}}>
+          <button type="button" tabIndex={-1}>
+            skipped first
+          </button>
+          <button type="button">first</button>
+          <button type="button">last</button>
+          <button type="button" tabIndex={-1}>
+            skipped last
+          </button>
+        </Modal>
+      </>,
+    );
+    const first = screen.getByRole('button', { name: 'first' });
+    const last = screen.getByRole('button', { name: 'last' });
+    act(() => first.focus());
+
+    await user.tab({ shift: true });
+    expect(last).toHaveFocus();
+    await user.tab();
+    expect(first).toHaveFocus();
+  });
 });

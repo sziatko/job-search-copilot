@@ -163,6 +163,13 @@ data comes. Seen by hand on `main`. The fix: each placeholder takes the shape an
 card, on wide and narrow screens. To check it: Chrome's Layout Shift Regions, or a test that compares
 the cards' boxes before and after the data.
 
+### Sign out asks first
+
+Sign out ends the session at one click, with no question. On a phone it becomes an icon button beside
+Search and the theme toggle (card 7, search in the top bar), so a missed tap signs the user out. A
+confirm dialog from `components/ui` ("Sign out?" with Sign out and Cancel), on every width; focus goes
+back to the button on Cancel.
+
 ### A Dependabot security update that fails on the submodule
 
 A security update of `minimatch` failed with `Cloning of submodule failed` for the private `.claude`
