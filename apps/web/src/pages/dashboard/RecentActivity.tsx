@@ -40,7 +40,7 @@ export function RecentActivity({ items }: { items: RecentMove[] }) {
           <div className="w-28 flex-none">
             <StatusTag status={item.status} />
           </div>
-          <Meta as="div" className="flex-none narrow:hidden">
+          <Meta as="div" className="w-24 flex-none text-right narrow:hidden">
             {timeAgo(item.createdAt)}
           </Meta>
         </LinkRow>

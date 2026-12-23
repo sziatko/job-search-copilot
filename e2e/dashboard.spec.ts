@@ -145,6 +145,23 @@ test('on a desktop the time stands between the status and the arrow', async ({ p
   expect(metaBox.x + metaBox.width).toBeLessThanOrEqual(arrow.x);
 });
 
+test('the status tags line up whatever the time says', async ({ db, page }) => {
+  await addMoves(db, page, 1); // "this minute", beside the seed's older moves
+  const rows = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem');
+  const times = new Set<string>();
+  const lefts = new Set<number>();
+  for (const row of await rows.all()) {
+    const meta = row.locator('div.font-mono');
+    times.add(((await meta.textContent()) ?? '').trim());
+    const tag = await row.getByText(STATUS_TEXT).boundingBox();
+    if (!tag) throw new Error('A row has no tag');
+    lefts.add(tag.x);
+  }
+
+  expect(times.size).toBeGreaterThan(1);
+  expect([...lefts]).toHaveLength(1);
+});
+
 test('a row shows the focus ring on Tab', async ({ page }) => {
   const row = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem').first();
   const link = row.getByRole('link');
