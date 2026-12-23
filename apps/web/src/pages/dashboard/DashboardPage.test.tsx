@@ -143,11 +143,13 @@ describe('DashboardPage', () => {
     ]);
 
     await screen.findByText('Apply me');
-    // Each Review link is named "Review <title>".
-    const titles = within(screen.getByRole('list', { name: 'Needs your review' }))
-      .getAllByRole('link')
-      .map((link) => link.getAttribute('aria-label'));
-    expect(titles).toEqual(['Review Apply me', 'Review Skip me']);
+    const queue = screen.getByRole('list', { name: 'Needs your review' });
+    const links = within(queue).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Apply me', 'Skip me']);
+    const rows = within(queue).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('#2');
+    expect(rows[1]).toHaveTextContent('#1');
+    expect(within(queue).queryByRole('link', { name: /^Review / })).not.toBeInTheDocument();
     expect(requests.map((q) => Object.fromEntries(q))).toEqual([
       { status: 'NOT_REVIEWED', sort: 'recommended', limit: '10' },
     ]);
@@ -182,20 +184,20 @@ describe('DashboardPage', () => {
       [],
     );
 
-    expect(await screen.findByText('Interview scheduled — Acme')).toBeInTheDocument();
-    expect(screen.getByText('Status changes in the last 48 hours')).toBeInTheDocument();
-    // The title leads to the vacancy's page.
-    expect(screen.getByRole('link', { name: 'Backend Engineer' })).toHaveAttribute(
-      'href',
-      '/vacancies/1',
-    );
+    expect(await screen.findByText('Status changes in the last 48 hours')).toBeInTheDocument();
     const activity = screen.getByRole('list', { name: 'Recent activity' });
-    expect(within(activity).getByRole('listitem')).toHaveTextContent(
-      'Backend Engineer · Interview',
-    );
+    const row = within(activity).getByRole('listitem');
+    // The row's one link leads to the vacancy's page.
+    const links = within(row).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName('Backend Engineer');
+    expect(links[0]).toHaveAttribute('href', '/vacancies/1');
+    expect(row).toHaveTextContent('Acme #1');
+    expect(row).toHaveTextContent('Interview');
+    expect(row).not.toHaveTextContent('Interview scheduled');
   });
 
-  it('lists triage moves with their verb and status', async () => {
+  it('lists triage moves with their status', async () => {
     const at = new Date().toISOString();
     renderDashboard(
       fakeStats({
@@ -231,12 +233,14 @@ describe('DashboardPage', () => {
 
     const activity = await screen.findByRole('list', { name: 'Recent activity' });
     const rows = within(activity).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('Declined — Acme');
-    expect(rows[0]).toHaveTextContent('Backend Engineer · Declined');
-    expect(rows[1]).toHaveTextContent('Saved for later — Acme');
-    expect(rows[1]).toHaveTextContent('Backend Engineer · Saved for later');
-    expect(rows[2]).toHaveTextContent('Marked unavailable — Acme');
-    expect(rows[2]).toHaveTextContent('Backend Engineer · Unavailable');
+    for (const [row, label] of [
+      [rows[0], 'Declined'],
+      [rows[1], 'Saved for later'],
+      [rows[2], 'Unavailable'],
+    ] as const) {
+      expect(within(row).getAllByText(label)).toHaveLength(1);
+    }
+    expect(activity).not.toHaveTextContent('Marked unavailable');
   });
 
   it('says there were no status changes in the last 48 hours', async () => {

@@ -25,6 +25,9 @@ const FEED_LABELS: Record<(typeof RECENT_STATUSES)[number], string> = {
   UNAVAILABLE: 'Unavailable',
 };
 
+/** Matches a row's status tag, whatever the status. */
+const STATUS_TEXT = new RegExp(`^(${Object.values(FEED_LABELS).join('|')})$`);
+
 /**
  * The statuses of the seed's moves that the feed shows. A move `j` steps before its
  * vacancy's last is `daysAgo + j` days old (`resetToSeed`); the api's clock runs after the
@@ -80,8 +83,7 @@ test('the tiles and the funnel count the seed', async ({ page }) => {
 test('a "Needs your review" link opens its vacancy', async ({ page }) => {
   const links = page.getByRole('list', { name: 'Needs your review' }).getByRole('link');
   await expect(links).toHaveCount(10); // the queue's size; the seed has more NOT_REVIEWED
-  // Each link is named "Review <title>".
-  const title = (await links.first().getAttribute('aria-label'))?.replace(/^Review /, '');
+  const title = await links.first().textContent();
 
   await links.first().click();
   await expect(page).toHaveURL(/\/vacancies\/\d+$/);
@@ -99,6 +101,31 @@ test('a Recent activity link opens its vacancy', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: title ?? '' })).toBeVisible();
 });
 
+test('a click anywhere on a Recent activity row opens its vacancy', async ({ page }) => {
+  const row = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem').first();
+  const title = await row.getByRole('link').textContent();
+  const tag = await row.getByText(STATUS_TEXT).boundingBox();
+  const box = await row.boundingBox();
+  if (!tag || !box) throw new Error('The row or its tag has no box');
+
+  await row.click({
+    position: { x: tag.x + tag.width / 2 - box.x, y: tag.y + tag.height / 2 - box.y },
+  });
+  await expect(page).toHaveURL(/\/vacancies\/\d+$/);
+  await expect(page.getByRole('heading', { level: 1, name: title ?? '' })).toBeVisible();
+});
+
+test('a row shows the focus ring on Tab', async ({ page }) => {
+  const row = page.getByRole('list', { name: 'Recent activity' }).getByRole('listitem').first();
+  const link = row.getByRole('link');
+  const isFocused = () => link.evaluate((el) => el === document.activeElement);
+  for (let i = 0; i < 100 && !(await isFocused()); i += 1) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(link).toBeFocused();
+  await expect(row).toHaveCSS('outline-style', 'solid');
+});
+
 test('Recent activity filters by a chip', async ({ page }) => {
   const feed = page.getByRole('list', { name: 'Recent activity' });
   const rows = feed.getByRole('listitem');
@@ -112,7 +139,9 @@ test('Recent activity filters by a chip', async ({ page }) => {
 
   await chips.getByRole('button', { name: `${label}: ${count}` }).click();
   await expect(rows).toHaveCount(count);
-  for (const row of await rows.all()) await expect(row).toContainText(`· ${label}`);
+  for (const row of await rows.all()) {
+    await expect(row.getByText(label, { exact: true })).toBeVisible();
+  }
 
   await chips.getByRole('button', { name: `All: ${total}` }).click();
   await expect(rows).toHaveCount(total);
@@ -155,5 +184,23 @@ test.describe('on a phone', () => {
 
     expect((await feed.boundingBox())?.height).toBeLessThanOrEqual(620); // h-155, 10 rows
     expect(await feed.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  });
+
+  test('a Recent activity row fits at 390 px', async ({ page }) => {
+    const card = page.getByRole('list', { name: 'Recent activity' });
+    const rows = card.getByRole('listitem');
+    const first = rows.first();
+    const cardBox = await card.boundingBox();
+    const tag = await first.getByText(STATUS_TEXT).boundingBox();
+    const arrow = await first.getByText('›').boundingBox();
+    if (!cardBox || !tag || !arrow) throw new Error('A box is missing');
+
+    for (const box of [tag, arrow]) {
+      expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    }
+    for (const row of await rows.all()) {
+      expect((await row.boundingBox())?.height).toBeLessThanOrEqual(62);
+    }
   });
 });

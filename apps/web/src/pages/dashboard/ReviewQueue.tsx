@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { LinkRow, rowLinkClass } from '@/components/ui/LinkRow';
 import { TONE } from '@/components/ui/tone';
 import type { VacancyListItem } from '@/lib/vacancies/types';
 
@@ -12,29 +13,21 @@ export function ReviewQueue({ items }: { items: VacancyListItem[] }) {
   return (
     <ul className="flex flex-col" aria-label="Needs your review">
       {items.map((item) => (
-        <li
-          className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
-          key={item.id}
-        >
+        <LinkRow key={item.id}>
           <div
             className={`min-w-10 flex-none rounded-md border px-2 py-1 text-center font-mono text-small font-bold ${TONE.good}`}
           >
             {item.matchScore === null ? '—' : `${item.matchScore}%`}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-body font-bold">{item.title}</div>
-            <div className="mt-px text-caption text-ink-muted">{item.company}</div>
+            <Link to="/vacancies/$id" params={{ id: String(item.id) }} className={rowLinkClass}>
+              {item.title}
+            </Link>
+            <div className="mt-px truncate text-caption text-ink-muted">
+              {item.company} <span className="text-ink-faint">#{item.id}</span>
+            </div>
           </div>
-          <Link
-            to="/vacancies/$id"
-            params={{ id: String(item.id) }}
-            className={`flex-none cursor-pointer rounded-sm border px-2 py-1 text-caption font-bold ${TONE.accent}`}
-            // Ten links read "Review" otherwise.
-            aria-label={`Review ${item.title}`}
-          >
-            Review
-          </Link>
-        </li>
+        </LinkRow>
       ))}
     </ul>
   );
