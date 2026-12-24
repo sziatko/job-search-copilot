@@ -162,6 +162,12 @@ Search and the theme toggle (card 7, search in the top bar), so a missed tap sig
 confirm dialog from `components/ui` ("Sign out?" with Sign out and Cancel), on every width; focus goes
 back to the button on Cancel.
 
+### "1 vacancies" in a modal's count
+
+`countLine` in `ModalVacancyTable.tsx` always writes "vacancies", so one match reads "1 vacancies, newest
+first". It shows in the top bar's search and in a company's history. Seen by card 7's `ACCEPT`. The fix:
+"vacancy" for one; a test for one and for two.
+
 ### A Dependabot security update that fails on the submodule
 
 A security update of `minimatch` failed with `Cloning of submodule failed` for the private `.claude`
