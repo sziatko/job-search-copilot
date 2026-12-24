@@ -10,7 +10,7 @@ import { mswServer } from '@/test/msw/server';
 
 const DAY = 86_400_000;
 
-/** Every status but FILTERED_OUT — All with Hide Filtered out on, the default. */
+/** Every status but FILTERED_OUT — the context box off and Hide Filtered out on, the default. */
 const ALL_BUT_FILTERED_OUT =
   'NEW,NOT_REVIEWED,SAVED_FOR_LATER,DECLINED,UNAVAILABLE,APPLIED,ACTION_NEEDED,INTERVIEW,AWAITING,OFFER,REJECTED';
 const EVERY_STATUS =
@@ -89,17 +89,20 @@ describe('SearchModal', () => {
     },
   );
 
-  it.each(['/', '/vacancies/1'])('has no context box on %s', async (path) => {
-    const requests = recordRequests();
-    renderAt(path, [fakeVacancy({ id: 1 })]);
-    const { user, modal } = await openSearch();
+  it.each(['/', '/vacancies/1', '/profile', '/settings'])(
+    'has no context box on %s',
+    async (path) => {
+      const requests = recordRequests();
+      renderAt(path, [fakeVacancy({ id: 1 })]);
+      const { user, modal } = await openSearch();
 
-    expect(modal.queryByRole('checkbox', { name: 'Search in context' })).not.toBeInTheDocument();
-    await user.type(modal.getByRole('searchbox'), 'acme');
-    await waitFor(() =>
-      expect(searches(requests).at(-1)?.searchParams.get('status')).toBe(ALL_BUT_FILTERED_OUT),
-    );
-  });
+      expect(modal.queryByRole('checkbox', { name: 'Search in context' })).not.toBeInTheDocument();
+      await user.type(modal.getByRole('searchbox'), 'acme');
+      await waitFor(() =>
+        expect(searches(requests).at(-1)?.searchParams.get('status')).toBe(ALL_BUT_FILTERED_OUT),
+      );
+    },
+  );
 
   it.each(['/inbox', '/vacancies', '/applications'])(
     'has the Search button in the top bar, not in the page, on %s',

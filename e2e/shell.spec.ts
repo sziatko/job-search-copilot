@@ -120,6 +120,7 @@ test.describe('at 390px', () => {
     for (const button of [searchButton(page), signOutButton(page)]) {
       const { width, height } = await boxOf(button);
       expect([width, height]).toEqual([30, 30]);
+      await expect(button.locator('svg')).toBeVisible();
     }
 
     await searchButton(page).click();
@@ -195,6 +196,8 @@ test('at a desktop width the top bar buttons show their words, and the dialog fi
   for (const button of [searchButton(page), signOutButton(page)]) {
     expect((await boxOf(button)).width).toBeGreaterThan(30);
   }
+  await expect(searchButton(page).locator('svg')).toBeVisible();
+  await expect(signOutButton(page).locator('svg')).toBeHidden();
   await searchButton(page).click();
   await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('dialog').getByLabel('Search in context')).toHaveCount(0);

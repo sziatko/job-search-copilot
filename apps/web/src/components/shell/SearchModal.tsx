@@ -21,7 +21,7 @@ import {
   vacancyStatusSchema,
 } from '@/lib/vacancies/types';
 
-/** All with Hide Filtered out on: the whole table but what was screened out. */
+/** With the context box off and Hide Filtered out on: the whole table but what was screened out. */
 const ALL_BUT_FILTERED_OUT = vacancyStatusSchema.exclude(['FILTERED_OUT']).options;
 
 /** What a search asks the server for: the page's statuses when the box is on, else all. */

@@ -19,8 +19,9 @@ function tabStops(dialog: HTMLElement): HTMLElement[] {
 
 /** A modal dialog with a focus trap, Escape and a backdrop that close it (ADR-0013);
  * its content is built from the `Dialog` parts. It renders into `document.body`: a parent
- * with a `backdrop-filter` or a `transform` (the sticky top bar) would otherwise be the box
- * a `fixed` child is placed in, and its stacking would hold the modal under the page. */
+ * with a `backdrop-filter` (the top bar's `backdrop-blur-sm`) or a `transform` would
+ * otherwise be the box a `fixed` child is placed in, and its `z-20` stacking would hold
+ * the modal under the sidebar. */
 export function Modal({
   onClose,
   labelledBy,
