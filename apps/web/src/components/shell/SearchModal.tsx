@@ -6,6 +6,11 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Checkbox } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { SearchInput } from '@/components/ui/SearchInput';
+import {
+  countLine,
+  MODAL_TABLE_WIDTH,
+  ModalVacancyTable,
+} from '@/components/vacancies/ModalVacancyTable';
 import { listApplicationsPage } from '@/lib/applications/api';
 import { type ApplicationListItem, isPipelineStatus } from '@/lib/applications/types';
 import { queryKeys } from '@/lib/queryKeys';
@@ -15,20 +20,17 @@ import {
   type VacancyStatus,
   vacancyStatusSchema,
 } from '@/lib/vacancies/types';
-import { countLine, MODAL_TABLE_WIDTH, ModalVacancyTable } from './ModalVacancyTable';
 
-/** All with Hide Filtered out on: the whole table but what was screened out. */
+/** With the context box off and Hide Filtered out on: the whole table but what was screened out. */
 const ALL_BUT_FILTERED_OUT = vacancyStatusSchema.exclude(['FILTERED_OUT']).options;
 
-type Scope = 'all' | 'context';
-
-/** What a search asks the server for: the page's statuses, or all of them. */
+/** What a search asks the server for: the page's statuses when the box is on, else all. */
 function searchStatuses(
-  scope: Scope,
-  context: readonly VacancyStatus[],
+  inContext: boolean,
+  context: readonly VacancyStatus[] | null,
   hideFilteredOut: boolean,
 ): readonly VacancyStatus[] {
-  if (scope === 'context') return context;
+  if (inContext && context) return context;
   if (hideFilteredOut) return ALL_BUT_FILTERED_OUT;
   return vacancyStatusSchema.options;
 }
@@ -64,28 +66,28 @@ function Results({
 
 /**
  * A quick look over company and role — "have I seen Acme before?" — with its results
- * here, not in the page's table. **Context** is every status of the page that opened it
- * (`STATUS_CONTEXT`), whatever its status filter shows; **All** is the whole table.
+ * here, not in the page's table. By default it searches the whole table; the **Search in
+ * context** box (only on a page with a context) limits it to every status of that page
+ * (`STATUS_CONTEXT`), whatever its status filter shows.
  * Fetched like the company modal: on open, up to 100 rows, `staleTime: 0`.
  */
 export function SearchModal({
   context,
   onClose,
 }: {
-  /** The page's statuses — its `STATUS_CONTEXT`. */
-  context: readonly VacancyStatus[];
+  /** The page's statuses — its `STATUS_CONTEXT`; null where the page has none. */
+  context: readonly VacancyStatus[] | null;
   onClose: () => void;
 }) {
   const titleId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
-  const scopeName = useId();
   // The box's raw text (SearchInput debounces it); `term` is what the server is asked.
   const [text, setText] = useState('');
   const term = text.trim();
-  const [scope, setScope] = useState<Scope>('all');
+  const [inContext, setInContext] = useState(false);
   const [hideFilteredOut, setHideFilteredOut] = useState(true);
 
-  const statuses = searchStatuses(scope, context, hideFilteredOut);
+  const statuses = searchStatuses(inContext, context, hideFilteredOut);
 
   const { data, isPending, error } = useQuery({
     queryKey: queryKeys.vacancySearch(term, statuses),
@@ -121,28 +123,18 @@ export function SearchModal({
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <SearchInput value={text} onChange={setText} inputRef={searchRef} />
-        <fieldset className="flex items-center gap-3">
-          <legend className="sr-only">Search in</legend>
+        {context && (
           <Checkbox
-            type="radio"
-            label="All"
-            name={scopeName}
-            checked={scope === 'all'}
-            onChange={() => setScope('all')}
+            label="Search in context"
+            checked={inContext}
+            onChange={(e) => setInContext(e.target.checked)}
           />
-          <Checkbox
-            type="radio"
-            label="Context"
-            name={scopeName}
-            checked={scope === 'context'}
-            onChange={() => setScope('context')}
-          />
-        </fieldset>
-        {/* Under Context the page decides: /inbox's holds FILTERED_OUT, the others' never do. */}
+        )}
+        {/* In context the page decides: /inbox's holds FILTERED_OUT, the others' never do. */}
         <Checkbox
           label="Hide Filtered out"
           checked={hideFilteredOut}
-          disabled={scope !== 'all'}
+          disabled={inContext}
           onChange={(e) => setHideFilteredOut(e.target.checked)}
         />
       </div>

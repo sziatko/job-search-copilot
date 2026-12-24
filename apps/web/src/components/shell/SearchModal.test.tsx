@@ -10,7 +10,7 @@ import { mswServer } from '@/test/msw/server';
 
 const DAY = 86_400_000;
 
-/** Every status but FILTERED_OUT — All with Hide Filtered out on, the default. */
+/** Every status but FILTERED_OUT — the context box off and Hide Filtered out on, the default. */
 const ALL_BUT_FILTERED_OUT =
   'NEW,NOT_REVIEWED,SAVED_FOR_LATER,DECLINED,UNAVAILABLE,APPLIED,ACTION_NEEDED,INTERVIEW,AWAITING,OFFER,REJECTED';
 const EVERY_STATUS =
@@ -37,11 +37,17 @@ function renderAt(path: string, rows: FakeVacancy[]) {
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
+  return router;
+}
+
+/** The top bar's Search: the page's own toolbar has none. */
+async function topbarSearch() {
+  return within(await screen.findByRole('banner')).getByRole('button', { name: 'Search' });
 }
 
 async function openSearch() {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Search' }));
+  await user.click(await topbarSearch());
   const dialog = await screen.findByRole('dialog', { name: 'Search vacancies' });
   return { user, modal: within(dialog) };
 }
@@ -59,31 +65,87 @@ describe('SearchModal', () => {
     ['/vacancies', 'NOT_REVIEWED,SAVED_FOR_LATER,DECLINED,UNAVAILABLE'],
     ['/applications', 'APPLIED,ACTION_NEEDED,INTERVIEW,AWAITING,OFFER,REJECTED'],
     ['/inbox', 'NEW,FILTERED_OUT'],
-  ])("opens from %s's toolbar; Context sends that page's statuses", async (path, context) => {
-    const requests = recordRequests();
-    renderAt(path, [fakeVacancy()]);
-    const { user, modal } = await openSearch();
+  ])(
+    "opens from the top bar on %s; the context box sends that page's statuses",
+    async (path, context) => {
+      const requests = recordRequests();
+      renderAt(path, [fakeVacancy()]);
+      const { user, modal } = await openSearch();
 
-    await user.type(modal.getByRole('searchbox', { name: /search company, role or #id/i }), 'acme');
-    await waitFor(() =>
-      expect(searches(requests).at(-1)?.searchParams.get('status')).toBe(ALL_BUT_FILTERED_OUT),
-    );
-    expect(searches(requests).at(-1)?.searchParams.get('search')).toBe('acme');
+      await user.type(
+        modal.getByRole('searchbox', { name: /search company, role or #id/i }),
+        'acme',
+      );
+      await waitFor(() =>
+        expect(searches(requests).at(-1)?.searchParams.get('status')).toBe(ALL_BUT_FILTERED_OUT),
+      );
+      expect(searches(requests).at(-1)?.searchParams.get('search')).toBe('acme');
 
-    // Every status of the page, whatever its own filter shows (/vacancies' is NOT_REVIEWED).
-    await user.click(modal.getByRole('radio', { name: 'Context' }));
-    await waitFor(() =>
-      expect(searches(requests).at(-1)?.searchParams.get('status')).toBe(context),
-    );
+      // Every status of the page, whatever its own filter shows (/vacancies' is NOT_REVIEWED).
+      await user.click(modal.getByRole('checkbox', { name: 'Search in context' }));
+      await waitFor(() =>
+        expect(searches(requests).at(-1)?.searchParams.get('status')).toBe(context),
+      );
+    },
+  );
+
+  it.each(['/', '/vacancies/1', '/profile', '/settings'])(
+    'has no context box on %s',
+    async (path) => {
+      const requests = recordRequests();
+      renderAt(path, [fakeVacancy({ id: 1 })]);
+      const { user, modal } = await openSearch();
+
+      expect(modal.queryByRole('checkbox', { name: 'Search in context' })).not.toBeInTheDocument();
+      await user.type(modal.getByRole('searchbox'), 'acme');
+      await waitFor(() =>
+        expect(searches(requests).at(-1)?.searchParams.get('status')).toBe(ALL_BUT_FILTERED_OUT),
+      );
+    },
+  );
+
+  it.each(['/inbox', '/vacancies', '/applications'])(
+    'has the Search button in the top bar, not in the page, on %s',
+    async (path) => {
+      renderAt(path, [fakeVacancy()]);
+      const banner = within(await screen.findByRole('banner'));
+      expect(banner.getAllByRole('button', { name: 'Search' })).toHaveLength(1);
+      expect(banner.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
+      expect(within(screen.getByRole('main')).queryByRole('button', { name: 'Search' })).toBeNull();
+    },
+  );
+
+  it('closes when the path changes, not when the search params do', async () => {
+    const router = renderAt('/', [fakeVacancy()]);
+    await screen.findByRole('banner');
+    await router.navigate({ to: '/inbox' });
+    const { modal } = await openSearch();
+    expect(modal.getByRole('checkbox', { name: 'Search in context' })).toBeInTheDocument();
+
+    await router.navigate({ to: '/inbox', search: { tab: 'no-text' } });
+    expect(screen.getByRole('dialog', { name: 'Search vacancies' })).toBeInTheDocument();
+
+    router.history.back();
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(screen.getByRole('dialog', { name: 'Search vacancies' })).toBeInTheDocument();
+
+    router.history.back();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    router.history.forward();
+    router.history.forward();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/inbox'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('All hides FILTERED_OUT only while its box is checked; the box is off under Context', async () => {
+  it('Hide Filtered out applies only while the context box is off', async () => {
     const requests = recordRequests();
     renderAt('/vacancies', [fakeVacancy()]);
     const { user, modal } = await openSearch();
 
-    const group = modal.getByRole('group', { name: 'Search in' });
-    expect(within(group).getByRole('radio', { name: 'All' })).toBeChecked();
+    const context = modal.getByRole('checkbox', { name: 'Search in context' });
+    expect(context).not.toBeChecked();
     const hide = modal.getByRole('checkbox', { name: 'Hide Filtered out' });
     expect(hide).toBeChecked();
     expect(hide).toBeEnabled();
@@ -97,9 +159,9 @@ describe('SearchModal', () => {
       expect(searches(requests).at(-1)?.searchParams.get('status')).toBe(EVERY_STATUS),
     );
 
-    await user.click(within(group).getByRole('radio', { name: 'Context' }));
+    await user.click(context);
     expect(hide).toBeDisabled();
-    await user.click(within(group).getByRole('radio', { name: 'All' }));
+    await user.click(context);
     expect(hide).toBeEnabled();
   });
 
@@ -164,8 +226,8 @@ describe('SearchModal', () => {
     const { user, modal } = await openSearch();
     expect(modal.getByText('Type a company, role or #id.')).toBeInTheDocument();
     await user.type(modal.getByRole('searchbox'), '   ');
-    await user.click(modal.getByRole('radio', { name: 'Context' }));
-    await user.click(modal.getByRole('radio', { name: 'All' }));
+    await user.click(modal.getByRole('checkbox', { name: 'Search in context' }));
+    await user.click(modal.getByRole('checkbox', { name: 'Search in context' }));
     // Past the box's 200 ms debounce: absence needs a wait, there is no event to await.
     await new Promise((resolve) => setTimeout(resolve, 400));
 

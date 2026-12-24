@@ -1,13 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** A list page's toolbar on a phone: the count, Search and Filters side by side on the screen.
+/** A list page's toolbar on a phone: the count and Filters side by side on the screen.
  * Measured again until it holds: the page's top moves for a moment after a resize. */
 export async function expectOneRow(page: Page, filters: Locator) {
-  const items = [
-    page.getByText(/^Showing \d+ of \d+$/),
-    page.getByRole('button', { name: 'Search', exact: true }),
-    filters,
-  ];
+  const items = [page.getByText(/^Showing \d+ of \d+$/), filters];
   for (const item of items) await expect(item).toBeInViewport({ ratio: 1 });
   await expect(async () => {
     const middles: number[] = [];

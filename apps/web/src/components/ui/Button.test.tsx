@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Button } from './Button';
+import { Button, IconTextButton } from './Button';
 
 describe('Button', () => {
   it('does not submit the form it sits in, unless it is the submit button', async () => {
@@ -38,5 +38,20 @@ describe('Button', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('IconTextButton is named by its word, with or without the icon on a desktop', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <>
+        <IconTextButton icon={<svg />} label="Search" onClick={onClick} />
+        <IconTextButton icon={<svg />} label="Sign out" iconOnDesktop={false} />
+      </>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
   });
 });

@@ -78,7 +78,11 @@ export function RootLayout() {
         // otherwise leave the page a bar's height to scroll.
         className="ml-sidebar flex min-w-0 flex-1 flex-col transition-[margin-left] has-[>[data-view=fill]]:h-dvh rail:ml-rail narrow:ml-0"
       >
-        <Topbar title={meta.title ?? ''} onOpenMobile={() => setMobileOpen(true)} />
+        <Topbar
+          title={meta.title ?? ''}
+          searchContext={meta.searchContext ?? null}
+          onOpenMobile={() => setMobileOpen(true)}
+        />
         <Outlet />
       </div>
     </div>

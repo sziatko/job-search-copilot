@@ -1,9 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { IconMenu } from '@/components/icons';
-import { Button } from '@/components/ui/Button';
+import { IconLogOut, IconMenu, IconSearch } from '@/components/icons';
+import { IconTextButton } from '@/components/ui/Button';
 import { authClient } from '@/lib/auth';
+import type { VacancyStatus } from '@/lib/vacancies/types';
+import { SearchModal } from './SearchModal';
 import { ThemeToggle } from './ThemeToggle';
 
 /** Ends the session on the API (the cookie goes with it), drops the cached data, and
@@ -20,7 +23,28 @@ function SignOutButton() {
     queryClient.clear();
     await navigate({ to: '/login' });
   }
-  return <Button onClick={signOut}>Sign out</Button>;
+  return (
+    <IconTextButton
+      icon={<IconLogOut />}
+      label="Sign out"
+      iconOnDesktop={false}
+      onClick={signOut}
+    />
+  );
+}
+
+/** Search, and the modal it opens. The modal belongs to the path it was opened on: when the
+ * path changes it is closed, and coming back to that path does not open it again. */
+function SearchButton({ context }: { context: readonly VacancyStatus[] | null }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  if (openOn !== null && openOn !== pathname) setOpenOn(null);
+  return (
+    <>
+      <IconTextButton icon={<IconSearch />} label="Search" onClick={() => setOpenOn(pathname)} />
+      {openOn !== null && <SearchModal context={context} onClose={() => setOpenOn(null)} />}
+    </>
+  );
 }
 
 /**
@@ -28,7 +52,15 @@ function SignOutButton() {
  * font-size/weight, and its classes set both), but keeps a real page heading for
  * screen readers and for the router test.
  */
-export function Topbar({ title, onOpenMobile }: { title: string; onOpenMobile: () => void }) {
+export function Topbar({
+  title,
+  searchContext,
+  onOpenMobile,
+}: {
+  title: string;
+  searchContext: readonly VacancyStatus[] | null;
+  onOpenMobile: () => void;
+}) {
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-border bg-bg/88 px-7 py-4 backdrop-blur-sm transition-[padding] narrow:px-4 narrow:py-4 compact:py-2">
       <div className="flex items-center gap-3">
@@ -46,6 +78,7 @@ export function Topbar({ title, onOpenMobile }: { title: string; onOpenMobile: (
         </h1>
       </div>
       <div className="flex items-center gap-4">
+        <SearchButton context={searchContext} />
         <ThemeToggle />
         <SignOutButton />
       </div>
