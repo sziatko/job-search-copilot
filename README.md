@@ -6,9 +6,8 @@ against my profile (a match score, a recommendation and a short review), and thi
 keeps them: one place to triage what is worth applying to, and to follow each
 application from *applied* to an offer or a rejection.
 
-**This is an early MVP, and it is still being written.** For now it covers what my own
-job search needs right away: keeping vacancies, triaging them and tracking
-applications. The analysis happens in Claude; the app organises, tracks and lets me
+**In daily use since October 2026, and still growing.** It covers what my own job
+search needs: keeping vacancies, triaging them and tracking applications. The analysis happens in Claude; the app organises, tracks and lets me
 review fast. New parts come as I need them — see the [roadmap](#roadmap).
 
 <picture>
@@ -91,10 +90,13 @@ feed the app instead.
 ## Features
 
 - **Dashboard** — counters, a funnel from logged to interview, where the rest dropped
-  out, and the top recommended vacancies not yet reviewed.
-- **Vacancy tables** — infinite scroll, search by company, title or `#id`, sorting and filters
-  by date, score, recommendation and status, one-click triage, and a company's other vacancies,
-  with their salaries, in a modal.
+  out, the top recommended vacancies not yet reviewed, and the status changes of the last
+  48 hours. Every row opens its vacancy.
+- **Search** — on every page, from the top bar: by company, title or `#id`. On a list page
+  it can stay within that page's statuses.
+- **Vacancy tables** — infinite scroll, sorting and filters by date, score, recommendation
+  and status, one-click triage, and a company's other vacancies, with their salaries, in a
+  modal.
 - **Tags** — in ten colours, added by hand on any row or vacancy page, or by Claude
   with its analysis.
 - **Overruling the analyzer** — a vacancy Claude filtered out can still be applied to or
@@ -122,12 +124,6 @@ An npm-workspaces monorepo:
 | `apps/mcp` | The MCP server: the same services as tools, over stdio and Streamable HTTP. |
 | `apps/web` | React SPA: dashboard, tables, the vacancy page, the inbox, settings. |
 
-```
-n8n ─────────▶ apps/api ◀── apps/web
-                  │
-Claude ──▶ apps/mcp ─┴─▶ packages/core ──▶ PostgreSQL
-```
-
 Stack: TypeScript, Node 26, PostgreSQL 17, Prisma 7, NestJS 12, React 19, Vite,
 Tailwind, TanStack Router and Query, zod, Better Auth, the MCP TypeScript SDK; Vitest
 and Playwright for tests; Biome; Docker Compose; GitHub Actions.
@@ -154,15 +150,19 @@ The repo is set up so an AI agent can work on it for weeks without losing the th
 
 - **Phases and steps.** Each phase is planned as steps that can be finished and checked
   one at a time. One step per session; the step brings its own tests and is ticked only
-  after the full test suite passes in that session.
+  after the full test suite passes in that session. Several steps can run in a row: a
+  heavy one in a fresh subagent, a light one in the main session, which checks and
+  commits each.
+- **A software factory for small tasks.** A task with clear acceptance criteria goes
+  through my own pipeline: an agent builds it in a separate worktree, the checks and a
+  panel of review agents judge the result, acceptance tests the builder never saw decide,
+  and I review the pull request. The factory lives in private repos.
 - **Decisions on record.** Every decision that other code depends on is an ADR in
   [`docs/decisions/`](docs/decisions/), ending with *what breaks if you change it*.
 - **Invariants that break silently** are listed in
   [`docs/architecture.md`](docs/architecture.md#system-invariants), with tests where a
   test can guard one — for example, a test that fails if any vacancy query skips the
   owner filter.
-- **Chained steps.** Several steps can run in a row: a heavy one in a fresh subagent, a
-  light one in the main session, which verifies and commits each.
 - **Real tests.** Integration tests against a real PostgreSQL, no Prisma mocks; a
   contract test between the web and the API; Playwright over every screen.
 - **No personal data.** Tests, the seed and these screenshots use made-up companies, and
@@ -190,9 +190,8 @@ The repo is set up so an AI agent can work on it for weeks without losing the th
   tailoring a resume from a vacancy page.
 - **Collectors inside the app**, instead of hand-built n8n workflows.
 - **A company exclusion list** and company aliases.
-- A UI for the status journal, a filter by tag, live updates.
-
-The full list: [`docs/backlog.md`](docs/backlog.md).
+- **A score per criterion**, not only the total.
+- A UI for the status journal, a filter by tag, the full history of status changes.
 
 ## License
 

@@ -30,6 +30,5 @@ own watchers compile only their own `src/`.
   `node dist/main.js` breaks.
 
 ## Related
-[`backlog.md` § `core` dev-loop friction](../backlog.md#core-dev-loop-friction),
 [ADR-0001](0001-monorepo-npm-workspaces.md),
 [ADR-0016](0016-docker-dev-stack-and-ci.md).
