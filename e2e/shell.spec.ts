@@ -127,6 +127,18 @@ test.describe('at 390px', () => {
     await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
   });
 
+  test('Sign out asks first, and Cancel stays on the page', async ({ page }) => {
+    await page.goto('/applications');
+    const url = page.url();
+    await signOutButton(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Sign out?' });
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    expect(page.url()).toBe(url);
+  });
+
   test('every page title fits on one line', async ({ page }) => {
     for (const path of ['/', '/vacancies', '/applications', '/inbox', '/profile', '/settings']) {
       await page.goto(path);
@@ -206,6 +218,7 @@ test('at a desktop width the top bar buttons show their words, and the dialog fi
 test('Sign out lands on /login, and a guarded route then sends there too', async ({ page }) => {
   await page.goto('/');
   await signOutButton(page).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 
   await page.goto('/vacancies');

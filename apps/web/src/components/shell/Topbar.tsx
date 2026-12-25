@@ -4,17 +4,20 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { IconLogOut, IconMenu, IconSearch } from '@/components/icons';
 import { IconTextButton } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { authClient } from '@/lib/auth';
 import type { VacancyStatus } from '@/lib/vacancies/types';
 import { SearchModal } from './SearchModal';
 import { ThemeToggle } from './ThemeToggle';
 
-/** Ends the session on the API (the cookie goes with it), drops the cached data, and
- * leaves for /login. */
+/** Asks first, then ends the session on the API (the cookie goes with it), drops the cached
+ * data, and leaves for /login. */
 function SignOutButton() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
   async function signOut() {
+    setAsking(false);
     const { error } = await authClient.signOut();
     if (error) {
       toast.error(error.message ?? 'Sign-out failed');
@@ -24,12 +27,23 @@ function SignOutButton() {
     await navigate({ to: '/login' });
   }
   return (
-    <IconTextButton
-      icon={<IconLogOut />}
-      label="Sign out"
-      iconOnDesktop={false}
-      onClick={signOut}
-    />
+    <>
+      <IconTextButton
+        icon={<IconLogOut />}
+        label="Sign out"
+        iconOnDesktop={false}
+        onClick={() => setAsking(true)}
+      />
+      {asking && (
+        <ConfirmDialog
+          title="Sign out?"
+          description="You will need to sign in again."
+          confirmLabel="Sign out"
+          onConfirm={signOut}
+          onCancel={() => setAsking(false)}
+        />
+      )}
+    </>
   );
 }
 
