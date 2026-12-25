@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { toast } from 'sonner';
+import { describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/router';
 import { AUTH_URL, buildHandlers, sessionHandler, statsHandler } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
@@ -64,22 +65,67 @@ describe('sign-in', () => {
     expect(router.state.location.search).toMatchObject({ client_id: 'c1', sig: 's1' });
   });
 
-  it('signs out and lands on /login', async () => {
-    let signedOut = false;
+  /** The dashboard, its top bar's Sign out, and a count of the sign-out requests. */
+  async function renderSignOut(response = () => HttpResponse.json({ success: true })) {
+    const requests = { signOut: 0 };
     mswServer.use(
       ...buildHandlers([]),
       statsHandler(),
       http.post(`${AUTH_URL}/sign-out`, () => {
-        signedOut = true;
-        return HttpResponse.json({ success: true });
+        requests.signOut += 1;
+        return response();
       }),
     );
     const router = renderAt('/');
+    const banner = await screen.findByRole('banner');
+    const button = within(banner).getByRole('button', { name: 'Sign out' });
+    return { router, requests, button };
+  }
 
-    await userEvent.click(await screen.findByRole('button', { name: /sign out/i }));
+  const confirmSignOut = () =>
+    userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }));
+
+  it('asks before it signs out', async () => {
+    const { requests, button } = await renderSignOut();
+
+    await userEvent.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Sign out?' });
+    expect(within(dialog).getByText('You will need to sign in again.')).toBeVisible();
+    expect(requests.signOut).toBe(0);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(requests.signOut).toBe(0);
+  });
+
+  it('signs out and lands on /login', async () => {
+    const { router, requests, button } = await renderSignOut();
+
+    await userEvent.click(button);
+    await confirmSignOut();
     expect(await screen.findByRole('button', { name: /continue with google/i })).toBeVisible();
-    expect(signedOut).toBe(true);
+    expect(requests.signOut).toBe(1);
     expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it.each([
+    {
+      failure: 'the API answers with an error',
+      response: () => HttpResponse.json({ message: 'Made-up failure' }, { status: 500 }),
+    },
+    { failure: 'the API cannot be reached', response: () => HttpResponse.error() },
+  ])('stays on the page with a toast when $failure', async ({ response }) => {
+    const toasted = vi.spyOn(toast, 'error');
+    const { router, button } = await renderSignOut(response);
+
+    await userEvent.click(button);
+    await confirmSignOut();
+    await waitFor(() => expect(toasted).toHaveBeenCalledWith('Could not sign out. Try again.'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    toasted.mockRestore();
   });
 });
 

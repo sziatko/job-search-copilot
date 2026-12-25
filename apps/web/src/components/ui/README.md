@@ -22,6 +22,7 @@ each with a one-line doc comment saying what it is for.
   `onSubmit` is the one place for the work and its guards, never a key handler.
 - **A button with an icon and a word on a desktop, an icon alone on a phone** is
   `IconTextButton` (`Button.tsx`): one element, named by its word at every width.
+- **A question before an action** is a `ConfirmDialog`.
 - **A link that looks like a button** takes `buttonClass(variant)` (`Button.tsx`).
 - **A list row that opens a page is a `LinkRow`**: its title link takes `rowLinkClass` and
   covers the row.

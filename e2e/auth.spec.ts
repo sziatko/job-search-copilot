@@ -52,7 +52,8 @@ test('a passkey: add, sign out, sign in with it, remove', async ({ page }) => {
   await page.getByRole('button', { name: 'Add a passkey' }).click();
   await expect(removeButtons).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page).toHaveURL(/\/$/);

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ApplicationStatusSelect } from '@/components/applications/ApplicationStatusSelect';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Select, type SelectOption } from '@/components/ui/Select';
 import { ApplyDialog } from '@/components/vacancies/ApplyDialog';
-import { ConfirmDialog } from '@/components/vacancies/ConfirmDialog';
 import { SaveForLaterDialog } from '@/components/vacancies/SaveForLaterDialog';
 import { actionsFor } from '@/components/vacancies/VacancyTable';
 import { isPipelineStatus } from '@/lib/applications/types';

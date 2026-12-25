@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { DialogActions, DialogSub, DialogTitle } from '@/components/ui/Dialog';
 import { Modal } from '@/components/ui/Modal';
 
+/** A question before an action: a title, a line, and a cancel and a `danger` button. */
 export function ConfirmDialog({
   title,
   description,

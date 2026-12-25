@@ -1,8 +1,8 @@
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { VACANCY_ACTION } from '@/lib/vacancies/types';
 import type { useVacancyRows } from '@/lib/vacancies/useVacancyRows';
 import { AddTagModal } from './AddTagModal';
 import { ApplyDialog } from './ApplyDialog';
-import { ConfirmDialog } from './ConfirmDialog';
 import { SaveForLaterDialog } from './SaveForLaterDialog';
 
 /** The dialog behind a `VacancyTable`'s buttons, if `useVacancyRows` has one open.
