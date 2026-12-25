@@ -28,10 +28,13 @@ export function registerApplicationTools(
         '`company` + `title` (and `applyUrl` when you have one), looked up in the vacancies ' +
         'table: first the vacancy with that `applyUrl` (raw is fine), else by name, ignoring ' +
         'case, punctuation and legal forms (`Acme` finds `Acme Sp. z o.o.`) — an unknown ' +
-        'link (a company ATS link for a LinkedIn vacancy) still falls back to the name. A ' +
-        'unique match moves that vacancy to APPLIED. This tool never creates a vacancy: no ' +
+        'link (a company ATS link for a LinkedIn vacancy) still falls back to the name. The ' +
+        'only match moves to APPLIED. Of several matches, those set aside (FILTERED_OUT, ' +
+        'DECLINED, UNAVAILABLE) are passed over: if exactly one is left, it is the one. ' +
+        'This tool never creates a vacancy: no ' +
         'match reports "not found" and writes nothing: take the posting in first ' +
-        '(intake_vacancy), or route that email to need-attention. More than one match is an error listing the candidate ids — ' +
+        '(intake_vacancy), or route that email to need-attention. Two or more matches not ' +
+        'set aside, or several all set aside, is an error listing those candidate ids — ' +
         'retry with the right one as `vacancyId`. A vacancy already in the pipeline ' +
         '(APPLIED … REJECTED) is an error too. `status` records it further along — APPLIED is ' +
         "still journaled first, as the applied date. `comment` is the user's own note: it " +

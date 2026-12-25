@@ -17,6 +17,7 @@ import {
   commentOn,
   isTimedOut,
   PIPELINE_STATUSES,
+  SET_ASIDE_STATUSES,
   TRIAGE_STATUSES,
   timedOutWhere,
   writeStatus,
@@ -112,8 +113,8 @@ export class ApplicationService {
 
   /**
    * Record that the user applied to a role. In one transaction: find the vacancy (by
-   * id, else by url, else a unique (company,title) match — never created, ADR-0045),
-   * move it to APPLIED (then to
+   * id, else by url, else by (company,title): the only match, or the only one not set aside
+   * — never created, ADR-0045), move it to APPLIED (then to
    * `status`, if given), and set salary / CV / comment — a `source` comment: USER (the
    * user's note, from the web or MCP), AGENT from a REST API key. Throws a DomainError on
    * blank input, a vacancy not found, an ambiguous (company,title) match, or a vacancy
@@ -322,8 +323,9 @@ async function findVacancyMatches(
 }
 
 /** The id of the vacancy an application is recorded on: the one given (not checked here,
- * the write finds out), else by url, else by a unique name. Never creates one: a miss is
- * VacancyNotFoundError (ADR-0045). */
+ * the write finds out), else by url, else by name — the only match, or the only one not set
+ * aside (SET_ASIDE_STATUSES). Never creates one: a miss is VacancyNotFoundError
+ * (ADR-0045). */
 async function resolveVacancy(
   db: UserTx,
   userId: string,
@@ -354,16 +356,22 @@ async function resolveVacancy(
   }
 
   const matches = await findVacancyMatches(db, company, title);
-  if (matches.length > 1) {
-    throw new AmbiguousVacancyMatchError(
-      `"${company}" / "${title}" matches ${matches.length} existing vacancies ` +
-        `(ids: ${matches.map((m) => m.id).join(', ')}). Pass vacancyId to disambiguate.`,
-    );
-  }
   if (matches.length === 0) {
     throw new VacancyNotFoundError(`"${company}" / "${title}" not found`);
   }
-  return matches[0].id;
+  if (matches.length === 1) {
+    return matches[0].id;
+  }
+
+  const inPlay = matches.filter((m) => !SET_ASIDE_STATUSES.includes(m.status));
+  if (inPlay.length === 1) {
+    return inPlay[0].id;
+  }
+  const candidates = inPlay.length > 0 ? inPlay : matches;
+  throw new AmbiguousVacancyMatchError(
+    `"${company}" / "${title}" matches ${candidates.length} existing vacancies ` +
+      `(ids: ${candidates.map((m) => m.id).join(', ')}). Pass vacancyId to disambiguate.`,
+  );
 }
 
 async function recordWithin(

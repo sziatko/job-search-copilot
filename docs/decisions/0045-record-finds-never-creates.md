@@ -21,9 +21,13 @@ posting never seen — and the placeholder hid it, a second row beside the real 
   `(companyKey, titleKey)` — case, punctuation and legal forms aside, so `Acme` finds
   `Acme Sp. z o.o.`. A url that matches nothing (the company's ATS link for a posting
   stored under its LinkedIn link) falls through to the name.
-- none → `VacancyNotFoundError`, nothing written; several →
-  `AmbiguousVacancyMatchError`, listing the ids. The skill routes a miss to
+- none → `VacancyNotFoundError`, nothing written. The skill routes a miss to
   need-attention, as it does for `update_vacancy_status` by name.
+- several by name → those set aside (`FILTERED_OUT`, `DECLINED`, `UNAVAILABLE`) are passed
+  over, and exactly one left is the match. Two or more left →
+  `AmbiguousVacancyMatchError`, listing their ids; none left → the same error, listing all.
+  A single match is taken whatever its status. The status decides, not the analysis, and
+  `NEW` is not set aside: nobody has turned it down yet.
 - Then `writeStatus(APPLIED)`, and `writeStatus(status)` if the caller records it
   further along — so the applied date is in the journal either way.
 
@@ -39,6 +43,8 @@ all or none.
 - **A fuzzy match** — links an application to the wrong posting, silently.
 
 ## Consequences
+- A second application to a reposted role that was set aside needs its link or its
+  `vacancyId`: by name, the one already in the pipeline answers `AlreadyAppliedError`.
 - An application told in a chat for a posting never taken in is intake first, then
   `record_application`.
 - Placeholders created before stay; no migration. They read as unanalysed pipeline rows

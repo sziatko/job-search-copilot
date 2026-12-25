@@ -267,11 +267,13 @@ zone: its `id` is the vacancy's, and applying moves the vacancy's own `status`.
   `statusChangedAt desc, id desc` — a fresh application tops the list; a comment or
   an edit does not reorder.
 - **Record** (`record`, one transaction): link by `vacancyId` (web), or (MCP) to
-  the vacancy with the passed `applyUrl`, else a unique `(companyKey, titleKey)` match —
+  the vacancy with the passed `applyUrl`, else a `(companyKey, titleKey)` match —
   an unknown url falling through to the name; zero matches →
   `VacancyNotFoundError`, nothing written — it **never creates** a vacancy (placeholders
-  created before stay); more than one → `AmbiguousVacancyMatchError`. Every vacancy is a candidate, the `NEW` and
-  `FILTERED_OUT` ones included. A vacancy already in the pipeline →
+  created before stay). Every vacancy is a candidate, and a single match is taken whatever
+  its status. Of several, those set aside (`FILTERED_OUT`, `DECLINED`, `UNAVAILABLE`) are
+  passed over: exactly one left is the match; two or more left, or none →
+  `AmbiguousVacancyMatchError`, listing those left, or all when none is. A vacancy already in the pipeline →
   `AlreadyAppliedError`; one set back to triage can be applied to again. Then
   `writeStatus(APPLIED)` — and `writeStatus(status)` when the caller records it further
   along, so the applied date is journaled either way — and salary / CV / letter / comment.

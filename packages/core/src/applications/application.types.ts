@@ -20,9 +20,9 @@ export interface RecordApplicationByIdInput {
 }
 
 /**
- * MCP path: the vacancy is found by `applyUrl`, else by (company, title). A unique match
- * links to it; no match or more than one is an error — record never creates a vacancy
- * (ADR-0045).
+ * MCP path: the vacancy is found by `applyUrl`, else by (company, title). The only match,
+ * or the only one of several not set aside (FILTERED_OUT, DECLINED, UNAVAILABLE), links to
+ * it; no match, or no single one, is an error — record never creates a vacancy (ADR-0045).
  */
 export interface RecordApplicationByVacancyInput {
   company: string;
