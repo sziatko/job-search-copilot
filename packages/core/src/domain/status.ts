@@ -13,8 +13,8 @@ export const TRIAGE_STATUSES = [
   'FILTERED_OUT',
 ] as const satisfies readonly VacancyStatus[];
 
-/** Turned down or gone. `record`'s match by name passes these over when exactly one other
- * vacancy has the name (ADR-0045). NEW is not one: nobody has turned it down yet. */
+/** Turned down or gone. Of several matches by name, `record` passes these over, unless all
+ * are set aside (ADR-0045). NEW is not one: nobody has turned it down yet. */
 export const SET_ASIDE_STATUSES: readonly VacancyStatus[] = [
   'FILTERED_OUT',
   'DECLINED',
