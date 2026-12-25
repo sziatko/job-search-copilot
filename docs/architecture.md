@@ -151,7 +151,8 @@ apps/web  useVacancyRows()  (TanStack Query)
 apps/web  ApplyDialog "mark as applied"  →  POST /api/v1/vacancies/:id/apply { salaryInApplication?, ... }
 apps/mcp  record_application { company, title, ... }
   → ApplicationService.record()   (packages/core, one transaction)
-      → find the vacancy: by id / by applyUrl / a unique (company,title) match;
+      → find the vacancy: by id / by applyUrl / by (company,title): the only match, or
+        the only one not FILTERED_OUT, DECLINED or UNAVAILABLE;
         none → VacancyNotFoundError, nothing written (never creates)
       → writeStatus(APPLIED), only from a triage status: already in the pipeline, or
         another record got there first → AlreadyAppliedError

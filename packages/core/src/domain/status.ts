@@ -13,6 +13,14 @@ export const TRIAGE_STATUSES = [
   'FILTERED_OUT',
 ] as const satisfies readonly VacancyStatus[];
 
+/** Turned down or gone. `record`'s match by name passes these over when exactly one other
+ * vacancy has the name (ADR-0045). NEW is not one: nobody has turned it down yet. */
+export const SET_ASIDE_STATUSES: readonly VacancyStatus[] = [
+  'FILTERED_OUT',
+  'DECLINED',
+  'UNAVAILABLE',
+];
+
 /** Where a first analysis moves a vacancy out of NEW (ADR-0033), and only from NEW. */
 export function statusAfterAnalysis(recommendation: Recommendation): VacancyStatus {
   return recommendation === 'SKIP' ? 'FILTERED_OUT' : 'NOT_REVIEWED';

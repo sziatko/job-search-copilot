@@ -8,6 +8,7 @@ import {
   InvalidApplicationInputError,
   VacancyNotFoundError,
 } from '../domain/errors';
+import { matchKeys } from '../domain/identity';
 import { TagService } from '../tags/tag.service';
 import { VacancyService } from '../vacancies/vacancy.service';
 import { ApplicationService } from './application.service';
@@ -233,12 +234,105 @@ describe('ApplicationService', () => {
       expect(notes(result)).toEqual([ANALYZED]);
     });
 
-    it('throws AmbiguousVacancyMatchError on more than one match', async () => {
-      await seedVacancy({ company: 'Dup Co', title: 'Engineer' });
-      await seedVacancy({ company: 'Dup Co', title: 'Engineer' });
-      await expect(
-        applications.record(userId, { company: 'Dup Co', title: 'Engineer' }),
-      ).rejects.toBeInstanceOf(AmbiguousVacancyMatchError);
+    describe('several matches', () => {
+      const name = { company: 'Dup Co', title: 'Engineer' };
+
+      /** The user's vacancies with their journals: what a refused record must not change. */
+      const snapshot = () =>
+        prisma.vacancy.findMany({
+          where: { userId },
+          orderBy: { id: 'asc' },
+          include: { statusChanges: { orderBy: { id: 'asc' } }, comments: true },
+        });
+
+      it.each(['FILTERED_OUT', 'DECLINED', 'UNAVAILABLE'] as const)(
+        'records on the only one not set aside, beside a %s one',
+        async (status) => {
+          const setAside = await seedVacancy({ ...name, status });
+          const open = await seedVacancy(name);
+          const before = await journal(setAside.id);
+
+          const result = await applications.record(userId, name);
+
+          expect(result.id).toBe(open.id);
+          expect(result.status).toBe('APPLIED');
+          expect((await vacancies.getById(userId, setAside.id))?.status).toBe(status);
+          expect(await journal(setAside.id)).toEqual(before);
+        },
+      );
+
+      it('is ambiguous between those not set aside, a NEW one included', async () => {
+        const setAside = await seedVacancy({ ...name, status: 'DECLINED' });
+        const analyzed = await seedVacancy(name);
+        const unscored = await prisma.vacancy.create({
+          data: {
+            userId,
+            ...name,
+            ...matchKeys(name.company, name.title),
+            applyUrl: 'https://example.com/jobs/unscored',
+          },
+        });
+        const before = await snapshot();
+
+        const refused = applications.record(userId, name);
+
+        await expect(refused).rejects.toBeInstanceOf(AmbiguousVacancyMatchError);
+        await expect(refused).rejects.toThrow('matches 2 existing vacancies');
+        await expect(refused).rejects.toThrow(new RegExp(`\\(ids: (?!.*\\b${setAside.id}\\b)`));
+        await expect(refused).rejects.toThrow(new RegExp(`\\b${analyzed.id}\\b`));
+        await expect(refused).rejects.toThrow(new RegExp(`\\b${unscored.id}\\b`));
+        expect(await snapshot()).toEqual(before);
+      });
+
+      it('is ambiguous between all of them when all are set aside', async () => {
+        const first = await seedVacancy({ ...name, status: 'FILTERED_OUT' });
+        const second = await seedVacancy({ ...name, status: 'UNAVAILABLE' });
+        const before = await snapshot();
+
+        const refused = applications.record(userId, name);
+
+        await expect(refused).rejects.toBeInstanceOf(AmbiguousVacancyMatchError);
+        await expect(refused).rejects.toThrow('matches 2 existing vacancies');
+        await expect(refused).rejects.toThrow(new RegExp(`\\b${first.id}\\b`));
+        await expect(refused).rejects.toThrow(new RegExp(`\\b${second.id}\\b`));
+        expect(await snapshot()).toEqual(before);
+      });
+
+      it('throws AlreadyAppliedError when the only one not set aside is in the pipeline', async () => {
+        await seedVacancy({ ...name, status: 'DECLINED' });
+        const applied = await seedVacancy(name);
+        await applications.record(userId, { vacancyId: applied.id });
+        const before = await snapshot();
+
+        const refused = applications.record(userId, name);
+
+        await expect(refused).rejects.toBeInstanceOf(AlreadyAppliedError);
+        await expect(refused).rejects.toThrow(`Vacancy ${applied.id} is already APPLIED`);
+        expect(await snapshot()).toEqual(before);
+      });
+
+      it('undoes a batch whose second item of the name finds the first one applied', async () => {
+        await seedVacancy({ ...name, status: 'DECLINED' });
+        await seedVacancy(name);
+        const before = await snapshot();
+
+        await expect(applications.recordMany(userId, [name, name])).rejects.toBeInstanceOf(
+          AlreadyAppliedError,
+        );
+        expect(await snapshot()).toEqual(before);
+      });
+    });
+
+    it('records on a single match even when it is set aside', async () => {
+      const vacancy = await seedVacancy({ status: 'DECLINED' });
+
+      const result = await applications.record(userId, {
+        company: 'Acme',
+        title: 'Backend Engineer',
+      });
+
+      expect(result.id).toBe(vacancy.id);
+      expect(result.status).toBe('APPLIED');
     });
 
     it('throws for blank company/title', async () => {

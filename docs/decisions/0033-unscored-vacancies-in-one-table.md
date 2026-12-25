@@ -64,8 +64,9 @@ only: [`domain-model.md` § Intake](../domain-model.md#intake).
 - `sort=recommended` puts the unanalysed last (`NULLS LAST` on `asc`); the paging cost
   is in [ADR-0030](0030-cursor-paging.md).
 - Filtered-out rows and a role reposted under a new link (two rows, one name) are
-  candidates for `record` too, so `record_application` by name meets more ambiguous
-  matches.
+  candidates for `record` too. `record_application` by name passes over those set aside
+  when exactly one other is left ([ADR-0045](0045-record-finds-never-creates.md)); the
+  rest are ambiguous matches.
 - A change to the key functions leaves stored keys in the old shape, and needs a
   backfill. `npm run backfill:match-keys -w @job-search-copilot/core` fills only null
   keys (dry run by default, `--commit` to write); rewriting stored ones would extend it.
