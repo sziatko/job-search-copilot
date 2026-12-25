@@ -4,7 +4,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { toast } from 'sonner';
+import { describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/router';
 import { AUTH_URL, buildHandlers, sessionHandler, statsHandler } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
@@ -108,17 +109,28 @@ describe('sign-in', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
-  it('closes the dialog when the sign-out fails', async () => {
-    const { router, requests, button } = await renderSignOut(() =>
-      HttpResponse.json({ message: 'Made-up failure' }, { status: 500 }),
-    );
+  it.each([
+    {
+      failure: 'the API answers with an error',
+      response: () => HttpResponse.json({ message: 'Made-up failure' }, { status: 500 }),
+      message: 'Made-up failure',
+    },
+    {
+      failure: 'the API cannot be reached',
+      response: () => HttpResponse.error(),
+      message: 'Sign-out failed',
+    },
+  ])('stays on the page with a toast when $failure', async ({ response, message }) => {
+    const toasted = vi.spyOn(toast, 'error');
+    const { router, button } = await renderSignOut(response);
 
     await userEvent.click(button);
     await confirmSignOut();
-    await waitFor(() => expect(requests.signOut).toBe(1));
+    await waitFor(() => expect(toasted).toHaveBeenCalledWith(message));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+    toasted.mockRestore();
   });
 });
 
