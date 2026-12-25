@@ -106,6 +106,7 @@ describe('VacancyPage', () => {
     // The company's others, this one left out.
     const others = await card(/other vacancies at acme/i);
     expect(await others.findByText('Frontend Engineer')).toBeInTheDocument();
+    expect(others.getByText('1 vacancy')).toBeInTheDocument();
     expect(others.queryByText('Backend Engineer')).not.toBeInTheDocument();
     expect(others.queryByText('Data Engineer')).not.toBeInTheDocument();
     expect(others.getByRole('link', { name: /open vacancy details/i })).toHaveAttribute(
