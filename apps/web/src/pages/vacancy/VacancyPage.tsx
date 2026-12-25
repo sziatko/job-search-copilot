@@ -4,6 +4,7 @@ import { Card, CardHead, CardSub, CardTitle } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SplitGrid } from '@/components/ui/SplitGrid';
 import { View } from '@/components/ui/View';
+import { vacancyWord } from '@/lib/vacancies/constants';
 import { BackLink } from './BackLink';
 import { CommentForm } from './CommentForm';
 import { Comments } from './Comments';
@@ -104,7 +105,7 @@ function VacancyView() {
           <CardSub>
             {page.othersPending
               ? 'Loading…'
-              : `${page.others.length} ${page.others.length === 1 ? 'vacancy' : 'vacancies'}`}
+              : `${page.others.length} ${vacancyWord(page.others.length)}`}
           </CardSub>
         </CardHead>
         <OtherVacancies items={page.others} pending={page.othersPending} />

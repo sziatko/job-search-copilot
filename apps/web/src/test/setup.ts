@@ -52,6 +52,10 @@ window.scrollTo = (() => {}) as typeof window.scrollTo;
 // opened from. A no-op, so a test can `vi.spyOn` it.
 Element.prototype.scrollIntoView = () => {};
 
+// jsdom has no checkVisibility; `Modal`'s focus trap asks it about every Tab stop. jsdom
+// applies no stylesheet, so everything is "visible"; the e2e tests hold the hidden case.
+Element.prototype.checkVisibility = () => true;
+
 // jsdom lays nothing out — every measurement is 0, which makes the row virtualizer
 // render an empty window. Give elements a usable box so tests that render a
 // virtualized table see rows.

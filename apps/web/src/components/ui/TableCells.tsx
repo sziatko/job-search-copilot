@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { isSafeExternalUrl } from '@/lib/url';
+import { vacancyWord } from '@/lib/vacancies/constants';
 import { IconHistory, IconPlus } from '../icons';
 import { Tip } from './Tip';
 
@@ -88,7 +89,7 @@ export function CompanyHistoryButton({
           read out "7, 7 other vacancies at contoso". */}
       <span aria-hidden>{others}</span>
       <Tip>
-        {others} other {others === 1 ? 'vacancy' : 'vacancies'} at {company}
+        {others} other {vacancyWord(others)} at {company}
       </Tip>
     </button>
   );

@@ -8,10 +8,10 @@ const isRadio = (element: HTMLElement): element is HTMLInputElement =>
   element instanceof HTMLInputElement && element.type === 'radio';
 
 /** Where Tab stops in the dialog. A radio group is one stop, its checked radio. A negative
- * `tabIndex` is no stop, on any kind of element: the browser skips it. */
+ * `tabIndex` or an element hidden by CSS is no stop: the browser skips it. */
 function tabStops(dialog: HTMLElement): HTMLElement[] {
   const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-    (el) => el.tabIndex >= 0,
+    (el) => el.tabIndex >= 0 && el.checkVisibility({ visibilityProperty: true }),
   );
   const checkedGroups = focusable.filter(isRadio).flatMap((r) => (r.checked ? [r.name] : []));
   return focusable.filter((el) => !isRadio(el) || el.checked || !checkedGroups.includes(el.name));

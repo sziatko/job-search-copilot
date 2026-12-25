@@ -10,8 +10,9 @@ import { TagToneField } from '@/components/vacancies/TagToneField';
 import { CHIP_TONE } from '@/lib/tags/constants';
 import { type TagRef, tagKey } from '@/lib/tags/types';
 import { useDeleteTag, useTags, useUpdateTag } from '@/lib/tags/useTags';
+import { vacancyWord } from '@/lib/vacancies/constants';
 
-const vacancies = (count: number) => `${count} ${count === 1 ? 'vacancy' : 'vacancies'}`;
+const vacancies = (count: number) => `${count} ${vacancyWord(count)}`;
 
 /** Renames a tag and picks its tone. A taken name's 409 stays here, for another try. */
 function EditTagDialog({ tag, onClose }: { tag: TagRef; onClose: () => void }) {

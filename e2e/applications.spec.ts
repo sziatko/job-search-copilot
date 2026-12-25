@@ -108,6 +108,32 @@ test('the Status filter: Active goes alone, two statuses press no tile', async (
   await expect(page).toHaveURL(/\/applications$/);
 });
 
+test('Tab stays in the dialog when its first and last stops are hidden', async ({ page }) => {
+  await page.goto('/applications');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  const boxes = dialog.getByRole('checkbox');
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(boxes.first()).toHaveAccessibleName('Active');
+  const second = await boxes.nth(1).elementHandle();
+  await boxes.first().evaluate((el) => {
+    if (el.parentElement) el.parentElement.style.display = 'none';
+  });
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).evaluate((el) => {
+    el.style.visibility = 'hidden';
+  });
+  const isFocused = () => second?.evaluate((el) => el === document.activeElement);
+
+  // The dialog itself has the focus on open.
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Tab');
+  expect(await isFocused()).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  await expect(cancel).toBeFocused();
+});
+
 test('a tile keeps the score filter, and an empty list says so on a phone', async ({
   page,
   db,
