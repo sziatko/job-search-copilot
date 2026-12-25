@@ -7,8 +7,9 @@ keeps them: one place to triage what is worth applying to, and to follow each
 application from *applied* to an offer or a rejection.
 
 **In daily use since October 2026, and still growing.** It covers what my own job
-search needs: keeping vacancies, triaging them and tracking applications. The analysis happens in Claude; the app organises, tracks and lets me
-review fast. New parts come as I need them — see the [roadmap](#roadmap).
+search needs: keeping vacancies, triaging them and tracking applications. The analysis
+happens in Claude; the app organises, tracks and lets me review fast.
+New parts come as I need them — see the [roadmap](#roadmap).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark.png">
@@ -91,7 +92,7 @@ feed the app instead.
 
 - **Dashboard** — counters, a funnel from logged to interview, where the rest dropped
   out, the top recommended vacancies not yet reviewed, and the status changes of the last
-  48 hours. Every row opens its vacancy.
+  48 hours. A row in these two lists opens its vacancy.
 - **Search** — on every page, from the top bar: by company, title or `#id`. On a list page
   it can stay within that page's statuses.
 - **Vacancy tables** — infinite scroll, sorting and filters by date, score, recommendation
