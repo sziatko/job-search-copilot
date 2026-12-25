@@ -113,20 +113,15 @@ describe('sign-in', () => {
     {
       failure: 'the API answers with an error',
       response: () => HttpResponse.json({ message: 'Made-up failure' }, { status: 500 }),
-      message: 'Made-up failure',
     },
-    {
-      failure: 'the API cannot be reached',
-      response: () => HttpResponse.error(),
-      message: 'Sign-out failed',
-    },
-  ])('stays on the page with a toast when $failure', async ({ response, message }) => {
+    { failure: 'the API cannot be reached', response: () => HttpResponse.error() },
+  ])('stays on the page with a toast when $failure', async ({ response }) => {
     const toasted = vi.spyOn(toast, 'error');
     const { router, button } = await renderSignOut(response);
 
     await userEvent.click(button);
     await confirmSignOut();
-    await waitFor(() => expect(toasted).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(toasted).toHaveBeenCalledWith('Could not sign out. Try again.'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');

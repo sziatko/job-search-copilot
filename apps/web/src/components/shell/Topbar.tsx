@@ -19,9 +19,9 @@ function SignOutButton() {
   async function signOut() {
     setAsking(false);
     // A request that never reaches the API rejects instead of returning an `error`.
-    const { error } = await authClient.signOut().catch(() => ({ error: { message: undefined } }));
+    const { error } = await authClient.signOut().catch(() => ({ error: true }));
     if (error) {
-      toast.error(error.message ?? 'Sign-out failed');
+      toast.error('Could not sign out. Try again.');
       return;
     }
     queryClient.clear();
