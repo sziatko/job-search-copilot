@@ -20,7 +20,7 @@ test('changeKind: only docs paths are docs', () => {
     ['docs/decisions/0001-a.md', 'docs/diagram.png'],
     ['apps/web/src/components/ui/README.md'],
     ['.claude'],
-    ['.claude', 'docs/backlog.md'],
+    ['.claude', 'docs/architecture.md'],
   ]) {
     assert.equal(changeKind(paths), 'docs', paths.join(' '));
   }
@@ -49,7 +49,7 @@ test('changeKind: anything else is code, whatever comes with it', () => {
     ['.gitmodules'],
     ['package-lock.json'],
     ['packages/core/prisma/migrations/1_a/migration.sql'],
-    ['docs/backlog.md', 'apps/api/src/main.ts'],
+    ['docs/architecture.md', 'apps/api/src/main.ts'],
     ['e2e/vacancies.spec.ts', 'apps/web/src/main.tsx'],
     // Look like the others until the last characters.
     ['README.md.ts'],

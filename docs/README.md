@@ -11,7 +11,6 @@ it: [`development.md`](development.md).
 | [`development.md`](development.md) | Running it locally: the Docker stack, the databases, the MCP server, API keys, scripts, the tests, [what enforces the standards](development.md#standards), [secrets](development.md#secrets), gotchas. |
 | [`deployment.md`](deployment.md) | The server: its layout, the first start, deploying a version, rolling back. |
 | [`decisions/`](decisions/) | One ADR per decision other code depends on. |
-| [`backlog.md`](backlog.md) | Ideas and fixes not yet planned. |
 | [`packages/core/README.md`](../packages/core/README.md) | The domain layer, and why the apps run its build rather than its source. |
 | [`packages/core/prisma/README.md`](../packages/core/prisma/README.md) | The database and migrations: the commands, the rules for a migration in review. |
 | [`apps/web/src/components/ui/README.md`](../apps/web/src/components/ui/README.md) | The UI library: how to use a primitive, how to add one. |

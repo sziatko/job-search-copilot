@@ -55,8 +55,7 @@ only: [`domain-model.md` § Intake](../domain-model.md#intake).
   posting with the same company and title for a known one: the posting was lost, and a
   collector sending the text by the answered id wrote it onto the other row, where it is
   never overwritten. Matching by url only, a role reposted under a new link is a second
-  vacancy, analysed twice; catching those is the analyzer's
-  ([`backlog.md`](../backlog.md#catch-duplicates-intake-misses)).
+  vacancy, analysed twice; catching those is left to the analyzer.
 - **`DECLINED` for the analyzer's `SKIP`** — mixes "the analyzer said no" with "I said
   no", and the dashboard counts the latter.
 
@@ -66,8 +65,7 @@ only: [`domain-model.md` § Intake](../domain-model.md#intake).
   is in [ADR-0030](0030-cursor-paging.md).
 - Filtered-out rows and a role reposted under a new link (two rows, one name) are
   candidates for `record` too, so `record_application` by name meets more ambiguous
-  matches
-  ([`backlog.md`](../backlog.md#record_application-by-name-meets-old-filtered-out-rows)).
+  matches.
 - A change to the key functions leaves stored keys in the old shape, and needs a
   backfill. `npm run backfill:match-keys -w @job-search-copilot/core` fills only null
   keys (dry run by default, `--commit` to write); rewriting stored ones would extend it.
