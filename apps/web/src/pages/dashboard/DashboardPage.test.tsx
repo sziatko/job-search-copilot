@@ -397,7 +397,8 @@ describe('DashboardPage', () => {
     expect(await screen.findByRole('heading', { name: /pipeline funnel/i })).toBeInTheDocument();
     expectLoadedPage();
     // A skeleton for each tile the page draws, so a new one is not missed. The chips
-    // are data, not tiles. The cards' shapes are the visual tests' to compare.
+    // are data, not tiles. The boxes' places and heights are compared in
+    // `e2e/dashboard.spec.ts`.
     const chips = screen.getByRole('group', { name: 'Filter by status' });
     const loaded = screen.getAllByTestId('kpi-tile').filter((tile) => !chips.contains(tile));
     expect(loaded).toHaveLength(tiles);
@@ -445,6 +446,10 @@ describe('DashboardPage', () => {
       expect(within(page).getAllByText(both)).toHaveLength(2);
     }
     expect(within(page).queryByRole('heading')).not.toBeInTheDocument();
+    // Without the hidden parts, only "Loading…" is left.
+    const heard = page.cloneNode(true) as HTMLElement;
+    for (const hidden of heard.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+    expect(heard).toHaveTextContent(/^Loading…$/);
     hold.release();
     await screen.findByRole('heading', { name: /pipeline funnel/i });
   });
