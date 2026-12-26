@@ -249,6 +249,8 @@ describe('VacancyPage', () => {
     // The header row and three of placeholders.
     const table = within(page.getByRole('table', { hidden: true }));
     expect(table.getAllByRole('row', { hidden: true })).toHaveLength(4);
+    // Nothing in the placeholder takes the focus.
+    expect(page.getByRole('table', { hidden: true }).closest('[inert]')).not.toBeNull();
     // None of it is read out: only the loading text and the Back link are.
     expect(page.queryByRole('heading')).not.toBeInTheDocument();
     expect(page.queryByRole('table')).not.toBeInTheDocument();
@@ -264,7 +266,7 @@ describe('VacancyPage', () => {
     );
 
     const others = await card(/other vacancies at acme/i);
-    const table = await expectSkeletonTable('Vacancy', others);
+    const table = await expectSkeletonTable('Vacancy', 1, others);
     hold.release();
     await expectLoadedTable(table, 'Data Engineer');
   });

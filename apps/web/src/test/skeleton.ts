@@ -4,10 +4,12 @@ import { expect } from 'vitest';
 /**
  * The table under the header `column`, caught while its rows load: busy, the
  * "Loading…" a screen reader hears, and three skeleton rows with one cell per header
- * column — so a table that gains a column but not in its skeleton fails here.
+ * column, each with a bar in it, and `icons` icon squares in the row — so a table that
+ * gains a column but not in its skeleton fails here.
  */
 export async function expectSkeletonTable(
   column: string,
+  icons: number,
   scope: Pick<typeof screen, 'findByRole'> = screen,
 ) {
   const header = await scope.findByRole('columnheader', { name: column });
@@ -18,6 +20,13 @@ export async function expectSkeletonTable(
   expect(rows).toHaveLength(3);
   const [firstRow] = rows;
   expect(firstRow.cells).toHaveLength(within(table).getAllByRole('columnheader').length);
+  for (const cell of firstRow.cells) {
+    expect(within(cell).queryAllByTestId('skeleton-bar')).not.toHaveLength(0);
+  }
+  const squares = within(firstRow)
+    .queryAllByTestId('skeleton-icons')
+    .flatMap((group) => within(group).getAllByTestId('skeleton-bar'));
+  expect(squares).toHaveLength(icons);
   return table;
 }
 

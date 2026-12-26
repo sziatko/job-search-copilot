@@ -2,7 +2,7 @@ import { Fact, FactList } from '@/components/ui/FactList';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { InlineSkeleton, SkeletonCard } from '@/components/ui/SkeletonCard';
 import { SplitGrid } from '@/components/ui/SplitGrid';
-import { IconsSkeleton } from '@/components/ui/TableCells';
+import { IconsSkeleton, LineSkeleton, RoundSkeleton } from '@/components/ui/TableCells';
 import { BackLink } from './BackLink';
 import { FACT_LABELS } from './Facts';
 import { HEADER_ROW } from './Header';
@@ -57,9 +57,7 @@ function TimelineSkeleton() {
       className="flex w-27 flex-none flex-col items-center gap-2 text-center"
       data-testid="skeleton-step"
     >
-      <div className={`size-6.5 ${ROUND}`}>
-        <Skeleton className="h-full" />
-      </div>
+      <RoundSkeleton className="size-6.5" />
       <div className="w-full text-caption">
         <InlineSkeleton className="w-16" bar="h-3" />
       </div>
@@ -84,9 +82,7 @@ function DescriptionSkeleton() {
       <div className="h-55 overflow-hidden px-4 pb-4">
         {Array.from({ length: 10 }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
-          <div key={i} className="flex h-5 items-center">
-            <Skeleton className="h-3 w-full" />
-          </div>
+          <LineSkeleton key={i} width="w-full" height="h-5" />
         ))}
       </div>
       <div className="mx-4 mt-2 mb-4">
@@ -101,9 +97,7 @@ function CommentsSkeleton() {
   return (
     <>
       <div className="flex items-start gap-3 px-4 py-3" data-testid="skeleton-comment">
-        <div className={`size-6.5 flex-none ${ROUND}`}>
-          <Skeleton className="h-full" />
-        </div>
+        <RoundSkeleton className="size-6.5 flex-none" />
         <div className="min-w-0 flex-1">
           <div className="text-small">
             <InlineSkeleton className="w-24" bar="h-3" />

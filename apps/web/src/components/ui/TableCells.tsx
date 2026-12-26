@@ -36,7 +36,7 @@ export function TagSkeleton() {
 /** `count` icon buttons while they load, on one line. */
 export function IconsSkeleton({ count }: { count: number }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2" data-testid="skeleton-icons">
       {Array.from({ length: count }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
         <Skeleton key={i} className="size-7.5" />

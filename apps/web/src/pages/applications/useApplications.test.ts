@@ -188,7 +188,7 @@ describe('ApplicationsPage / useApplications', () => {
     mswServer.use(hold.handler);
     renderApplications();
 
-    const table = await expectSkeletonTable('Role');
+    const table = await expectSkeletonTable('Role', 3);
     // The skeleton stands in for the empty state too, until there is data to judge.
     expect(screen.queryByText('No applications recorded yet.')).not.toBeInTheDocument();
     hold.release();
@@ -209,7 +209,9 @@ describe('ApplicationsPage / useApplications', () => {
         .map((tile) => tile.textContent),
     ).toEqual(['Total', 'Active', 'Timeout', '', '', '', 'Applied', 'Rejected']);
     expect(within(part).getAllByText('Loading…')).toHaveLength(1);
-    expect(within(part).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(part).queryByRole('button', { hidden: true })).not.toBeInTheDocument();
+    // Nothing in the placeholder takes the focus.
+    expect(first.closest('[inert]')).not.toBeNull();
 
     hold.release();
     expect(await screen.findByRole('button', { name: /^Total: / })).toBeInTheDocument();

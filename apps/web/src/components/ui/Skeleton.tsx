@@ -7,6 +7,7 @@ export function Skeleton({ className, style }: { className: string; style?: CSSP
   return (
     <span
       aria-hidden
+      data-testid="skeleton-bar"
       className={`block animate-shimmer rounded-sm bg-linear-90/srgb from-surface-sunken from-25% via-surface-alt via-50% to-surface-sunken to-75% bg-size-[200%_100%] motion-reduce:animate-none ${className}`}
       style={style}
     />

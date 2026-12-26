@@ -40,6 +40,7 @@ test.describe('at 1440 px wide, while the queue loads', () => {
     const dialog = page.getByRole('dialog', { name: 'Filters' });
     const tags = dialog.getByRole('group', { name: 'Tags' });
     await expect(tags.getByTestId('skeleton-row')).toHaveCount(3);
+    await expect(tags.getByText('Search tags')).toBeVisible();
     const { height } = await boxOf(dialog);
 
     release();
