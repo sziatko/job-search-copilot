@@ -7,11 +7,9 @@ import {
   type UserDb,
   type UserTx,
 } from '../db/for-user';
-import { textFilters } from '../db/like';
-import { cursorArgs, keepCursorRow, toCursorPage } from '../db/paging';
 import { getPrisma } from '../db/prisma-client';
 import { ALL_COMMENTS } from '../domain/comments';
-import { companyMatchCounts, SAME_COMPANY_STATUSES, sameCompanyNames } from '../domain/company';
+import { companyMatchCounts } from '../domain/company';
 import {
   AlreadyAnalysedError,
   InvalidApplicationInputError,
@@ -24,12 +22,15 @@ import { parseRecommendation } from '../domain/recommendation';
 import {
   commentOn,
   firstStatus,
+  isTimedOut,
+  PIPELINE_STATUSES,
   statusAfterAnalysis,
   statusAfterReanalysis,
   writeStatus,
 } from '../domain/status';
 import { attachTags, createTags, lockVacancies, VACANCY_TAGS, withTags } from '../domain/tags';
 import { applyUrlKey, buildSyntheticApplyUrl, normalizeApplyUrl } from '../domain/url';
+import { readPage, sharedClauses } from '../domain/vacancy-list';
 import type {
   ListVacanciesFilters,
   ListVacanciesResult,
@@ -116,8 +117,38 @@ const LIST_SELECT = {
   comments: ANALYZER_COMMENT,
   status: true,
   statusChangedAt: true,
+  salaryInApplication: true,
+  usedTailoredResume: true,
+  sentCoverLetter: true,
   tags: VACANCY_TAGS,
 } satisfies Prisma.VacancySelect;
+
+type ApplicationColumns = Pick<
+  Vacancy,
+  'salaryInApplication' | 'usedTailoredResume' | 'sentCoverLetter'
+>;
+
+/** Moves what applying wrote into `application`, null outside the pipeline. */
+function withApplication<
+  T extends ApplicationColumns & { status: VacancyStatus; statusChangedAt: Date },
+>(
+  row: T,
+  now: Date,
+): Omit<T, keyof ApplicationColumns> & { application: VacancyListItem['application'] } {
+  const { salaryInApplication, usedTailoredResume, sentCoverLetter, ...rest } = row;
+  const applied = (PIPELINE_STATUSES as readonly VacancyStatus[]).includes(row.status);
+  return {
+    ...rest,
+    application: applied
+      ? {
+          salaryInApplication,
+          usedTailoredResume,
+          sentCoverLetter,
+          timedOut: isTimedOut(row.status, row.statusChangedAt, now),
+        }
+      : null,
+  };
+}
 
 interface Analysis {
   matchScore: number;
@@ -445,54 +476,31 @@ export class VacancyService {
   /** List/search — omits fullText to keep results compact. Use getById for the full record. */
   async list(userId: string, filters: ListVacanciesFilters = {}): Promise<ListVacanciesResult> {
     const db = forUser(this.db, userId);
-    // Under one AND, so `sameCompanyAs` narrows a `company` term rather than replacing it.
-    const and = [
-      ...textFilters(filters),
-      ...(filters.sameCompanyAs
-        ? [
-            { company: { in: await sameCompanyNames(db, filters.sameCompanyAs) } },
-            SAME_COMPANY_STATUSES,
-          ]
-        : []),
-    ];
-    const where: Prisma.VacancyWhereInput = {
-      ...(filters.recommendation?.length && { recommendation: { in: filters.recommendation } }),
-      ...(filters.status?.length && { status: { in: filters.status } }),
-      ...(filters.tag?.length && { tags: { some: { tagId: { in: filters.tag } } } }),
-      ...((filters.minScore !== undefined || filters.maxScore !== undefined) && {
-        matchScore: { gte: filters.minScore, lte: filters.maxScore },
-      }),
-      ...((filters.addedFrom || filters.addedTo) && {
-        createdAt: { gte: filters.addedFrom, lt: filters.addedTo },
-      }),
-      ...(filters.applyUrl !== undefined && {
-        applyUrl: { in: filters.applyUrl.map(applyUrlKey) },
-      }),
-      ...(filters.hasText !== undefined && {
-        fullText: filters.hasText ? { not: null } : null,
-      }),
-      // Only when non-empty: keepCursorRow treats an empty `where` as its own case.
-      ...(and.length > 0 && { AND: and }),
-    };
+    const clauses = await sharedClauses(db, filters);
+    if (filters.status?.length) clauses.push({ status: { in: filters.status } });
+    if (filters.addedFrom || filters.addedTo) {
+      clauses.push({ createdAt: { gte: filters.addedFrom, lt: filters.addedTo } });
+    }
+    if (filters.applyUrl !== undefined) {
+      clauses.push({ applyUrl: { in: filters.applyUrl.map(applyUrlKey) } });
+    }
+    if (filters.hasText !== undefined) {
+      clauses.push({ fullText: filters.hasText ? { not: null } : null });
+    }
 
-    const limit = filters.limit ?? 20;
-    const { cursor } = filters;
-
-    const [rows, total] = await Promise.all([
+    const { items, total, nextCursor } = await readPage(db, clauses, filters, (page) =>
       db.vacancy.findMany({
-        where: keepCursorRow(where, cursor),
+        ...page,
         orderBy: ORDER_BY[filters.sort ?? 'newest'],
-        ...cursorArgs(cursor, limit),
         select: LIST_SELECT,
       }),
-      db.vacancy.count({ where }),
-    ]);
-
-    const { items, nextCursor } = toCursorPage(rows, cursor, limit);
+    );
+    // One clock for the page's `timedOut` flags.
+    const now = new Date();
     return {
       items: await withDerivedFields(
         db,
-        items.map((row) => withTags(withEstimation(row))),
+        items.map((row) => withApplication(withTags(withEstimation(row)), now)),
       ),
       total,
       nextCursor,

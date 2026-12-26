@@ -150,6 +150,18 @@ describe('Web↔API contract (e2e)', () => {
       .send({ salaryInApplication: '100 PLN/h', comment: 'Sent.' })
       .expect(204);
     await api.post(`/api/v1/vacancies/${bare}/apply`).send({ status: 'INTERVIEW' }).expect(204);
+    // The vacancy list carries the application, and null for a row not in the pipeline.
+    const list = await api.get('/api/v1/vacancies?limit=100').expect(200);
+    const application = new Map(
+      vacancyPageSchema.parse(list.body).items.map((item) => [item.id, item.application]),
+    );
+    expect(application.get(full)).toEqual({
+      salaryInApplication: '100 PLN/h',
+      usedTailoredResume: false,
+      sentCoverLetter: false,
+      timedOut: false,
+    });
+    expect(application.get(textOnly)).toBeNull();
     // One timed out, so `state=timedOut` has a row.
     await prisma.vacancy.update({
       where: { id: bare },

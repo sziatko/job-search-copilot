@@ -1,5 +1,6 @@
 import {
   AlreadyAnalysedError,
+  AlreadyAppliedError,
   DomainError,
   RateLimitedError,
   TagNameTakenError,
@@ -18,6 +19,7 @@ import type { Response } from 'express';
 /** The DomainErrors that are not a 422. */
 const STATUS_OF = new Map<unknown, HttpStatus>([
   [AlreadyAnalysedError, HttpStatus.CONFLICT],
+  [AlreadyAppliedError, HttpStatus.CONFLICT],
   [VacancyNotFoundError, HttpStatus.NOT_FOUND],
   [TagNotFoundError, HttpStatus.NOT_FOUND],
   [TagNameTakenError, HttpStatus.CONFLICT],

@@ -14,7 +14,7 @@ import {
   SameStatusError,
   VacancyNotFoundError,
 } from '../domain/errors';
-import { companyGroupKey } from '../domain/identity';
+import { companyGroupKey, matchKeys } from '../domain/identity';
 import { writeStatus } from '../domain/status';
 import { VacancyIntakeService } from '../intake/vacancy-intake.service';
 import { TagService } from '../tags/tag.service';
@@ -778,6 +778,81 @@ describe('VacancyService', () => {
       await expect(service.getMany(userId, [mine, 999_999, theirs])).rejects.toThrow(
         new VacancyNotFoundError(`Vacancy 999999, ${theirs} not found`),
       );
+    });
+  });
+
+  it('gives 50 rows without a limit', async () => {
+    await getPrisma().vacancy.createMany({
+      data: Array.from({ length: 51 }, (_, i) => ({
+        userId,
+        company: 'Acme',
+        title: `Role ${i}`,
+        applyUrl: `https://example.com/many/${i}`,
+        ...matchKeys('Acme', `Role ${i}`),
+      })),
+    });
+
+    const page = await service.list(userId);
+
+    expect(page.items).toHaveLength(50);
+    expect(page.total).toBe(51);
+    expect(page.nextCursor).toEqual(expect.any(Number));
+  });
+
+  describe('application', () => {
+    const applications = new ApplicationService();
+    const saved = async () => (await service.save(userId, input())).vacancy.id;
+    const listed = async () => (await service.list(userId)).items[0];
+    const quietFor40Days = (id: number) =>
+      getPrisma().vacancy.update({
+        where: { id },
+        data: { statusChangedAt: new Date(Date.now() - 40 * 86_400_000) },
+      });
+
+    it('is null for a vacancy never applied to', async () => {
+      await saved();
+      expect((await listed()).application).toBeNull();
+    });
+
+    it('carries what applying wrote', async () => {
+      await applications.record(userId, {
+        vacancyId: await saved(),
+        salaryInApplication: '90 PLN/h',
+        usedTailoredResume: true,
+      });
+      expect((await listed()).application).toEqual({
+        salaryInApplication: '90 PLN/h',
+        usedTailoredResume: true,
+        sentCoverLetter: false,
+        timedOut: false,
+      });
+    });
+
+    it('is timed out when an open application has not moved for 40 days', async () => {
+      const id = await saved();
+      await applications.record(userId, { vacancyId: id, status: 'AWAITING' });
+      await quietFor40Days(id);
+      expect((await listed()).application?.timedOut).toBe(true);
+    });
+
+    it('is not timed out when the application is closed', async () => {
+      const id = await saved();
+      await applications.record(userId, { vacancyId: id, status: 'REJECTED' });
+      await quietFor40Days(id);
+      expect((await listed()).application?.timedOut).toBe(false);
+    });
+
+    it('is null once the vacancy is set back to triage', async () => {
+      const id = await saved();
+      await applications.record(userId, { vacancyId: id, salaryInApplication: '90 PLN/h' });
+      await service.updateStatus(userId, id, 'SAVED_FOR_LATER');
+
+      const item = await listed();
+
+      expect(item.application).toBeNull();
+      expect(item).not.toHaveProperty('salaryInApplication');
+      expect(item).not.toHaveProperty('usedTailoredResume');
+      expect(item).not.toHaveProperty('sentCoverLetter');
     });
   });
 

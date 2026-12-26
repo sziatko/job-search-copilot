@@ -758,38 +758,19 @@ describe('job-search-copilot MCP server', () => {
     expect(await total('SKIP')).toBe(0);
   });
 
-  it('list tools enforce their own paging ceilings and reject what falls outside them', async () => {
-    // The two list tools differ only in `pagination(maxLimit)`'s number. Nothing
-    // else exercises the bounds — every other call goes through at the defaults.
+  it('both list tools take a limit of 1 to 100 and refuse the rest', async () => {
+    // Nothing else exercises the bounds — every other call goes through at the defaults.
     const client = await connectedClient();
 
-    const atVacancyCeiling = await client.callTool({
-      name: 'list_vacancies',
-      arguments: { limit: 100 },
-    });
-    expect(atVacancyCeiling.isError).toBeFalsy();
+    for (const name of ['list_vacancies', 'list_applications']) {
+      const atCeiling = await client.callTool({ name, arguments: { limit: 100 } });
+      expect(atCeiling.isError, `${name} should take 100`).toBeFalsy();
 
-    for (const limit of [0, -1, 101]) {
-      const result = await client.callTool({
-        name: 'list_vacancies',
-        arguments: { limit },
-      });
-      expect(result.isError, `limit ${limit} should be rejected`).toBe(true);
+      for (const limit of [0, -1, 101]) {
+        const result = await client.callTool({ name, arguments: { limit } });
+        expect(result.isError, `${name} should reject limit ${limit}`).toBe(true);
+      }
     }
-
-    // 500 is inside one tool's ceiling and outside the other's, which is the
-    // reason the ceiling is a parameter rather than a shared constant.
-    const applicationsAt500 = await client.callTool({
-      name: 'list_applications',
-      arguments: { limit: 500 },
-    });
-    expect(applicationsAt500.isError).toBeFalsy();
-
-    const applicationsAt501 = await client.callTool({
-      name: 'list_applications',
-      arguments: { limit: 501 },
-    });
-    expect(applicationsAt501.isError).toBe(true);
   });
 
   it('list_vacancies pages through by nextCursor without shrinking total', async () => {

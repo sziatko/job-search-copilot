@@ -1,3 +1,4 @@
+import { LIST_LIMIT_MAX } from '@job-search-copilot/core';
 import { z } from 'zod';
 
 /** Max items one save / record / intake batch call accepts; the analysis batches take
@@ -29,20 +30,15 @@ export function uniqueIdBatch<Item extends z.ZodType<{ id: number }>>(item: Item
   );
 }
 
-/**
- * Cursor paging shared by the two list tools (ADR-0030). They differ only in their
- * ceiling (list_vacancies: 100, list_applications: 500) — pass that in.
- */
-export function pagination(maxLimit: number) {
-  return {
-    limit: z.number().int().min(1).max(maxLimit).optional(),
-    cursor: z
-      .int32()
-      .min(1)
-      .optional()
-      .describe("The next page: the previous call's `nextCursor`. Absent = the first page."),
-  };
-}
+/** Cursor paging shared by the two list tools (ADR-0030). */
+export const pagination = {
+  limit: z.number().int().min(1).max(LIST_LIMIT_MAX).optional(),
+  cursor: z
+    .int32()
+    .min(1)
+    .optional()
+    .describe("The next page: the previous call's `nextCursor`. Absent = the first page."),
+};
 
 /** What a list tool's description says about its paging. */
 export const PAGING_NOTE =

@@ -11,8 +11,6 @@ import {
   MODAL_TABLE_WIDTH,
   ModalVacancyTable,
 } from '@/components/vacancies/ModalVacancyTable';
-import { listApplicationsPage } from '@/lib/applications/api';
-import { type ApplicationListItem, isPipelineStatus } from '@/lib/applications/types';
 import { queryKeys } from '@/lib/queryKeys';
 import { listVacanciesPage } from '@/lib/vacancies/api';
 import {
@@ -48,18 +46,16 @@ function Results({
   error,
   isPending,
   items,
-  applications,
 }: {
   term: string;
   error: Error | null;
   isPending: boolean;
   items: readonly VacancyListItem[];
-  applications: readonly ApplicationListItem[] | undefined;
 }) {
   if (term === '') return <EmptyState>Type a company, role or #id.</EmptyState>;
   if (error) return <EmptyState>Failed to search: {error.message}</EmptyState>;
   if (isPending || items.length > 0) {
-    return <ModalVacancyTable items={items} applications={applications} loading={isPending} />;
+    return <ModalVacancyTable items={items} loading={isPending} />;
   }
   return <EmptyState>No vacancies match.</EmptyState>;
 }
@@ -99,17 +95,6 @@ export function SearchModal({
     placeholderData: keepPreviousData,
   });
 
-  // The ⏳ mark, the Salary and the CV / CL columns: both endpoints' `search` matches the
-  // same way, so the pipeline rows among the results are these applications. Only asked
-  // when a pipeline row can be among them.
-  // One page of 500: a term matching more applications loses the oldest marks and salaries.
-  const applications = useQuery({
-    queryKey: queryKeys.applicationSearch(term),
-    queryFn: () => listApplicationsPage({ search: term, limit: 500 }),
-    enabled: term !== '' && statuses.some(isPipelineStatus),
-    staleTime: 0,
-  });
-
   const items = data?.items ?? [];
 
   return (
@@ -144,13 +129,7 @@ export function SearchModal({
       {/* The table's place always holds something — an empty state until there are
           rows, then the table, which grows with them up to its 60vh scroll box — so
           the dialog does not jump from a bare form to a full table. */}
-      <Results
-        term={term}
-        error={error}
-        isPending={isPending}
-        items={items}
-        applications={applications.data?.items}
-      />
+      <Results term={term} error={error} isPending={isPending} items={items} />
 
       <DialogActions>
         <Button onClick={onClose}>Close</Button>

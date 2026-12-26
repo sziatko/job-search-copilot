@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/Button';
 import { DialogActions, DialogSub, DialogTitle } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
-import { listApplicationsPage } from '@/lib/applications/api';
 import { queryKeys } from '@/lib/queryKeys';
 import { listVacanciesPage } from '@/lib/vacancies/api';
 import { countLine, MODAL_TABLE_WIDTH, ModalVacancyTable } from './ModalVacancyTable';
@@ -16,8 +15,8 @@ import { countLine, MODAL_TABLE_WIDTH, ModalVacancyTable } from './ModalVacancyT
  *
  * Fetched when it opens, not with the table: the list only needs
  * `companyMatchCount` to draw the button, and the modal's rows are a different
- * query (a different scope, and up to 100 of them). `staleTime: 0` on both
- * queries, so every open refetches: the app's own status writes mark them stale
+ * query (a different scope, and up to 100 of them). `staleTime: 0`, so every open
+ * refetches: the app's own status writes mark them stale
  * (`staleAfter` in `lib/queryKeys.ts`), but a write from elsewhere — the MCP server,
  * another tab — would wait out the app's default staleness.
  */
@@ -39,15 +38,6 @@ export function CompanyHistoryModal({
     staleTime: 0,
   });
 
-  // This company's applications, every spelling (ADR-0032), for the ⏳ mark, the Salary and
-  // the CV / CL columns. One page of 500: a company with more applications loses the oldest
-  // marks and salaries.
-  const applications = useQuery({
-    queryKey: queryKeys.applicationCompany(company),
-    queryFn: () => listApplicationsPage({ sameCompanyAs: company, limit: 500 }),
-    staleTime: 0,
-  });
-
   const items = data?.items ?? [];
 
   return (
@@ -58,12 +48,7 @@ export function CompanyHistoryModal({
       {error ? (
         <EmptyState>Failed to load this company: {error.message}</EmptyState>
       ) : (
-        <ModalVacancyTable
-          items={items}
-          applications={applications.data?.items}
-          loading={isPending}
-          currentId={currentId}
-        />
+        <ModalVacancyTable items={items} loading={isPending} currentId={currentId} />
       )}
 
       <DialogActions>

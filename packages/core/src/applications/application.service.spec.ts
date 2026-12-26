@@ -453,6 +453,25 @@ describe('ApplicationService', () => {
     });
   });
 
+  it('gives 50 rows without a limit', async () => {
+    await prisma.vacancy.createMany({
+      data: Array.from({ length: 51 }, (_, i) => ({
+        userId,
+        company: 'Acme',
+        title: `Role ${i}`,
+        applyUrl: `https://example.com/many/${i}`,
+        status: 'APPLIED' as const,
+        ...matchKeys('Acme', `Role ${i}`),
+      })),
+    });
+
+    const page = await applications.list(userId);
+
+    expect(page.items).toHaveLength(50);
+    expect(page.total).toBe(51);
+    expect(page.nextCursor).toEqual(expect.any(Number));
+  });
+
   describe('list', () => {
     let acmeId: number;
     let acmeUrl: string;

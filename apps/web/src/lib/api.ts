@@ -56,7 +56,7 @@ export function parseResponse<T>(schema: z.ZodType<T>, data: unknown, label: str
  * `fallback` otherwise.
  *
  * The server says things the status code cannot — "This vacancy already has an
- * application" against a bare `HTTP 422` (`apps/api`'s DomainExceptionFilter sends
+ * application" against a bare `HTTP 409` (`apps/api`'s DomainExceptionFilter sends
  * `{ statusCode, error, message }`, and Nest's own errors carry the same key, as a
  * string or an array for validation failures). Reading it costs one parse of a body
  * that is already in memory; not reading it turns every refusal into the same

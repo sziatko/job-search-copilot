@@ -103,7 +103,7 @@ export function useVacancyRows(
     }),
     // Here, not at the call site: the dialog unmounts the moment it is confirmed, so a
     // `toast.success` next to `mutate()` would announce success before the server
-    // answered — even when the answer is a 422.
+    // answered — even when the answer is a 409.
     onSuccess: (_, applied) => toastDone('Application submitted!', applied),
   });
 

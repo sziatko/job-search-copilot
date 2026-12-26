@@ -40,6 +40,7 @@ export { MIN_TEXT_LENGTH } from './domain/posting-text';
 export { parseRecommendation } from './domain/recommendation';
 export type { PipelineStatus, RecentStatus } from './domain/status';
 export { PIPELINE_STATUSES, RECENT_STATUSES } from './domain/status';
+export { LIST_LIMIT_DEFAULT, LIST_LIMIT_MAX } from './domain/vacancy-list';
 export type { VacancyIntakeInput } from './intake/vacancy-intake';
 export { POSTING_TEXTS_MAX } from './intake/vacancy-intake';
 export { VacancyIntakeService } from './intake/vacancy-intake.service';

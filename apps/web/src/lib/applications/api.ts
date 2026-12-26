@@ -27,8 +27,6 @@ export async function listApplicationsPage(
     movedTo?: Date;
     /** Free text over company OR title, or an id (`123`, `#123`). */
     search?: string;
-    /** This name's company, whatever its spelling (ADR-0032) — the company modal. */
-    sameCompanyAs?: string;
     /** The server's order; it defaults to `newest`. */
     sort?: ApplicationSort;
     /** The `id` of the last row loaded; the page starts after it. */
@@ -48,7 +46,6 @@ export async function listApplicationsPage(
   if (params.movedFrom) query.set('movedFrom', params.movedFrom.toISOString());
   if (params.movedTo) query.set('movedTo', params.movedTo.toISOString());
   if (params.search) query.set('search', params.search);
-  if (params.sameCompanyAs) query.set('sameCompanyAs', params.sameCompanyAs);
   if (params.sort) query.set('sort', params.sort);
   if (params.cursor !== undefined) query.set('cursor', String(params.cursor));
 

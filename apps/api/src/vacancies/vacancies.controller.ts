@@ -173,7 +173,7 @@ export class VacanciesController {
 
   /**
    * The user applied → 204: APPLIED (then `status`, if given) with the dialog's fields, in
-   * one transaction. Already in the pipeline → 422, an unknown id → 404.
+   * one transaction. Already in the pipeline → 409, an unknown id → 404.
    */
   @Post(':id/apply')
   @HttpCode(204)
