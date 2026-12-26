@@ -21,6 +21,7 @@ import {
   readFilters,
   SCORE_BOUNDS,
   sortLabels,
+  TAG_FILTER_MAX,
   toggleStatuses,
 } from '@/lib/filters';
 import { sortByUse } from '@/lib/tags/sortByUse';
@@ -96,6 +97,7 @@ function TagsField({
   const searchId = useId();
   const [text, setText] = useState('');
   const matches = tags.filter(({ name }) => tagKey(name).includes(tagKey(text)));
+  const full = value.length >= TAG_FILTER_MAX;
   return (
     <>
       <Label htmlFor={searchId}>Search tags</Label>
@@ -107,6 +109,7 @@ function TagsField({
             key={id}
             label={<span className="min-w-0 wrap-anywhere">{name}</span>}
             checked={value.includes(id)}
+            disabled={full && !value.includes(id)}
             onChange={(e) =>
               onChange(
                 e.target.checked
@@ -118,6 +121,10 @@ function TagsField({
         ))}
       </div>
       {matches.length === 0 && <p className="text-small text-ink-faint">No matches</p>}
+      {/* Always there, so a screen reader says the line when it appears. */}
+      <p role="status" className="text-small text-ink-faint">
+        {full && `Up to ${TAG_FILTER_MAX} tags`}
+      </p>
     </>
   );
 }
