@@ -1468,10 +1468,12 @@ describe('job-search-copilot MCP server', () => {
       expect(await tagCount()).toBe(1);
     });
 
-    it('save_vacancies_batch writes each item its tags; a rejected item stops there', async () => {
+    it('save_vacancies_batch writes each item its tags; a rejected item does not stop it', async () => {
       const client = await connectedClient();
       const item = (n: number, tags: string[]) => ({
         ...validArgs,
+        company: `Company ${n}`,
+        title: `Title ${n}`,
         applyUrl: `https://example.com/t/batch/${n}`,
         tags,
       });
@@ -1485,23 +1487,64 @@ describe('job-search-copilot MCP server', () => {
       const bad = await call(client, 'save_vacancies_batch', {
         vacancies: [item(3, ['On-site']), item(4, ['   ']), item(5, ['Remote'])],
       });
-      expect(bad.isError).toBe(true);
-      expect(textOf(bad)).toContain('blank');
+      expect(bad.isError).toBeFalsy();
+      const saved = (n: number) => ({
+        success: true,
+        vacancy: { id: expect.any(Number), company: `Company ${n}`, title: `Title ${n}` },
+      });
+      const entries = JSON.parse(textOf(bad));
+      expect(entries).toStrictEqual([
+        saved(3),
+        {
+          success: false,
+          error: 'A tag name must not be blank',
+          vacancy: { company: 'Company 4', title: 'Title 4' },
+        },
+        saved(5),
+      ]);
       const rows = await prisma.vacancy.findMany({ where: { userId }, select: { applyUrl: true } });
       expect(rows.map((row) => row.applyUrl).sort()).toEqual([
         'https://example.com/t/batch/1',
         'https://example.com/t/batch/2',
         'https://example.com/t/batch/3',
+        'https://example.com/t/batch/5',
       ]);
 
       const retried = await call(client, 'save_vacancies_batch', {
-        vacancies: [item(3, ['On-site']), item(4, ['EU']), item(5, ['Remote'])],
+        vacancies: [item(4, ['EU'])],
       });
-      const [three, four, five] = JSON.parse(textOf(retried));
-      expect([three.success, four.success, five.success]).toEqual([false, true, true]);
-      expect(await tagsOf(client, three.vacancy.id)).toEqual(['On-site']);
+      const [four] = JSON.parse(textOf(retried));
+      expect(four.success).toBe(true);
       expect(await tagsOf(client, four.vacancy.id)).toEqual(['EU']);
-      expect(await prisma.vacancy.count({ where: { userId } })).toBe(rows.length + 2);
+    });
+
+    it('save_vacancies_batch answers every rejected item on its own', async () => {
+      const client = await connectedClient();
+      const item = (n: number, tag: string) => ({
+        ...validArgs,
+        company: `Company ${n}`,
+        applyUrl: `https://example.com/t/rejected/${n}`,
+        tags: [tag],
+      });
+
+      const result = await call(client, 'save_vacancies_batch', {
+        vacancies: [item(1, '   '), item(2, 'x'.repeat(MAX_LENGTH.tag + 1))],
+      });
+
+      expect(result.isError).toBeFalsy();
+      expect(JSON.parse(textOf(result))).toStrictEqual([
+        {
+          success: false,
+          error: 'A tag name must not be blank',
+          vacancy: { company: 'Company 1', title: validArgs.title },
+        },
+        {
+          success: false,
+          error: expect.stringContaining(String(MAX_LENGTH.tag)),
+          vacancy: { company: 'Company 2', title: validArgs.title },
+        },
+      ]);
+      expect(await prisma.vacancy.count({ where: { userId } })).toBe(0);
     });
 
     it('tag_vacancies ignores a blank name in remove, as any unknown one', async () => {

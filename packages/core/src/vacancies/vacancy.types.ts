@@ -1,4 +1,5 @@
 import type { CommentSource, Recommendation, Vacancy, VacancyStatus } from '@prisma/client';
+import type { DomainError } from '../domain/errors';
 import type { SharedListFilters } from '../domain/vacancy-list';
 import type { TagRef } from '../tags/tag.types';
 
@@ -68,8 +69,14 @@ export type VacancyDetail = Vacancy & {
   tags: TagRef[];
 };
 
+/** A batch item whose save threw a `DomainError`: nothing of it was written. */
+export interface RejectedVacancy {
+  error: DomainError;
+}
+
 export interface SaveManyVacanciesResult {
-  results: SaveVacancyResult[];
+  /** One per input, in order; `'error' in result` tells a rejected one apart. */
+  results: (SaveVacancyResult | RejectedVacancy)[];
 }
 
 export interface SaveVacancyInput {

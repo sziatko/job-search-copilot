@@ -61,6 +61,7 @@ export { VacancyService } from './vacancies/vacancy.service';
 export type {
   ListVacanciesFilters,
   ListVacanciesResult,
+  RejectedVacancy,
   SaveManyVacanciesResult,
   SaveVacancyInput,
   SaveVacancyResult,
