@@ -967,7 +967,11 @@ describe('VacanciesPage / useVacancies', () => {
 
       await screen.findByText('No vacancies match this filter.');
       expect(sent).toEqual(['999']);
-      await waitFor(() => expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: +1']));
+      // The chip says the same while the tags load, so wait until they are here.
+      const modal = await openFilters(user);
+      await modal.findByRole('checkbox', { name: 'Remote' });
+      await user.click(modal.getByRole('button', { name: 'Cancel' }));
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: +1']);
 
       await user.click(screen.getByRole('button', { name: 'Remove filter Tags' }));
 
