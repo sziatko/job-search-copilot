@@ -16,6 +16,9 @@ export const STATUS_LABELS = {
   ...APPLICATION_STATUS_LABELS,
 } satisfies Record<VacancyStatus, string>;
 
+/** The noun after a count of vacancies. */
+export const vacancyWord = (count: number) => (count === 1 ? 'vacancy' : 'vacancies');
+
 /** The toast after a row write, naming the row — a write answers 204, so the title and
  * company come from the caller. Called from a mutation's success, never next to
  * `mutate()`: that would announce success before the server answered. */

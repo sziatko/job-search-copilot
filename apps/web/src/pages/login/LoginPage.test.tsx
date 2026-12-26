@@ -10,12 +10,13 @@ import { routeTree } from '@/router';
 import { AUTH_URL, buildHandlers, sessionHandler, statsHandler } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
 
-function renderAt(path: string) {
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function renderAt(path: string, client = newClient()) {
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
   return router;
 }
@@ -76,10 +77,11 @@ describe('sign-in', () => {
         return response();
       }),
     );
-    const router = renderAt('/');
+    const client = newClient();
+    const router = renderAt('/', client);
     const banner = await screen.findByRole('banner');
     const button = within(banner).getByRole('button', { name: 'Sign out' });
-    return { router, requests, button };
+    return { router, client, requests, button };
   }
 
   const confirmSignOut = () =>
@@ -99,14 +101,21 @@ describe('sign-in', () => {
     expect(requests.signOut).toBe(0);
   });
 
-  it('signs out and lands on /login', async () => {
-    const { router, requests, button } = await renderSignOut();
+  it('signs out, lands on /login and keeps no cached data', async () => {
+    const { router, client, requests, button } = await renderSignOut();
+    const cached = () =>
+      client
+        .getQueryCache()
+        .getAll()
+        .filter((query) => query.state.data !== undefined);
+    await waitFor(() => expect(cached()).not.toHaveLength(0));
 
     await userEvent.click(button);
     await confirmSignOut();
     expect(await screen.findByRole('button', { name: /continue with google/i })).toBeVisible();
     expect(requests.signOut).toBe(1);
     expect(router.state.location.pathname).toBe('/login');
+    expect(cached()).toHaveLength(0);
   });
 
   it.each([

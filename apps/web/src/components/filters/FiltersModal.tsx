@@ -256,7 +256,6 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
               />
             )}
           </Group>
-          {/* Not first in the form: hidden, it would be where `Modal`'s focus trap turns back. */}
           <div className="hidden narrow:block">
             <Group legend="Sort">
               <Select

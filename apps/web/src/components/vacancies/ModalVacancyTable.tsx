@@ -6,6 +6,7 @@ import { Tag } from '@/components/ui/Tag';
 import { daysSinceLastMove } from '@/lib/applications/constants';
 import type { ApplicationListItem } from '@/lib/applications/types';
 import { shortDate } from '@/lib/dates';
+import { vacancyWord } from '@/lib/vacancies/constants';
 import type { VacancyListItem } from '@/lib/vacancies/types';
 import { CopyVacancyButton } from './CopyVacancyButton';
 import { StatusTag } from './StatusTag';
@@ -16,7 +17,7 @@ import { VacancyTags } from './VacancyTags';
 export function countLine(shown: number, total: number) {
   return shown < total
     ? `Showing ${shown} of ${total} vacancies, newest first`
-    : `${total} vacancies, newest first`;
+    : `${total} ${vacancyWord(total)}, newest first`;
 }
 
 /** The width of a modal that holds this table — wide enough for its seven columns. */

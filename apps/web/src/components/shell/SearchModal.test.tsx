@@ -249,6 +249,7 @@ describe('SearchModal', () => {
     await user.clear(box);
     await user.type(box, 'acme');
     expect(await modal.findByRole('table')).toBeInTheDocument();
+    expect(modal.getByText('1 vacancy, newest first')).toBeInTheDocument();
     expect(modal.queryByText('No vacancies match.')).not.toBeInTheDocument();
   });
 });
