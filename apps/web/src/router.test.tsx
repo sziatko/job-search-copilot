@@ -1,24 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { routeTree } from './router';
 import { FILTERS_BUTTON, filterChipTexts } from './test/filters';
 import { buildHandlers, fakeVacancy, statsHandler } from './test/msw/handlers';
 import { mswServer } from './test/msw/server';
-
-function renderAt(path: string) {
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
-  );
-}
+import { renderAt } from './test/renderAt';
 
 // `/` renders the dashboard, and the dashboard fires two queries (`/stats` and
 // `/vacancies`). Every test that starts there registers handlers for both: with `onUnhandledRequest: 'error'`

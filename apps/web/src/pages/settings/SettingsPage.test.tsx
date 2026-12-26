@@ -1,23 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { createElement } from 'react';
 import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
-import { routeTree } from '@/router';
 import { AUTH_URL } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
-
-function renderSettings() {
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: ['/settings'] }),
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
-}
+import { renderAt } from '@/test/renderAt';
 
 /** The api-key plugin's endpoints over one in-memory list, as the API answers them. */
 function apiKeyHandlers() {
@@ -69,7 +57,7 @@ function apiKeyHandlers() {
 describe('/settings', () => {
   it('holds the three access cards', async () => {
     mswServer.use(...apiKeyHandlers());
-    renderSettings();
+    renderAt('/settings');
 
     for (const name of ['Passkeys', 'API keys', 'Connected apps']) {
       expect(await screen.findByRole('heading', { name })).toBeVisible();
@@ -80,7 +68,7 @@ describe('/settings', () => {
 describe('/settings: API keys', () => {
   it('lists the keys: name, start, created, last used', async () => {
     mswServer.use(...apiKeyHandlers());
-    renderSettings();
+    renderAt('/settings');
 
     const row = (await screen.findByText('n8n')).closest('li') as HTMLElement;
     expect(row).toHaveTextContent('jsc_Ab…');
@@ -91,7 +79,7 @@ describe('/settings: API keys', () => {
   it('creates a key, shows it once with Copy, and lists it', async () => {
     const user = userEvent.setup();
     mswServer.use(...apiKeyHandlers());
-    renderSettings();
+    renderAt('/settings');
 
     await user.type(await screen.findByLabelText('Key name'), 'Claude Desktop');
     await user.click(screen.getByRole('button', { name: 'Create a key' }));
@@ -107,7 +95,7 @@ describe('/settings: API keys', () => {
   it('revokes a key', async () => {
     const user = userEvent.setup();
     mswServer.use(...apiKeyHandlers());
-    renderSettings();
+    renderAt('/settings');
 
     const row = (await screen.findByText('n8n')).closest('li') as HTMLElement;
     await user.click(within(row).getByRole('button', { name: 'Revoke' }));
@@ -139,7 +127,7 @@ describe('/settings: connected apps', () => {
     const user = userEvent.setup();
     const failed = vi.spyOn(toast, 'error');
     mswServer.use(...consentHandlers(), ...apiKeyHandlers());
-    renderSettings();
+    renderAt('/settings');
 
     const row = (await screen.findByText('Claude')).closest('li') as HTMLElement;
     expect(row).toHaveTextContent(/connected/);

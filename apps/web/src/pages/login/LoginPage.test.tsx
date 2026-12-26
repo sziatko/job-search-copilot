@@ -1,30 +1,16 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { createElement } from 'react';
 import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
-import { routeTree } from '@/router';
 import { AUTH_URL, buildHandlers, sessionHandler, statsHandler } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
-
-const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-function renderAt(path: string, client = newClient()) {
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
-  return router;
-}
+import { renderAt } from '@/test/renderAt';
 
 describe('sign-in', () => {
   it('sends a visitor with no session to /login, outside the shell', async () => {
     mswServer.use(sessionHandler(false));
-    const router = renderAt('/vacancies');
+    const { router } = renderAt('/vacancies');
 
     expect(await screen.findByRole('button', { name: /continue with google/i })).toBeVisible();
     expect(screen.getByRole('button', { name: /continue with linkedin/i })).toBeVisible();
@@ -61,7 +47,7 @@ describe('sign-in', () => {
   });
 
   it("keeps an MCP client's signed request in the URL, for sign-in to post back", async () => {
-    const router = renderAt('/login?client_id=c1&ba_param=client_id&sig=s1');
+    const { router } = renderAt('/login?client_id=c1&ba_param=client_id&sig=s1');
     await screen.findByRole('button', { name: /sign in with a passkey/i });
     expect(router.state.location.search).toMatchObject({ client_id: 'c1', sig: 's1' });
   });
@@ -77,8 +63,7 @@ describe('sign-in', () => {
         return response();
       }),
     );
-    const client = newClient();
-    const router = renderAt('/', client);
+    const { router, client } = renderAt('/');
     const banner = await screen.findByRole('banner');
     const button = within(banner).getByRole('button', { name: 'Sign out' });
     return { router, client, requests, button };

@@ -1,28 +1,21 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import type { QueryClient } from '@tanstack/react-query';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { createElement } from 'react';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { queryKeys, staleAfter } from '@/lib/queryKeys';
 import type { TagRef } from '@/lib/tags/types';
-import { routeTree } from '@/router';
 import { API_URL, buildHandlers, fakeVacancy, holdGet } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
+import { renderAt } from '@/test/renderAt';
 
 const REMOTE: TagRef = { id: 1, name: 'Remote', tone: 'GREEN' };
 const RELOCATION: TagRef = { id: 2, name: 'Relocation', tone: 'AMBER' };
 const UNUSED: TagRef = { id: 3, name: 'Unused', tone: 'GREY' };
 
 function renderProfile() {
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: ['/profile'] }),
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
+  const { client } = renderAt('/profile');
   return { client, user: userEvent.setup() };
 }
 

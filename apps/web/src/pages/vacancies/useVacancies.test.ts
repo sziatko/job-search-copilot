@@ -1,13 +1,10 @@
-import { type InfiniteData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { InfiniteData, QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, HttpResponse, http } from 'msw';
-import { createElement } from 'react';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VacancyListItem } from '@/lib/vacancies/types';
-import { routeTree } from '@/router';
 import { applyStatuses, FILTERS_BUTTON, filterChipTexts, openFilters } from '@/test/filters';
 import {
   buildHandlers,
@@ -17,6 +14,7 @@ import {
   vacanciesResolver,
 } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
+import { renderAt } from '@/test/renderAt';
 import { companyOrder } from '@/test/rows';
 import { expectLoadedTable, expectSkeletonTable } from '@/test/skeleton';
 
@@ -31,20 +29,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
  * router above it. Same shape as `renderApplications` in /applications' test.
  */
 function renderVacancies(path = '/vacancies') {
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return {
-    client,
-    router,
-    ...render(
-      createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
-    ),
-  };
+  return renderAt(path);
 }
 
 /** One row's own controls, scoped by company: the toolbar has buttons too, and

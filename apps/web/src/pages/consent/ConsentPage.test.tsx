@@ -1,13 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { routeTree } from '@/router';
 import { AUTH_URL } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
+import { renderAt } from '@/test/renderAt';
 
 // What the API's /oauth2/authorize appends to the consent page: the client's request,
 // the list of signed parameters (`ba_param`), the signature.
@@ -18,12 +15,7 @@ const PATH = `/consent?${SIGNED}`;
 function renderConsent() {
   // `oauthProviderClient` reads the query from the real URL, the router from its history.
   window.history.replaceState(null, '', PATH);
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: [PATH] }),
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
+  renderAt(PATH);
 }
 
 describe('/consent', () => {
