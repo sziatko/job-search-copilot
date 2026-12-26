@@ -58,9 +58,11 @@ test.describe('at 1440 px wide, while the page loads', () => {
       page,
       (url) => url.pathname === `/api/v1/vacancies/${id}` || url.searchParams.has('sameCompanyAs'),
     );
-    /** A card by its title, loading or loaded. */
+    /** A card by its heading, loading (hidden from a screen reader) or loaded. */
     const card = (title: string | RegExp) =>
-      page.getByText(title, { exact: true }).locator('../..');
+      page
+        .getByRole('heading', { level: 2, name: title, exact: true, includeHidden: true })
+        .locator('../..');
     const measure = async () => {
       const boxes: Box[] = [];
       for (const title of ['Status history', 'Description', 'Comments & history']) {
