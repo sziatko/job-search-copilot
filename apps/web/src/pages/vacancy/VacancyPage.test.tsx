@@ -1,12 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http, type RequestHandler } from 'msw';
-import { createElement } from 'react';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { routeTree } from '@/router';
 import {
   API_URL,
   buildHandlers,
@@ -15,6 +11,7 @@ import {
   holdGet,
 } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
+import { renderAt } from '@/test/renderAt';
 import {
   expectLoadedPage,
   expectLoadedTable,
@@ -23,14 +20,9 @@ import {
 } from '@/test/skeleton';
 
 /** `first` go in front of the fake's own handlers — a `holdGet` must. */
-function renderAt(path: string, rows: FakeVacancy[], ...first: RequestHandler[]) {
+function renderWithRows(path: string, rows: FakeVacancy[], ...first: RequestHandler[]) {
   mswServer.use(...first, ...buildHandlers(rows));
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
+  renderAt(path);
 }
 
 /** The writes the page sent, as `METHOD /path`. */
@@ -75,7 +67,7 @@ describe('VacancyPage', () => {
   });
 
   it('shows the header, the timeline, the comments, the details and the other vacancies', async () => {
-    renderAt('/vacancies/1', [
+    renderWithRows('/vacancies/1', [
       applied(),
       fakeVacancy({ id: 2, company: 'Acme', title: 'Frontend Engineer' }),
       fakeVacancy({ id: 3, company: 'Globex', title: 'Data Engineer' }),
@@ -116,7 +108,9 @@ describe('VacancyPage', () => {
   });
 
   it('shows the tags in the header', async () => {
-    renderAt('/vacancies/1', [fakeVacancy({ tags: [{ id: 1, name: 'Remote', tone: 'GREEN' }] })]);
+    renderWithRows('/vacancies/1', [
+      fakeVacancy({ tags: [{ id: 1, name: 'Remote', tone: 'GREEN' }] }),
+    ]);
 
     expect(
       within(await screen.findByRole('list', { name: 'Tags' })).getByText('Remote'),
@@ -125,8 +119,8 @@ describe('VacancyPage', () => {
 
   it('adds a tag through the dialog, waits for the server, and removes it by its ×', async () => {
     const rows = [fakeVacancy({ id: 1 })];
-    // In `first`: the fake `renderAt` builds knows no tag no row carries.
-    renderAt(
+    // In `first`: the fake `renderWithRows` builds knows no tag no row carries.
+    renderWithRows(
       '/vacancies/1',
       rows,
       ...buildHandlers(rows, [{ id: 1, name: 'Remote', tone: 'GREEN' }]),
@@ -152,7 +146,7 @@ describe('VacancyPage', () => {
 
   it("quotes the server when it refuses a tag, and the header's tags stay", async () => {
     const remote = { id: 1, name: 'Remote', tone: 'GREEN' } as const;
-    renderAt(
+    renderWithRows(
       '/vacancies/1',
       [fakeVacancy({ id: 1, tags: [remote] })],
       http.post(`${API_URL}/vacancies/tags`, () =>
@@ -172,7 +166,7 @@ describe('VacancyPage', () => {
   it('moves focus from a removed tag to the next ×, then Add tag', async () => {
     const remote = { id: 1, name: 'Remote', tone: 'GREEN' } as const;
     const contract = { id: 2, name: 'Contract', tone: 'GREY' } as const;
-    renderAt('/vacancies/1', [fakeVacancy({ id: 1, tags: [contract, remote] })]);
+    renderWithRows('/vacancies/1', [fakeVacancy({ id: 1, tags: [contract, remote] })]);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: 'Remove tag Contract' }));
@@ -194,7 +188,7 @@ describe('VacancyPage', () => {
       const url = new URL(request.url);
       if (url.pathname.endsWith('/vacancies')) asked.push(url.searchParams.get('sameCompanyAs'));
     });
-    renderAt('/vacancies/1', [applied()]);
+    renderWithRows('/vacancies/1', [applied()]);
 
     await card(/other vacancies at acme/i);
     await waitFor(() => expect(asked).toEqual(['Acme']));
@@ -202,7 +196,7 @@ describe('VacancyPage', () => {
 
   it('draws a skeleton of the header and the cards while the vacancy loads', async () => {
     const hold = holdGet('/vacancies/1');
-    renderAt(
+    renderWithRows(
       '/vacancies/1',
       [applied(), fakeVacancy({ id: 2, company: 'Acme', title: 'Frontend Engineer' })],
       hold.handler,
@@ -224,7 +218,7 @@ describe('VacancyPage', () => {
 
   it('draws skeleton rows under the other vacancies header while they load', async () => {
     const hold = holdGet('/vacancies');
-    renderAt(
+    renderWithRows(
       '/vacancies/1',
       [applied(), fakeVacancy({ id: 2, company: 'Acme', title: 'Data Engineer' })],
       hold.handler,
@@ -237,14 +231,14 @@ describe('VacancyPage', () => {
   });
 
   it('says "No posting text" in place of the text of a vacancy that has none', async () => {
-    renderAt('/vacancies/1', [fakeVacancy({ id: 1, fullText: null })]);
+    renderWithRows('/vacancies/1', [fakeVacancy({ id: 1, fullText: null })]);
 
     const description = await card(/^description$/i);
     expect(description.getByText('No posting text')).toBeInTheDocument();
   });
 
   it('says "Not analysed yet" in place of the score of a vacancy with no analysis', async () => {
-    renderAt('/vacancies/1', [
+    renderWithRows('/vacancies/1', [
       fakeVacancy({
         id: 1,
         status: 'NEW',
@@ -261,7 +255,7 @@ describe('VacancyPage', () => {
   });
 
   it('shows the score, not "Not analysed yet", once there is an analysis', async () => {
-    renderAt('/vacancies/1', [fakeVacancy({ id: 1, matchScore: 80 })]);
+    renderWithRows('/vacancies/1', [fakeVacancy({ id: 1, matchScore: 80 })]);
 
     await screen.findByRole('heading', { level: 1, name: 'Backend Engineer' });
     // The header's score, and the Details card's.
@@ -270,7 +264,7 @@ describe('VacancyPage', () => {
   });
 
   it('says so for an unknown id', async () => {
-    renderAt('/vacancies/42', [fakeVacancy({ id: 1 })]);
+    renderWithRows('/vacancies/42', [fakeVacancy({ id: 1 })]);
 
     expect(await screen.findByText('Vacancy not found.')).toBeInTheDocument();
   });
@@ -279,7 +273,7 @@ describe('VacancyPage', () => {
     const success = vi.spyOn(toast, 'success');
     const rows = [fakeVacancy({ id: 1, status: 'NOT_REVIEWED' })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'UNAVAILABLE');
 
@@ -296,7 +290,7 @@ describe('VacancyPage', () => {
     const success = vi.spyOn(toast, 'success');
     const rows = [fakeVacancy({ id: 1, status: 'NOT_REVIEWED' })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'SAVED_FOR_LATER');
     // Nothing written until the dialog is sent.
@@ -317,7 +311,7 @@ describe('VacancyPage', () => {
   it('writes nothing when the Save for later dialog is cancelled', async () => {
     const rows = [fakeVacancy({ id: 1, status: 'NOT_REVIEWED' })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'SAVED_FOR_LATER');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -338,7 +332,7 @@ describe('VacancyPage', () => {
   it("offers a NEW vacancy only the row buttons' Filter out, under its own status", async () => {
     const rows = [fakeVacancy({ id: 1, status: 'NEW', ...unanalysed })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     expect(await screen.findByRole('combobox')).toHaveValue('NEW');
     expect(statusOptions()).toEqual(['New', 'Filtered out']);
@@ -356,7 +350,7 @@ describe('VacancyPage', () => {
 
   it('puts an unanalysed FILTERED_OUT vacancy back in the queue', async () => {
     const rows = [fakeVacancy({ id: 1, status: 'FILTERED_OUT', ...unanalysed })];
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     expect(await screen.findByRole('combobox')).toHaveValue('FILTERED_OUT');
     expect(statusOptions()).toEqual(['Filtered out', 'New', ...TRIAGE]);
@@ -367,7 +361,7 @@ describe('VacancyPage', () => {
   });
 
   it('offers an analysed FILTERED_OUT vacancy the /vacancies actions, never the queue', async () => {
-    renderAt('/vacancies/1', [fakeVacancy({ id: 1, ...skipped })]);
+    renderWithRows('/vacancies/1', [fakeVacancy({ id: 1, ...skipped })]);
 
     // The server refuses NEW on an analysed row.
     expect(await screen.findByRole('combobox')).toHaveValue('FILTERED_OUT');
@@ -378,7 +372,7 @@ describe('VacancyPage', () => {
   it('applies to an analysed FILTERED_OUT vacancy through the apply dialog', async () => {
     const rows = [fakeVacancy({ id: 1, ...skipped })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'APPLIED');
     await userEvent.click(await screen.findByRole('button', { name: 'OK' }));
@@ -391,7 +385,7 @@ describe('VacancyPage', () => {
   it('declines an analysed FILTERED_OUT vacancy only once confirmed', async () => {
     const rows = [fakeVacancy({ id: 1, ...skipped })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'DECLINED');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -408,7 +402,7 @@ describe('VacancyPage', () => {
   it('saves an analysed FILTERED_OUT vacancy for later with the comment', async () => {
     const rows = [fakeVacancy({ id: 1, ...skipped })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'SAVED_FOR_LATER');
     const dialog = within(screen.getByRole('dialog'));
@@ -422,7 +416,7 @@ describe('VacancyPage', () => {
   });
 
   it('offers a triage vacancy the /vacancies actions, as before', async () => {
-    renderAt('/vacancies/1', [fakeVacancy({ id: 1, status: 'SAVED_FOR_LATER' })]);
+    renderWithRows('/vacancies/1', [fakeVacancy({ id: 1, status: 'SAVED_FOR_LATER' })]);
 
     expect(await screen.findByRole('combobox')).toHaveValue('SAVED_FOR_LATER');
     expect(statusOptions()).toEqual([
@@ -439,7 +433,7 @@ describe('VacancyPage', () => {
     const success = vi.spyOn(toast, 'success');
     const rows = [fakeVacancy({ id: 1, status: 'NOT_REVIEWED' })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'APPLIED');
     await userEvent.click(await screen.findByRole('button', { name: 'OK' }));
@@ -457,7 +451,7 @@ describe('VacancyPage', () => {
     const success = vi.spyOn(toast, 'success');
     const rows = [applied()];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.selectOptions(await screen.findByRole('combobox'), 'INTERVIEW');
 
@@ -474,7 +468,7 @@ describe('VacancyPage', () => {
     const success = vi.spyOn(toast, 'success');
     const rows = [fakeVacancy({ id: 1, status: 'NOT_REVIEWED' })];
     const writes = recordWrites();
-    renderAt('/vacancies/1', rows);
+    renderWithRows('/vacancies/1', rows);
 
     await userEvent.type(
       await screen.findByRole('textbox', { name: /add a comment/i }),
@@ -489,7 +483,7 @@ describe('VacancyPage', () => {
   });
 
   it('is linked from each row of /vacancies', async () => {
-    renderAt('/vacancies?status=ALL', [
+    renderWithRows('/vacancies?status=ALL', [
       fakeVacancy({ id: 7, status: 'NOT_REVIEWED' }),
       fakeVacancy({ id: 8, status: 'SAVED_FOR_LATER', applyUrl: 'https://example.com/8' }),
     ]);
@@ -502,7 +496,7 @@ describe('VacancyPage', () => {
   });
 
   it('is linked from each row of the application tracker', async () => {
-    renderAt('/applications', [fakeVacancy({ id: 8, status: 'APPLIED' })]);
+    renderWithRows('/applications', [fakeVacancy({ id: 8, status: 'APPLIED' })]);
 
     expect(await screen.findByRole('link', { name: /open vacancy details/i })).toHaveAttribute(
       'href',

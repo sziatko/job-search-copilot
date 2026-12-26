@@ -1,14 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterContextProvider,
-  RouterProvider,
-} from '@tanstack/react-router';
+import { createMemoryHistory, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RecentMove, Stats } from '@/lib/stats/types';
 import { routeTree } from '@/router';
@@ -21,6 +14,7 @@ import {
   statsHandler,
 } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
+import { renderAt } from '@/test/renderAt';
 import { expectLoadedPage, expectSkeletonPage } from '@/test/skeleton';
 import { RecentActivityCard } from './RecentActivityCard';
 
@@ -28,18 +22,9 @@ import { RecentActivityCard } from './RecentActivityCard';
 // funnel's labels and conversions, the response rate — and that the review queue is
 // asked of the server in its order.
 
-function renderIndex() {
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: ['/'] }),
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
-}
-
 function renderDashboard(stats: Stats = fakeStats(), vacancies = [fakeVacancy()]) {
   mswServer.use(...buildHandlers(vacancies), statsHandler(stats));
-  renderIndex();
+  renderAt('/');
 }
 
 /** Each funnel row's text: label, value, conversion. */
@@ -388,7 +373,7 @@ describe('DashboardPage', () => {
         }),
       ),
     );
-    renderIndex();
+    renderAt('/');
 
     const page = await expectSkeletonPage();
     const tiles = within(page).getAllByTestId('kpi-tile').length;
@@ -407,7 +392,7 @@ describe('DashboardPage', () => {
   it('shows the texts that need no data while the numbers load, hidden from a reader', async () => {
     const hold = holdGet('/stats');
     mswServer.use(hold.handler, ...buildHandlers([]), statsHandler());
-    renderIndex();
+    renderAt('/');
 
     const page = await expectSkeletonPage();
     for (const text of [
@@ -459,7 +444,7 @@ describe('DashboardPage', () => {
       http.get(`${API_URL}/stats`, () => HttpResponse.json(null, { status: 500 })),
       ...buildHandlers([]),
     );
-    renderIndex();
+    renderAt('/');
 
     expect(
       await screen.findByText(/failed to load the dashboard: .*HTTP 500/i),

@@ -1,12 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { routeTree } from '@/router';
 import { buildHandlers, type FakeVacancy, fakeVacancy, statsHandler } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
+import { renderAt } from '@/test/renderAt';
 
 const DAY = 86_400_000;
 
@@ -29,15 +26,9 @@ function recordRequests() {
 const searches = (requests: URL[]) =>
   requests.filter((url) => url.pathname.endsWith('/vacancies') && url.searchParams.has('search'));
 
-function renderAt(path: string, rows: FakeVacancy[]) {
+function renderWithRows(path: string, rows: FakeVacancy[]) {
   mswServer.use(...buildHandlers(rows), statsHandler());
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
-  return router;
+  return renderAt(path).router;
 }
 
 /** The top bar's Search: the page's own toolbar has none. */
@@ -56,7 +47,7 @@ afterEach(() => mswServer.events.removeAllListeners());
 
 describe('SearchModal', () => {
   it('focuses the search field on open', async () => {
-    renderAt('/vacancies', [fakeVacancy()]);
+    renderWithRows('/vacancies', [fakeVacancy()]);
     const { modal } = await openSearch();
     expect(modal.getByRole('searchbox')).toHaveFocus();
   });
@@ -69,7 +60,7 @@ describe('SearchModal', () => {
     "opens from the top bar on %s; the context box sends that page's statuses",
     async (path, context) => {
       const requests = recordRequests();
-      renderAt(path, [fakeVacancy()]);
+      renderWithRows(path, [fakeVacancy()]);
       const { user, modal } = await openSearch();
 
       await user.type(
@@ -93,7 +84,7 @@ describe('SearchModal', () => {
     'has no context box on %s',
     async (path) => {
       const requests = recordRequests();
-      renderAt(path, [fakeVacancy({ id: 1 })]);
+      renderWithRows(path, [fakeVacancy({ id: 1 })]);
       const { user, modal } = await openSearch();
 
       expect(modal.queryByRole('checkbox', { name: 'Search in context' })).not.toBeInTheDocument();
@@ -107,7 +98,7 @@ describe('SearchModal', () => {
   it.each(['/inbox', '/vacancies', '/applications'])(
     'has the Search button in the top bar, not in the page, on %s',
     async (path) => {
-      renderAt(path, [fakeVacancy()]);
+      renderWithRows(path, [fakeVacancy()]);
       const banner = within(await screen.findByRole('banner'));
       expect(banner.getAllByRole('button', { name: 'Search' })).toHaveLength(1);
       expect(banner.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
@@ -116,7 +107,7 @@ describe('SearchModal', () => {
   );
 
   it('closes when the path changes, not when the search params do', async () => {
-    const router = renderAt('/', [fakeVacancy()]);
+    const router = renderWithRows('/', [fakeVacancy()]);
     await screen.findByRole('banner');
     await router.navigate({ to: '/inbox' });
     const { modal } = await openSearch();
@@ -141,7 +132,7 @@ describe('SearchModal', () => {
 
   it('Hide Filtered out applies only while the context box is off', async () => {
     const requests = recordRequests();
-    renderAt('/vacancies', [fakeVacancy()]);
+    renderWithRows('/vacancies', [fakeVacancy()]);
     const { user, modal } = await openSearch();
 
     const context = modal.getByRole('checkbox', { name: 'Search in context' });
@@ -166,7 +157,7 @@ describe('SearchModal', () => {
   });
 
   it("shows its results in the company modal's rows, and leaves the page's table alone", async () => {
-    renderAt('/vacancies', [
+    renderWithRows('/vacancies', [
       fakeVacancy({ id: 1, company: 'Acme', title: 'Backend Engineer' }),
       fakeVacancy({ id: 2, company: 'Beta Corp', title: 'Frontend Lead' }),
       // Off the page's filter, and quiet for 45 days: the ⏳ and the CV come from the
@@ -219,7 +210,7 @@ describe('SearchModal', () => {
 
   it('asks nothing for an empty or blank term', async () => {
     const requests = recordRequests();
-    renderAt('/vacancies', [fakeVacancy()]);
+    renderWithRows('/vacancies', [fakeVacancy()]);
     await screen.findByText('Showing 1 of 1');
     const before = requests.length;
 
@@ -238,7 +229,7 @@ describe('SearchModal', () => {
   });
 
   it('shows an empty state for no match, and the table once rows come back', async () => {
-    renderAt('/vacancies', [fakeVacancy({ company: 'Acme' })]);
+    renderWithRows('/vacancies', [fakeVacancy({ company: 'Acme' })]);
     const { user, modal } = await openSearch();
     const box = modal.getByRole('searchbox');
 
