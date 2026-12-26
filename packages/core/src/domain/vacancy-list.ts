@@ -12,7 +12,7 @@ export const LIST_LIMIT_MAX = 100;
 
 /** The filters both lists take; each list's own type extends it. */
 export interface SharedListFilters {
-  /** Any of these (`IN`); `[]` filters nothing, as in `status`. */
+  /** Any of these (`IN`); absent or `[]` filters nothing. */
   recommendation?: Recommendation[];
   /** Any of these tag ids; absent or `[]` filters nothing. */
   tag?: number[];

@@ -87,7 +87,7 @@ export interface SaveVacancyInput {
 }
 
 export interface ListVacanciesFilters extends SharedListFilters {
-  /** Any of these (`IN`). */
+  /** Any of these (`IN`); absent or `[]` filters nothing. */
   status?: VacancyStatus[];
   /** `createdAt` from this instant, included. */
   addedFrom?: Date;

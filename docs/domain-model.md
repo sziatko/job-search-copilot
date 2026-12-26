@@ -247,8 +247,8 @@ the remainder is *active*. So `total = active + timeout + rejected + offer`, wit
 overlap and no remainder. The window floats: from applying while `APPLIED`, from the
 interview after `INTERVIEW`. There is deliberately no column and no job for it — the
 rule lives in `core` (`TIMEOUT_DAYS`, `timedOutWhere` in `packages/core/src/domain/status.ts`),
-`GET /stats`' `pipeline` counts it, and the `/applications` list filters on it and
-flags each item `timedOut`
+`GET /stats`' `pipeline` counts it, the `/applications` list filters on it and
+flags each item `timedOut`, and the `/vacancies` list flags `application.timedOut`
 ([ADR-0022](decisions/0022-timeout-derived-until-scheduled.md),
 [ADR-0031](decisions/0031-stats-endpoint.md)). `/applications`'s
 Status filter offers two values that are **not** stored statuses, `ACTIVE` and `TIMEOUT`.

@@ -20,7 +20,8 @@ always set; and nothing in the stack runs on a clock. A status the user sets by 
 - The rule lives once, in `packages/core/src/domain/status.ts`: `TIMEOUT_DAYS`,
   `timedOutWhere` / `activeWhere` (a Prisma `where`) and `isTimedOut` (a predicate).
   `StatsService` counts with it (`GET /stats`' `pipeline`); `ApplicationService.list`
-  filters with it (`state=active|timedOut`) and flags each item `timedOut`.
+  filters with it (`state=active|timedOut`) and flags each item `timedOut`;
+  `VacancyService.list` flags a pipeline item's `application.timedOut`.
 
 ## Why this and not the alternatives
 - **A status set by hand** — the dates were already there; the manual step was the
