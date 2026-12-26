@@ -1520,7 +1520,7 @@ describe('VacanciesPage / useVacancies', () => {
       await user.click(rowOf('Acme').getByRole('button', { name: 'Apply' }));
       await user.click(screen.getByRole('button', { name: 'OK' }));
 
-      // The row's own line, carrying the server's message rather than `HTTP 422`…
+      // The row's own line, carrying the server's message rather than `HTTP 409`…
       await screen.findByText('Already recorded.');
       // …and the row is back where it was, not optimistically applied.
       expect(rowOf('Acme').getByText('Not reviewed')).toBeInTheDocument();

@@ -895,7 +895,14 @@ describe('job-search-copilot MCP server', () => {
     expect(again.isError).toBe(true);
 
     const list = await client.callTool({ name: 'list_vacancies', arguments: {} });
-    expect(JSON.parse(textOf(list)).total).toBe(1); // linked, no new vacancy created
+    const { items, total } = JSON.parse(textOf(list));
+    expect(total).toBe(1); // linked, no new vacancy created
+    expect(items[0].application).toEqual({
+      salaryInApplication: '100 PLN/h',
+      usedTailoredResume: false,
+      sentCoverLetter: false,
+      timedOut: false,
+    });
   });
 
   it('record_application takes a vacancyId instead of company + title, never both', async () => {

@@ -61,8 +61,8 @@ in the web's schema ([ADR-0012](0012-web-hand-written-contract.md)).
   number disagrees with the modal it opens. Both use `companyGroupKey`.
 - `application` gone from the list item, or renamed → the list fails to parse in the web
   ("unexpected format").
-- An edit of an application no longer making `vacancyCompany` stale (`staleAfter.edit`)
-  → the company modal shows the old salary.
+- `staleTime: 0` gone from the company modal's query → a salary changed elsewhere (MCP,
+  another tab) shows old until the default stale time ends.
 
 ## Related
 [ADR-0030](0030-cursor-paging.md), [ADR-0032](0032-same-company-normalised-name.md),
