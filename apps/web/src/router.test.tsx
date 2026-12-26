@@ -163,7 +163,7 @@ describe('router', () => {
   });
 
   it.each([
-    { path: '/', heading: 'Dashboard', text: 'Pipeline funnel' },
+    { path: '/', heading: 'Dashboard', text: '0% response rate' },
     { path: '/vacancies', heading: 'Analyzed vacancies', text: 'Acme' },
     // The page's own h1, inside main: the top bar has a second one.
     { path: '/vacancies/1', heading: 'Data Engineer', text: 'Acme' },
