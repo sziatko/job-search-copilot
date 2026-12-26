@@ -30,6 +30,8 @@ export const ADDED_PRESET_LABELS: Record<AddedPreset, string> = {
 export const SCORE_BOUNDS = { min: 0, max: 100 };
 /** A year of five digits, which a date field can hold, is no instant the API takes. */
 export const DAY_BOUNDS = { min: '2000-01-01', max: '2099-12-31' };
+/** The most tags the filter takes: the API refuses more ids in `?tag=`. */
+export const TAG_FILTER_MAX = 20;
 
 /** One value on its own, as old links have it, or several as an array. */
 export const oneOrMore = <T extends string | number>(value: z.ZodType<T>) =>
@@ -48,7 +50,10 @@ export const filterSearchSchema = z.object({
   from: daySchema.optional().catch(undefined),
   to: daySchema.optional().catch(undefined),
   // A row's id is an Int4: the API refuses a bigger one.
-  tag: oneOrMore(z.int32().positive()).optional().catch(undefined),
+  tag: oneOrMore(z.int32().positive())
+    .refine((tag) => [tag].flat().length <= TAG_FILTER_MAX)
+    .optional()
+    .catch(undefined),
 });
 
 /** What a Status filter takes: a stored status, or /applications' derived Active / Timeout. */

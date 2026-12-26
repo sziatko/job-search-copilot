@@ -1047,6 +1047,42 @@ describe('VacanciesPage / useVacancies', () => {
       expect(modal.getByRole('checkbox', { name: 'Remote' })).toBeChecked();
     });
 
+    it('disables the tags not picked once 20 are, and says why', async () => {
+      const tags = Array.from({ length: 21 }, (_, i) => ({
+        id: i + 1,
+        name: `Tag ${String(i + 1).padStart(2, '0')}`,
+        tone: 'GREY' as const,
+      }));
+      const ids = tags.slice(0, 20).map(({ id }) => id);
+      mswServer.use(...buildHandlers([vacancy({ id: 1, company: 'Acme' })], tags));
+      renderVacancies(`/vacancies?tag=${encodeURIComponent(JSON.stringify(ids))}`);
+      const user = userEvent.setup();
+      await screen.findByRole('button', { name: FILTERS_BUTTON });
+      const modal = await openFilters(user);
+      const last = () => modal.getByRole('checkbox', { name: 'Tag 21' });
+      const limit = () => tagsGroup(modal).queryByText('Up to 20 tags');
+
+      await modal.findByRole('checkbox', { name: 'Tag 21' });
+      expect(last()).toBeDisabled();
+      expect(modal.getByRole('checkbox', { name: 'Tag 01' })).toBeEnabled();
+      expect(tagsGroup(modal).getByRole('status')).toHaveTextContent('Up to 20 tags');
+
+      const box = modal.getByRole('textbox', { name: 'Search tags' });
+      await user.type(box, 'Tag 21');
+      expect(last()).toBeDisabled();
+      expect(limit()).toBeInTheDocument();
+      await user.clear(box);
+      await user.type(box, 'zzz');
+      expect(tagsGroup(modal).getByText('No matches')).toBeInTheDocument();
+      expect(limit()).toBeInTheDocument();
+
+      await user.clear(box);
+      await user.click(modal.getByRole('checkbox', { name: 'Tag 01' }));
+      expect(last()).toBeEnabled();
+      expect(limit()).not.toBeInTheDocument();
+      expect(tagsGroup(modal).getByRole('status')).toBeEmptyDOMElement();
+    });
+
     it('has no Tags field without tags', async () => {
       mswServer.use(...buildHandlers([vacancy({ id: 1, company: 'Acme' })]));
       renderVacancies();

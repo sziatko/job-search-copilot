@@ -28,7 +28,7 @@ import { IsRowId } from '../../common/row-id';
 // One page holds every match of a full `applyUrl` batch: the extension never pages.
 const PAGE_MAX = 100;
 /** Max ids in `?tag=`, here and on /applications. */
-export const TAG_FILTER_MAX = 100;
+export const TAG_FILTER_MAX = 20;
 
 /** A query string's `true` / `false` as a boolean; anything else is left for `@IsBoolean` to refuse. */
 function queryBoolean(value: unknown): unknown {

@@ -140,6 +140,12 @@ describe('readFilters and writeFilters', () => {
     }
   });
 
+  it('reads more than 20 tag ids in the URL as no tag filter', () => {
+    const ids = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+    expect(filterSearchSchema.parse({ tag: ids(20) }).tag).toEqual(ids(20));
+    expect(filterSearchSchema.parse({ tag: ids(21) }).tag).toBeUndefined();
+  });
+
   it('names the known tags in one chip, by use, and counts the rest', () => {
     const tags: CountedTag[] = [
       { id: 1, name: 'chase', tone: 'GREY', vacancyCount: 1 },

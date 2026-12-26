@@ -365,6 +365,13 @@ describe('Vacancies (e2e)', () => {
       }
     });
 
+    it('takes 20 ids in ?tag= and 400s for 21', async () => {
+      const tag = (count: number) => Array.from({ length: count }, (_, i) => i + 1).join(',');
+
+      await api.get(`/api/v1/vacancies?tag=${tag(20)}`).expect(200);
+      await api.get(`/api/v1/vacancies?tag=${tag(21)}`).expect(400);
+    });
+
     it('rejects limit above 100 with 400', async () => {
       await api.get('/api/v1/vacancies?limit=200').expect(400);
     });

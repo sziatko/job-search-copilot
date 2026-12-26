@@ -199,6 +199,13 @@ describe('Applications (e2e)', () => {
       await api.get('/api/v1/applications?tag=a').expect(400);
     });
 
+    it('takes 20 ids in ?tag= and 400s for 21', async () => {
+      const tag = (count: number) => Array.from({ length: count }, (_, i) => i + 1).join(',');
+
+      await api.get(`/api/v1/applications?tag=${tag(20)}`).expect(200);
+      await api.get(`/api/v1/applications?tag=${tag(21)}`).expect(400);
+    });
+
     it('400s for limit above 500, a status outside the pipeline, or a bad state', async () => {
       await api.get('/api/v1/applications?limit=1000').expect(400);
       await api.get('/api/v1/applications?status=DECLINED').expect(400);
