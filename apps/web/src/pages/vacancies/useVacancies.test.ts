@@ -932,7 +932,7 @@ describe('VacanciesPage / useVacancies', () => {
       expect(search()).toEqual({ tag: 1 });
       expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Remote']);
       await user.click(screen.getByRole('button', { name: 'Remove filter Tags' }));
-      await screen.findByText('Gamma');
+      await screen.findByText('Delta');
       expect(search()).toEqual({});
     });
 
