@@ -142,12 +142,12 @@ describe('readFilters and writeFilters', () => {
 
   it('names the known tags in one chip, by use, and counts the rest', () => {
     const tags: CountedTag[] = [
-      { id: 1, name: 'remote', tone: 'GREY', vacancyCount: 1 },
-      { id: 2, name: 'chase', tone: 'GREY', vacancyCount: 5 },
+      { id: 2, name: 'chase', tone: 'GREY', vacancyCount: 1 },
+      { id: 1, name: 'remote', tone: 'GREY', vacancyCount: 5 },
     ];
     const filters = { ...none, tag: [1, 2, 999] };
     expect(filterChips(filters, PAGE, tags)).toEqual([
-      { field: 'tags', text: 'Tags: chase, remote, +1' },
+      { field: 'tags', text: 'Tags: remote, chase, +1' },
     ]);
     expect(filterChips(filters, PAGE, undefined)).toEqual([{ field: 'tags', text: 'Tags: +3' }]);
   });

@@ -887,11 +887,11 @@ describe('VacanciesPage / useVacancies', () => {
   describe('the tag filter', () => {
     const REMOTE_TAG = { id: 1, name: 'Remote', tone: 'GREEN' } as const;
     const CHASE_TAG = { id: 2, name: 'Chase', tone: 'AMBER' } as const;
-    // Chase is on two vacancies, Remote on one: by use, Chase goes first.
+    // Remote is on two vacancies, Chase on one: by use Remote goes first, by name Chase.
     const tagged = () => [
       vacancy({ id: 1, company: 'Acme', tags: [REMOTE_TAG] }),
       vacancy({ id: 2, company: 'Beta Corp', tags: [CHASE_TAG] }),
-      vacancy({ id: 3, company: 'Gamma', tags: [CHASE_TAG] }),
+      vacancy({ id: 3, company: 'Gamma', tags: [REMOTE_TAG] }),
       vacancy({ id: 4, company: 'Delta' }),
     ];
 
@@ -927,7 +927,7 @@ describe('VacanciesPage / useVacancies', () => {
       await user.click(modal.getByRole('checkbox', { name: 'Remote' }));
       await user.click(modal.getByRole('button', { name: 'Apply' }));
 
-      await waitFor(() => expect(companyOrder()).toEqual(['Acme']));
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Acme']));
       expect(sent.at(-1)).toBe('1');
       expect(search()).toEqual({ tag: 1 });
       expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Remote']);
@@ -950,13 +950,13 @@ describe('VacanciesPage / useVacancies', () => {
       await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Beta Corp', 'Acme']));
       expect(sent.at(-1)).toBe('1,2');
       expect(search()).toEqual({ tag: [1, 2] });
-      expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Chase, Remote']);
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Remote, Chase']);
 
       modal = await openFilters(user);
       await user.click(modal.getByRole('checkbox', { name: 'Chase' }));
       await user.click(modal.getByRole('button', { name: 'Apply' }));
 
-      await waitFor(() => expect(companyOrder()).toEqual(['Acme']));
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Acme']));
       expect(sent.at(-1)).toBe('1');
       expect(search()).toEqual({ tag: 1 });
     });
@@ -982,7 +982,7 @@ describe('VacanciesPage / useVacancies', () => {
     it("sends a deleted tag's id and drops it on Apply", async () => {
       const sent = listTagParams();
       const { user, search } = open('/vacancies?tag=%5B1%2C999%5D');
-      await waitFor(() => expect(companyOrder()).toEqual(['Acme']));
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Acme']));
       expect(sent).toEqual(['1,999']);
       await waitFor(() =>
         expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Remote, +1']),
@@ -1018,7 +1018,7 @@ describe('VacanciesPage / useVacancies', () => {
       await screen.findByText('Acme');
       const modal = await openFilters(user);
       await modal.findByRole('checkbox', { name: 'Chase' });
-      expect(tagNames(modal)).toEqual(['Chase', 'Remote']);
+      expect(tagNames(modal)).toEqual(['Remote', 'Chase']);
     });
 
     it('searches the tags and keeps a hidden pick', async () => {

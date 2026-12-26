@@ -31,7 +31,7 @@ export const SCORE_BOUNDS = { min: 0, max: 100 };
 /** A year of five digits, which a date field can hold, is no instant the API takes. */
 export const DAY_BOUNDS = { min: '2000-01-01', max: '2099-12-31' };
 
-/** One value as a plain string, as old links have it, or several as an array. */
+/** One value on its own, as old links have it, or several as an array. */
 export const oneOrMore = <T extends string | number>(value: z.ZodType<T>) =>
   z.union([value, z.array(value)]);
 
