@@ -167,6 +167,7 @@ export class ApplicationService {
     const where: Prisma.VacancyWhereInput = {
       status: { in: filters.status?.length ? filters.status : PIPELINE },
       ...(filters.recommendation?.length && { recommendation: { in: filters.recommendation } }),
+      ...(filters.tag?.length && { tags: { some: { tagId: { in: filters.tag } } } }),
       ...((filters.minScore !== undefined || filters.maxScore !== undefined) && {
         matchScore: { gte: filters.minScore, lte: filters.maxScore },
       }),

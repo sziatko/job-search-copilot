@@ -100,16 +100,18 @@ function sortRows(
   );
 }
 
-/** The filters both lists take: statuses, recommendations, a score range and a date range. */
+/** The filters both lists take: statuses, recommendations, tags, a score range and a date range. */
 function filterMatcher(
   query: URLSearchParams,
   date: { at: 'createdAt' | 'statusChangedAt'; from: string | null; to: string | null },
 ) {
   const statuses = query.get('status')?.split(',');
   const recommendations = query.get('recommendation')?.split(',');
+  const tags = query.get('tag')?.split(',').map(Number);
   const [minScore, maxScore] = [query.get('minScore'), query.get('maxScore')];
   return (row: FakeVacancy) =>
     (!statuses || statuses.includes(row.status)) &&
+    (!tags || row.tags.some(({ id }) => tags.includes(id))) &&
     (!recommendations ||
       (row.recommendation !== null && recommendations.includes(row.recommendation))) &&
     (minScore === null || (row.matchScore !== null && row.matchScore >= Number(minScore))) &&

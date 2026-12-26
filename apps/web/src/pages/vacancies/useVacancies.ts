@@ -43,12 +43,13 @@ export function useVacancies() {
 
   const rows = useVacancyRows([filters, currentSort], (cursor) => {
     const { from: addedFrom, to: addedTo } = dateBounds(filters);
-    const { status, recommendation, minScore, maxScore } = filters;
+    const { status, recommendation, tag, minScore, maxScore } = filters;
     return listVacanciesPage({
       // Every status is the page's own, never the whole table: NEW / FILTERED_OUT are
       // /inbox's, the pipeline /applications'.
       status: status.length > 0 ? status : STATUS_CONTEXT.vacancies.options,
       recommendation,
+      tag,
       minScore,
       maxScore,
       addedFrom,

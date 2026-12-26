@@ -27,6 +27,8 @@ import { IsRowId } from '../../common/row-id';
 
 // One page holds every match of a full `applyUrl` batch: the extension never pages.
 const PAGE_MAX = 100;
+/** Max ids in `?tag=`, here and on /applications. */
+export const TAG_FILTER_MAX = 100;
 
 /** A query string's `true` / `false` as a boolean; anything else is left for `@IsBoolean` to refuse. */
 function queryBoolean(value: unknown): unknown {
@@ -47,6 +49,14 @@ export class ListVacanciesQueryDto {
   @Transform(({ value }) => queryList(value))
   @IsEnum(VacancyStatus, { each: true })
   status?: VacancyStatus[];
+
+  /** `?tag=1,2` — any of them. */
+  @IsOptional()
+  @Transform(({ value }) => queryList(value)?.map(Number))
+  @IsArray()
+  @ArrayMaxSize(TAG_FILTER_MAX)
+  @IsRowId({ each: true })
+  tag?: number[];
 
   /** The score range, both ends included; a vacancy without a score is in none. */
   @IsOptional()

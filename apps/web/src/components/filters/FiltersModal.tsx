@@ -4,6 +4,7 @@ import { DialogActions, DialogTitle } from '@/components/ui/Dialog';
 import { Checkbox, Input, Label } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
+import { Skeleton } from '@/components/ui/Skeleton';
 import {
   ADDED_PRESET_LABELS,
   type AddedPreset,
@@ -22,6 +23,9 @@ import {
   sortLabels,
   toggleStatuses,
 } from '@/lib/filters';
+import { sortByUse } from '@/lib/tags/sortByUse';
+import { type TagRef, tagKey } from '@/lib/tags/types';
+import type { useTags } from '@/lib/tags/useTags';
 import { RECOMMENDATION_TAGS } from '@/lib/vacancies/constants';
 import { recommendationSchema, type VacancySort } from '@/lib/vacancies/types';
 
@@ -79,6 +83,45 @@ function CheckboxGroup<T extends string>({
   );
 }
 
+/** A search box over a checkbox per tag. The search only hides: a hidden pick stays. */
+function TagsField({
+  tags,
+  value,
+  onChange,
+}: {
+  tags: readonly TagRef[];
+  value: readonly number[];
+  onChange: (ids: number[]) => void;
+}) {
+  const searchId = useId();
+  const [text, setText] = useState('');
+  const matches = tags.filter(({ name }) => tagKey(name).includes(tagKey(text)));
+  return (
+    <>
+      <Label htmlFor={searchId}>Search tags</Label>
+      <Input id={searchId} value={text} onChange={(e) => setText(e.target.value)} />
+      {/* The padding is room for a checkbox's focus ring, which the scroll box would cut. */}
+      <div className="-mx-1 mt-2 flex max-h-48 flex-col gap-2 overflow-y-auto p-1">
+        {matches.map(({ id, name }) => (
+          <Checkbox
+            key={id}
+            label={<span className="min-w-0 wrap-anywhere">{name}</span>}
+            checked={value.includes(id)}
+            onChange={(e) =>
+              onChange(
+                e.target.checked
+                  ? [...value, id].sort((a, b) => a - b)
+                  : value.filter((picked) => picked !== id),
+              )
+            }
+          />
+        ))}
+      </div>
+      {matches.length === 0 && <p className="text-small text-ink-faint">No matches</p>}
+    </>
+  );
+}
+
 /** A From and a To, and the error of a reversed pair. */
 function RangeFields({
   type,
@@ -130,6 +173,7 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
   filters,
   sort,
   sorts,
+  tagsQuery,
   onApply,
   onClose,
   returnFocus,
@@ -138,6 +182,7 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
   filters: Filters<S>;
   sort: O;
   sorts: readonly O[];
+  tagsQuery: ReturnType<typeof useTags>;
   onApply: (filters: Filters<S>, sort: O) => void;
   onClose: () => void;
   /** `Modal`'s. */
@@ -157,6 +202,10 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
     setSubmitted(false);
   };
 
+  const tags = tagsQuery.data && sortByUse(tagsQuery.data);
+  // Once the tags are here, a deleted tag's id is not picked, so Apply drops it.
+  const pickedTags = tags ? draft.tag.filter((id) => tags.some((tag) => tag.id === id)) : draft.tag;
+
   const scoreReversed = isReversed(draft.minScore, draft.maxScore);
   const daysReversed = period === 'custom' && isReversed(draft.from, draft.to);
 
@@ -169,7 +218,8 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitted(true);
-    if (!scoreReversed && !daysReversed) onApply({ ...draft, ...dateFilter() }, order);
+    if (scoreReversed || daysReversed) return;
+    onApply({ ...draft, ...dateFilter(), tag: pickedTags }, order);
   }
 
   /** Back to the page's defaults, the order left alone; applied by Apply, as any other change. */
@@ -177,6 +227,26 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
     const defaults = readFilters({}, set);
     change(defaults);
     setPeriod(periodOf(defaults));
+  }
+
+  /** The Tags field, or what stands in for it while there is no list. */
+  function tagsContent() {
+    if (tags) {
+      return <TagsField tags={tags} value={pickedTags} onChange={(tag) => change({ tag })} />;
+    }
+    if (tagsQuery.isError) {
+      return (
+        <p role="alert" className="text-small text-bad-ink">
+          {tagsQuery.error.message}
+        </p>
+      );
+    }
+    return (
+      <>
+        <span className="sr-only">Loading…</span>
+        <Skeleton className="h-24" />
+      </>
+    );
   }
 
   return (
@@ -256,6 +326,8 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
               />
             )}
           </Group>
+          {/* A user with no tags has no field. */}
+          {tags?.length !== 0 && <Group legend={labels.tags}>{tagsContent()}</Group>}
           <div className="hidden narrow:block">
             <Group legend="Sort">
               <Select

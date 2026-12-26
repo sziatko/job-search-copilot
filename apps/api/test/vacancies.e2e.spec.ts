@@ -343,6 +343,28 @@ describe('Vacancies (e2e)', () => {
       await api.get('/api/v1/vacancies?status=DECLINED,MAYBE').expect(400);
     });
 
+    it('filters by ?tag=, any of them', async () => {
+      await analysedVacancy(api.userId, { applyUrl: 'https://example.com/a', tags: ['A'] });
+      await analysedVacancy(api.userId, { applyUrl: 'https://example.com/b', tags: ['B'] });
+      await analysedVacancy(api.userId, { applyUrl: 'https://example.com/c' });
+      const { body: tags } = await api.get('/api/v1/tags').expect(200);
+      const [a, b] = ['A', 'B'].map(
+        (name) => tags.find((tag: { name: string }) => tag.name === name).id,
+      );
+      const ids = async (query: string) =>
+        (await api.get(`/api/v1/vacancies?${query}`).expect(200)).body.items.map(
+          (item: { id: number }) => item.id,
+        );
+
+      const either = await ids(`tag=${a},${b}`);
+      expect(either).toHaveLength(2);
+      expect(await ids(`tag=${a}&tag=${b}`)).toEqual(either);
+      expect(await ids('')).toHaveLength(3);
+      for (const junk of ['a', '0', '-1']) {
+        await api.get(`/api/v1/vacancies?tag=${junk}`).expect(400);
+      }
+    });
+
     it('rejects limit above 100 with 400', async () => {
       await api.get('/api/v1/vacancies?limit=200').expect(400);
     });

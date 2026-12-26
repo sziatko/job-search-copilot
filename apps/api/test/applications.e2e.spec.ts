@@ -181,6 +181,24 @@ describe('Applications (e2e)', () => {
       expect(second.body).toMatchObject({ items: [{ id: a }], total: 2, nextCursor: null });
     });
 
+    it('filters the pipeline by ?tag=', async () => {
+      const a = await seedVacancy({ applyUrl: 'https://example.com/a', tags: ['A'] });
+      const b = await seedVacancy({ applyUrl: 'https://example.com/b', tags: ['B'] });
+      const c = await seedVacancy({ applyUrl: 'https://example.com/c' });
+      for (const vacancyId of [a, b, c]) {
+        await apply(vacancyId);
+      }
+      const { body: tags } = await api.get('/api/v1/tags').expect(200);
+      const tagIds = tags
+        .filter((tag: { name: string }) => ['A', 'B'].includes(tag.name))
+        .map((tag: { id: number }) => tag.id);
+
+      const res = await api.get(`/api/v1/applications?tag=${tagIds.join(',')}`).expect(200);
+      expect(res.body.items.map((i: { id: number }) => i.id).sort()).toEqual([a, b].sort());
+      expect(res.body.total).toBe(2);
+      await api.get('/api/v1/applications?tag=a').expect(400);
+    });
+
     it('400s for limit above 500, a status outside the pipeline, or a bad state', async () => {
       await api.get('/api/v1/applications?limit=1000').expect(400);
       await api.get('/api/v1/applications?status=DECLINED').expect(400);

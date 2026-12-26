@@ -90,6 +90,8 @@ export interface ListVacanciesFilters {
   recommendation?: Recommendation[];
   /** Any of these (`IN`). */
   status?: VacancyStatus[];
+  /** Any of these tag ids; absent or `[]` filters nothing. */
+  tag?: number[];
   /** Both ends included; either one leaves out the vacancies without a score. */
   minScore?: number;
   maxScore?: number;

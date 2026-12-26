@@ -20,6 +20,8 @@ export async function listVacanciesPage(
     status?: readonly VacancyStatus[];
     /** Any of these. */
     recommendation?: readonly Recommendation[];
+    /** Tag ids, any of them. */
+    tag?: readonly number[];
     /** Both ends included; a vacancy without a score is in no range. */
     minScore?: number;
     maxScore?: number;
@@ -42,6 +44,7 @@ export async function listVacanciesPage(
   const query = new URLSearchParams({ limit: String(params.limit ?? 100) });
   if (params.status?.length) query.set('status', params.status.join(','));
   if (params.recommendation?.length) query.set('recommendation', params.recommendation.join(','));
+  if (params.tag?.length) query.set('tag', params.tag.join(','));
   if (params.minScore !== undefined) query.set('minScore', String(params.minScore));
   if (params.maxScore !== undefined) query.set('maxScore', String(params.maxScore));
   if (params.addedFrom) query.set('addedFrom', params.addedFrom.toISOString());

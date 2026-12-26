@@ -103,6 +103,19 @@ describe('Isolation between users (e2e)', () => {
     expect((await a.get(`/api/v1/vacancies/${vacancy.id}`).expect(200)).body.tags).toEqual([tag]);
   });
 
+  it("shows B nothing for A's tag id", async () => {
+    await analysedVacancy(a.userId, { applyUrl: 'https://example.com/jobs/3', tags: ['Chase'] });
+    const own = await analysedVacancy(b.userId, { applyUrl: 'https://example.com/jobs/4' });
+    await b.post(`/api/v1/vacancies/${own.id}/apply`).send({}).expect(204);
+    const { body: tags } = await a.get('/api/v1/tags').expect(200);
+    const chase = tags.find((tag: { name: string }) => tag.name === 'Chase').id;
+
+    for (const path of ['/api/v1/vacancies', '/api/v1/applications']) {
+      expect((await b.get(path).expect(200)).body.total).toBe(1);
+      expect((await b.get(`${path}?tag=${chase}`).expect(200)).body.items).toEqual([]);
+    }
+  });
+
   it("lands an intake with B's key in B: new to B though A has the same url, unseen by A", async () => {
     const items = [{ applyUrl: 'https://acme.com/jobs/1', company: 'Acme', title: 'Dev' }];
     await a.post('/api/v1/vacancies/intake').send({ items }).expect(200);

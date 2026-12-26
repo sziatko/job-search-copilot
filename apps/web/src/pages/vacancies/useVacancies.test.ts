@@ -103,7 +103,7 @@ function gate() {
 /** The cache key of the page's list, filtered by these statuses only. */
 const listKey = (...status: string[]) => [
   'vacancies',
-  { status, recommendation: [] },
+  { status, recommendation: [], tag: [] },
   'recommended',
 ];
 
@@ -881,6 +881,181 @@ describe('VacanciesPage / useVacancies', () => {
       await user.click(button('Remove filter Score'));
       await waitFor(() => expect(filterChipTexts()).toEqual([]));
       expect(button(FILTERS_BUTTON)).toHaveFocus();
+    });
+  });
+
+  describe('the tag filter', () => {
+    const REMOTE_TAG = { id: 1, name: 'Remote', tone: 'GREEN' } as const;
+    const CHASE_TAG = { id: 2, name: 'Chase', tone: 'AMBER' } as const;
+    // Remote is on two vacancies, Chase on one: by use Remote goes first, by name Chase.
+    const tagged = () => [
+      vacancy({ id: 1, company: 'Acme', tags: [REMOTE_TAG] }),
+      vacancy({ id: 2, company: 'Beta Corp', tags: [CHASE_TAG] }),
+      vacancy({ id: 3, company: 'Gamma', tags: [REMOTE_TAG] }),
+      vacancy({ id: 4, company: 'Delta' }),
+    ];
+
+    function listTagParams(): (string | null)[] {
+      const params: (string | null)[] = [];
+      mswServer.events.on('request:start', ({ request }) => {
+        const url = new URL(request.url);
+        if (url.pathname.endsWith('/vacancies')) params.push(url.searchParams.get('tag'));
+      });
+      return params;
+    }
+
+    function open(path?: string, ...first: Parameters<typeof mswServer.use>) {
+      mswServer.use(...first, ...buildHandlers(tagged()));
+      const { router } = renderVacancies(path);
+      return { user: userEvent.setup(), search: () => router.state.location.search };
+    }
+
+    const tagsGroup = (modal: Awaited<ReturnType<typeof openFilters>>) =>
+      within(modal.getByRole('group', { name: 'Tags' }));
+    const tagNames = (modal: Awaited<ReturnType<typeof openFilters>>) =>
+      tagsGroup(modal)
+        .queryAllByRole('checkbox')
+        .map((box) => box.closest('label')?.textContent);
+
+    it('filters by tag from the modal', async () => {
+      const sent = listTagParams();
+      const { user, search } = open();
+      await screen.findByText('Acme');
+      const modal = await openFilters(user);
+
+      await user.type(await modal.findByRole('textbox', { name: 'Search tags' }), 'mot');
+      await user.click(modal.getByRole('checkbox', { name: 'Remote' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Acme']));
+      expect(sent.at(-1)).toBe('1');
+      expect(search()).toEqual({ tag: 1 });
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Remote']);
+      await user.click(screen.getByRole('button', { name: 'Remove filter Tags' }));
+      await screen.findByText('Delta');
+      expect(search()).toEqual({});
+    });
+
+    it('filters by any of several tags, and unchecks one', async () => {
+      const sent = listTagParams();
+      const { user, search } = open();
+      await screen.findByText('Delta');
+      let modal = await openFilters(user);
+
+      // Picked against the id order: the URL and the request still go by id.
+      await user.click(await modal.findByRole('checkbox', { name: 'Chase' }));
+      await user.click(modal.getByRole('checkbox', { name: 'Remote' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Beta Corp', 'Acme']));
+      expect(sent.at(-1)).toBe('1,2');
+      expect(search()).toEqual({ tag: [1, 2] });
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Remote, Chase']);
+
+      modal = await openFilters(user);
+      await user.click(modal.getByRole('checkbox', { name: 'Chase' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Acme']));
+      expect(sent.at(-1)).toBe('1');
+      expect(search()).toEqual({ tag: 1 });
+    });
+
+    it("shows why a deleted tag's link is empty, and its chip clears it", async () => {
+      const sent = listTagParams();
+      const { user, search } = open('/vacancies?tag=999');
+
+      await screen.findByText('No vacancies match this filter.');
+      expect(sent).toEqual(['999']);
+      // The chip says the same while the tags load, so wait until they are here.
+      const modal = await openFilters(user);
+      await modal.findByRole('checkbox', { name: 'Remote' });
+      await user.click(modal.getByRole('button', { name: 'Cancel' }));
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: +1']);
+
+      await user.click(screen.getByRole('button', { name: 'Remove filter Tags' }));
+
+      await screen.findByText('Delta');
+      expect(search()).toEqual({});
+    });
+
+    it("sends a deleted tag's id and drops it on Apply", async () => {
+      const sent = listTagParams();
+      const { user, search } = open('/vacancies?tag=%5B1%2C999%5D');
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Acme']));
+      expect(sent).toEqual(['1,999']);
+      await waitFor(() =>
+        expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Remote, +1']),
+      );
+
+      const modal = await openFilters(user);
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+      await waitFor(() => expect(search()).toEqual({ tag: 1 }));
+    });
+
+    it('drops a row whose picked tag is taken off', async () => {
+      const { user } = open('/vacancies?tag=1');
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Acme']));
+
+      await user.click(rowOf('Acme').getByRole('button', { name: 'Remove tag Remote' }));
+
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma']));
+    });
+
+    it("shows the field's skeleton and its error", async () => {
+      const sent = listTagParams();
+      const hold = holdGet('/tags');
+      const failed = http.get(
+        'http://localhost:3000/api/v1/tags',
+        () => new HttpResponse(null, { status: 500 }),
+      );
+      // Held, then falls through to the failure.
+      const { user } = open('/vacancies?tag=1', hold.handler, failed);
+      await screen.findByText('Acme');
+      expect(sent).toEqual(['1']);
+
+      const modal = await openFilters(user);
+      expect(tagsGroup(modal).getByText('Loading…')).toBeInTheDocument();
+      hold.release();
+      expect(await tagsGroup(modal).findByRole('alert')).toHaveTextContent(
+        'Failed to load tags: HTTP 500',
+      );
+    });
+
+    it('lists the tags by use', async () => {
+      const { user } = open();
+      await screen.findByText('Acme');
+      const modal = await openFilters(user);
+      await modal.findByRole('checkbox', { name: 'Chase' });
+      expect(tagNames(modal)).toEqual(['Remote', 'Chase']);
+    });
+
+    it('searches the tags and keeps a hidden pick', async () => {
+      const { user } = open();
+      await screen.findByText('Acme');
+      const modal = await openFilters(user);
+      await user.click(await modal.findByRole('checkbox', { name: 'Remote' }));
+      const box = modal.getByRole('textbox', { name: 'Search tags' });
+
+      await user.type(box, 'CHA');
+      expect(tagNames(modal)).toEqual(['Chase']);
+      await user.clear(box);
+      await user.type(box, 'zzz');
+      expect(tagNames(modal)).toEqual([]);
+      expect(tagsGroup(modal).getByText('No matches')).toBeInTheDocument();
+      await user.clear(box);
+      expect(modal.getByRole('checkbox', { name: 'Remote' })).toBeChecked();
+    });
+
+    it('has no Tags field without tags', async () => {
+      mswServer.use(...buildHandlers([vacancy({ id: 1, company: 'Acme' })]));
+      renderVacancies();
+      const user = userEvent.setup();
+      await screen.findByText('Acme');
+      const modal = await openFilters(user);
+      await waitFor(() =>
+        expect(modal.queryByRole('group', { name: 'Tags' })).not.toBeInTheDocument(),
+      );
     });
   });
 

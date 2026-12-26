@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/router';
-import { filterChipTexts, openFilters } from '@/test/filters';
+import { FILTERS_BUTTON, filterChipTexts, openFilters } from '@/test/filters';
 import { buildHandlers, type FakeVacancy, fakeVacancy } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
 
@@ -68,6 +68,27 @@ const inbox = () => [
 ];
 
 describe('InboxPage tags', () => {
+  it.each(['queue', 'no-text', 'filtered-out'])(
+    'has the Tags field in every tab: %s',
+    async (tab) => {
+      const tags = [{ id: 1, name: 'Remote', tone: 'GREEN' } as const];
+      const queries = recordListQueries();
+      renderInbox(
+        inbox().map((row) => ({ ...row, tags })),
+        `/inbox?tab=${tab}`,
+      );
+      const user = userEvent.setup();
+
+      await screen.findByRole('button', { name: FILTERS_BUTTON });
+      const modal = await openFilters(user);
+      await user.click(await modal.findByRole('checkbox', { name: 'Remote' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(queries.at(-1)?.tag).toBe('1'));
+      expect(filterChipTexts()).toEqual(['Tags: Remote']);
+    },
+  );
+
   it('adds a tag to a row from its dialog, and removes it by its ×', async () => {
     const rows = [fakeVacancy({ id: 1, company: 'Acme', status: 'NEW', tags: [] })];
     renderInbox(rows);
