@@ -892,6 +892,7 @@ describe('VacanciesPage / useVacancies', () => {
       vacancy({ id: 1, company: 'Acme', tags: [REMOTE_TAG] }),
       vacancy({ id: 2, company: 'Beta Corp', tags: [CHASE_TAG] }),
       vacancy({ id: 3, company: 'Gamma', tags: [CHASE_TAG] }),
+      vacancy({ id: 4, company: 'Delta' }),
     ];
 
     function listTagParams(): (string | null)[] {
@@ -932,6 +933,45 @@ describe('VacanciesPage / useVacancies', () => {
       expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Remote']);
       await user.click(screen.getByRole('button', { name: 'Remove filter Tags' }));
       await screen.findByText('Gamma');
+      expect(search()).toEqual({});
+    });
+
+    it('filters by any of several tags, and unchecks one', async () => {
+      const sent = listTagParams();
+      const { user, search } = open();
+      await screen.findByText('Delta');
+      let modal = await openFilters(user);
+
+      // Picked against the id order: the URL and the request still go by id.
+      await user.click(await modal.findByRole('checkbox', { name: 'Chase' }));
+      await user.click(modal.getByRole('checkbox', { name: 'Remote' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Beta Corp', 'Acme']));
+      expect(sent.at(-1)).toBe('1,2');
+      expect(search()).toEqual({ tag: [1, 2] });
+      expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: Chase, Remote']);
+
+      modal = await openFilters(user);
+      await user.click(modal.getByRole('checkbox', { name: 'Chase' }));
+      await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(companyOrder()).toEqual(['Acme']));
+      expect(sent.at(-1)).toBe('1');
+      expect(search()).toEqual({ tag: 1 });
+    });
+
+    it("shows why a deleted tag's link is empty, and its chip clears it", async () => {
+      const sent = listTagParams();
+      const { user, search } = open('/vacancies?tag=999');
+
+      await screen.findByText('No vacancies match this filter.');
+      expect(sent).toEqual(['999']);
+      await waitFor(() => expect(filterChipTexts()).toEqual(['Status: Not reviewed', 'Tags: +1']));
+
+      await user.click(screen.getByRole('button', { name: 'Remove filter Tags' }));
+
+      await screen.findByText('Delta');
       expect(search()).toEqual({});
     });
 

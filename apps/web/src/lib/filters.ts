@@ -237,7 +237,7 @@ function rangeText(from: string | undefined, to: string | undefined): string {
 }
 
 /** The known tags' names by use, then how many ids have no name: a deleted tag, or every id
- * while the tags load. */
+ * while there is no list of tags (loading or failed). */
 function tagsText(ids: readonly number[], tags: readonly CountedTag[] = []): string {
   const names = sortByUse(tags.filter(({ id }) => ids.includes(id))).map(({ name }) => name);
   const unknown = ids.length - names.length;
