@@ -6,20 +6,23 @@ import { StatusTag } from '@/components/vacancies/StatusTag';
 import { timeAgo } from '@/lib/dates';
 import type { RecentMove } from '@/lib/stats/types';
 
+/** The feed's height: 10 rows of 62 px (py-3 24 + body 20 + mt-px 1 + caption 16 +
+ * border 1). A stacked screen sizes it to its rows. */
+export const LIST_HEIGHT = 'h-155 stacked:h-auto';
+
 /** The status changes of the last 48 hours, newest first. */
 export function RecentActivity({ items }: { items: RecentMove[] }) {
   if (items.length === 0) {
     return (
-      <div className="h-155 stacked:h-auto">
+      <div className={LIST_HEIGHT}>
         <EmptyState>No status changes in the last 48 hours.</EmptyState>
       </div>
     );
   }
 
   return (
-    // h-155: 10 rows of 62 px (py-3 24 + body 20 + mt-px 1 + caption 16 + border 1)
     <ul
-      className="flex flex-col h-155 stacked:h-auto stacked:max-h-155 overflow-y-auto rounded-b-xl"
+      className={`flex flex-col ${LIST_HEIGHT} stacked:max-h-155 overflow-y-auto rounded-b-xl`}
       aria-label="Recent activity"
     >
       {items.map((item) => (

@@ -5,6 +5,17 @@ import { type RecentMove, type RecentStatus, recentStatusSchema } from '@/lib/st
 import { STATUS_LABELS } from '@/lib/vacancies/constants';
 import { RecentActivity } from './RecentActivity';
 
+export function RecentActivityHead() {
+  return (
+    <CardHead>
+      <div>
+        <CardTitle>Recent activity</CardTitle>
+        <CardSub>Status changes in the last 48 hours</CardSub>
+      </div>
+    </CardHead>
+  );
+}
+
 /** The Recent activity card: its feed, and a chip for each status the feed has. */
 export function RecentActivityCard({ items }: { items: RecentMove[] }) {
   const [chosen, setChosen] = useState<RecentStatus | null>(null);
@@ -21,13 +32,8 @@ export function RecentActivityCard({ items }: { items: RecentMove[] }) {
   const shown = chosen ? items.filter((item) => item.status === chosen) : items;
 
   return (
-    <Card className="mt-4">
-      <CardHead>
-        <div>
-          <CardTitle>Recent activity</CardTitle>
-          <CardSub>Status changes in the last 48 hours</CardSub>
-        </div>
-      </CardHead>
+    <Card className="mt-4" data-testid="activity-card">
+      <RecentActivityHead />
       {items.length > 0 && (
         <div className="px-4">
           <KpiRow variant="chips" role="group" aria-label="Filter by status">

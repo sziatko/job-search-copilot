@@ -1,12 +1,19 @@
-import { Card, CardHead, CardSub, CardTitle } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Fact, FactList } from '@/components/ui/FactList';
 import { KpiRow, KpiTile } from '@/components/ui/KpiTile';
 import { SplitGrid } from '@/components/ui/SplitGrid';
 import { View } from '@/components/ui/View';
-import { TIMEOUT_DAYS } from '@/lib/applications/constants';
-import { DashboardSkeleton } from './DashboardSkeleton';
-import { Funnel, type FunnelStep } from './Funnel';
+import {
+  DashboardSkeleton,
+  DROPPED_LABELS,
+  DroppedHead,
+  FunnelHead,
+  REVIEW_BOX,
+  ReviewHead,
+  TILES,
+} from './DashboardSkeleton';
+import { FUNNEL_LABELS, Funnel, type FunnelStep } from './Funnel';
 import { RecentActivityCard } from './RecentActivityCard';
 import { ReviewQueue } from './ReviewQueue';
 import { useDashboard } from './useDashboard';
@@ -31,45 +38,32 @@ export function DashboardPage() {
   // Each stage past Recommended counts the journal — "ever reached", so a rejection
   // never shrinks an earlier stage (ADR-0031).
   const steps: FunnelStep[] = [
-    { label: 'Logged', value: stats.logged },
-    { label: 'Recommended', value: stats.recommended },
-    { label: 'Applied', value: stats.applied },
-    { label: 'Got a response', value: stats.responded },
-    { label: 'Interview', value: stats.interview },
+    { label: FUNNEL_LABELS.logged, value: stats.logged },
+    { label: FUNNEL_LABELS.recommended, value: stats.recommended },
+    { label: FUNNEL_LABELS.applied, value: stats.applied },
+    { label: FUNNEL_LABELS.responded, value: stats.responded },
+    { label: FUNNEL_LABELS.interview, value: stats.interview },
   ];
   // Counted on the one table (ADR-0033), not `logged − recommended`: that also
   // counted every vacancy still waiting for its analysis.
   const dropped: { label: string; value: number }[] = [
-    { label: 'Not recommended by the analyzer', value: stats.notRecommended },
-    { label: 'Declined by you', value: stats.declined },
-    { label: 'No longer accepting applications', value: stats.unavailable },
-    { label: 'Rejected', value: stats.pipeline.byStatus.REJECTED },
-    { label: `Timed out (no move for ${TIMEOUT_DAYS}+ days)`, value: stats.pipeline.timedOut },
+    { label: DROPPED_LABELS.notRecommended, value: stats.notRecommended },
+    { label: DROPPED_LABELS.declined, value: stats.declined },
+    { label: DROPPED_LABELS.unavailable, value: stats.unavailable },
+    { label: DROPPED_LABELS.rejected, value: stats.pipeline.byStatus.REJECTED },
+    { label: DROPPED_LABELS.timedOut, value: stats.pipeline.timedOut },
   ];
 
   return (
     <View>
-      <KpiRow>
-        <KpiTile label="Logged" value={stats.logged} note="postings seen, deduped by URL" />
+      <KpiRow data-testid="dashboard-tiles">
+        <KpiTile {...TILES.logged} value={stats.logged} />
+        <KpiTile {...TILES.awaitingAnalysis} value={stats.awaitingAnalysis} />
+        <KpiTile {...TILES.awaitingTriage} value={stats.awaitingTriage} tone="accent" />
+        <KpiTile {...TILES.recommended} value={stats.recommended} />
+        <KpiTile {...TILES.applied} value={stats.applied} note={`${responseRate}% response rate`} />
         <KpiTile
-          label="Awaiting analysis"
-          value={stats.awaitingAnalysis}
-          note="in the inbox, not yet scored"
-        />
-        <KpiTile
-          label="Awaiting triage"
-          value={stats.awaitingTriage}
-          tone="accent"
-          note="scored, not yet decided"
-        />
-        <KpiTile label="Recommended" value={stats.recommended} note="analyzer says apply" />
-        <KpiTile
-          label="Applications sent"
-          value={stats.applied}
-          note={`${responseRate}% response rate`}
-        />
-        <KpiTile
-          label="Interviews"
+          {...TILES.interviews}
           value={stats.interview}
           tone="good"
           note={`${stats.actionNeeded} need your reply`}
@@ -77,20 +71,10 @@ export function DashboardPage() {
       </KpiRow>
 
       <SplitGrid>
-        <Card>
-          <CardHead>
-            <div>
-              <CardTitle>Pipeline funnel</CardTitle>
-              <CardSub>From logged to interview</CardSub>
-            </div>
-          </CardHead>
+        <Card data-testid="funnel-card">
+          <FunnelHead />
           <Funnel steps={steps} />
-          <CardHead className="border-t border-border">
-            <div>
-              <CardTitle>Dropped out</CardTitle>
-              <CardSub>Where the rest went</CardSub>
-            </div>
-          </CardHead>
+          <DroppedHead />
           <FactList>
             {dropped.map((row) => (
               <Fact key={row.label} label={row.label}>
@@ -100,18 +84,13 @@ export function DashboardPage() {
           </FactList>
         </Card>
 
-        <Card className="flex flex-col">
-          <CardHead>
-            <div>
-              <CardTitle>Needs your review</CardTitle>
-              <CardSub>Top recommended, not yet triaged</CardSub>
-            </div>
-          </CardHead>
+        <Card className="flex flex-col" data-testid="review-card">
+          <ReviewHead />
           {/* The grid stretches both cards to one row height. `contain-size` keeps the
               list out of that height, so the funnel card alone sets it, and the list
               fills what is left under its heading and scrolls. Stacked, the card is a
               row of its own and sizes to its list again. */}
-          <div className="min-h-0 flex-1 overflow-y-auto rounded-b-xl contain-size stacked:contain-none">
+          <div className={`${REVIEW_BOX} overflow-y-auto`}>
             <ReviewQueue items={reviewQueue} />
           </div>
         </Card>

@@ -280,6 +280,80 @@ test('Recent activity scrolls inside its card past 10 rows', async ({ db, page }
   expect((await heights()).page).toBe(after15.page);
 });
 
+/** The boxes that must not move when the data comes, by test id. */
+const BOXES = ['dashboard-tiles', 'funnel-card', 'review-card', 'activity-card'];
+
+/**
+ * Reloads the page with `/stats` held back, and compares each box's top and height while it
+ * loads with the loaded page's. `cut` keeps that many items of both lists' real answers.
+ */
+async function expectSameBoxes(page: Page, cut?: number) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/stats', async (route) => {
+    await held;
+    const response = await route.fetch();
+    const stats = await response.json();
+    await route.fulfill({ response, json: { ...stats, recent: stats.recent.slice(0, cut) } });
+  });
+  await page.route('**/api/v1/vacancies?*', async (route) => {
+    const response = await route.fetch();
+    const list = await response.json();
+    await route.fulfill({ response, json: { ...list, items: list.items.slice(0, cut) } });
+  });
+  const measure = async () => {
+    const boxes: { id: string; top: number; height: number }[] = [];
+    for (const id of BOXES) {
+      const box = await page.getByTestId(id).boundingBox();
+      if (!box) throw new Error(`${id} has no box`);
+      boxes.push({ id, top: box.y, height: box.height });
+    }
+    return boxes;
+  };
+
+  await page.reload();
+  await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const loading = await measure();
+
+  release();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  const loaded = await measure();
+
+  const moved = loaded.flatMap((box, i) => {
+    const before = loading[i];
+    return Math.abs(box.top - before.top) > 1 || Math.abs(box.height - before.height) > 1
+      ? [{ id: box.id, loading: before, loaded: box }]
+      : [];
+  });
+  expect(moved).toEqual([]);
+}
+
+for (const width of [1440, 1100, 981]) {
+  test.describe(`at ${width} px wide`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test('nothing moves when the data comes', async ({ page }) => {
+      await expectSameBoxes(page);
+    });
+  });
+}
+
+for (const width of [900, 390]) {
+  test.describe(`at ${width} px wide`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test('with three rows in each list, nothing moves when the data comes', async ({ page }) => {
+      await expectSameBoxes(page, 3);
+      for (const name of ['Needs your review', 'Recent activity']) {
+        await expect(page.getByRole('list', { name }).getByRole('listitem')).toHaveCount(3);
+      }
+    });
+  });
+}
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

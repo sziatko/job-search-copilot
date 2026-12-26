@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { KpiRow, KpiTile } from './KpiTile';
+import { KpiRow, KpiTile, KpiTileSkeleton } from './KpiTile';
 
 describe('KpiRow', () => {
   it('variant="chips" marks the row for the chips\' look', () => {
@@ -13,6 +13,19 @@ describe('KpiRow', () => {
     );
     expect(screen.getByTestId('chips')).toHaveAttribute('data-chips');
     expect(screen.getByTestId('plain')).not.toHaveAttribute('data-chips');
+  });
+});
+
+describe('KpiTileSkeleton', () => {
+  it('shows the label and the note it has, and no value', () => {
+    render(<KpiTileSkeleton label="Logged" note="postings seen" />);
+    expect(screen.getByTestId('kpi-tile')).toHaveTextContent('Loggedpostings seen');
+    expect(screen.queryByTestId('kpi-value')).toBeNull();
+  });
+
+  it('shows only the label while the note is not known', () => {
+    render(<KpiTileSkeleton label="Interviews" />);
+    expect(screen.getByTestId('kpi-tile').textContent).toBe('Interviews');
   });
 });
 

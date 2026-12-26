@@ -103,7 +103,7 @@ describe('DashboardPage', () => {
   it('shows how many vacancies await their analysis', async () => {
     renderDashboard(fakeStats({ logged: 30, awaitingAnalysis: 12 }));
 
-    await screen.findByText('Awaiting analysis');
+    await screen.findByRole('heading', { name: /pipeline funnel/i });
     const tile = screen
       .getAllByTestId('kpi-tile')
       .find((t) => within(t).queryByText('Awaiting analysis'));
@@ -184,7 +184,8 @@ describe('DashboardPage', () => {
       [],
     );
 
-    expect(await screen.findByText('Status changes in the last 48 hours')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Recent activity' });
+    expect(screen.getByText('Status changes in the last 48 hours')).toBeInTheDocument();
     const activity = screen.getByRole('list', { name: 'Recent activity' });
     const row = within(activity).getByRole('listitem');
     // The row's one link leads to the vacancy's page.
@@ -400,6 +401,52 @@ describe('DashboardPage', () => {
     const chips = screen.getByRole('group', { name: 'Filter by status' });
     const loaded = screen.getAllByTestId('kpi-tile').filter((tile) => !chips.contains(tile));
     expect(loaded).toHaveLength(tiles);
+  });
+
+  it('shows the texts that need no data while the numbers load, hidden from a reader', async () => {
+    const hold = holdGet('/stats');
+    mswServer.use(hold.handler, ...buildHandlers([]), statsHandler());
+    renderIndex();
+
+    const page = await expectSkeletonPage();
+    for (const text of [
+      // Tiles; "Logged" and "Recommended" are funnel stages too.
+      'Awaiting analysis',
+      'Awaiting triage',
+      'Applications sent',
+      'Interviews',
+      'postings seen, deduped by URL',
+      'in the inbox, not yet scored',
+      'scored, not yet decided',
+      'analyzer says apply',
+      // Sections.
+      'Pipeline funnel',
+      'From logged to interview',
+      'Dropped out',
+      'Where the rest went',
+      'Needs your review',
+      'Top recommended, not yet triaged',
+      'Recent activity',
+      'Status changes in the last 48 hours',
+      // Funnel.
+      'Applied',
+      'Got a response',
+      'Interview',
+      // Dropped out.
+      'Not recommended by the analyzer',
+      'Declined by you',
+      'No longer accepting applications',
+      'Rejected',
+      'Timed out (no move for 30+ days)',
+    ]) {
+      expect(within(page).getByText(text)).toBeInTheDocument();
+    }
+    for (const both of ['Logged', 'Recommended']) {
+      expect(within(page).getAllByText(both)).toHaveLength(2);
+    }
+    expect(within(page).queryByRole('heading')).not.toBeInTheDocument();
+    hold.release();
+    await screen.findByRole('heading', { name: /pipeline funnel/i });
   });
 
   it('surfaces a load error instead of throwing', async () => {
