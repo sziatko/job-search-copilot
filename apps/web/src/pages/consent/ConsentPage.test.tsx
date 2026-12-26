@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -21,13 +21,83 @@ function renderConsent() {
 describe('/consent', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
 
+  const heading = (client: string) => ({ name: `${client} wants to use Job Search Copilot` });
+  /** The bar that stands for the client's name. */
+  const nameBar = () => within(screen.getByRole('heading')).queryByTestId('skeleton-bar');
+
+  /** Keeps the client's name from coming until `release()`. */
+  function holdName() {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mswServer.use(
+      http.get(`${AUTH_URL}/oauth2/public-client`, async () => {
+        await held;
+        return HttpResponse.json({ client_name: 'Claude' });
+      }),
+    );
+    return () => release();
+  }
+
+  /** The body of the posted answer, `undefined` until one comes. */
+  function recordConsent() {
+    const posted: { body?: unknown } = {};
+    mswServer.use(
+      http.post(`${AUTH_URL}/oauth2/consent`, async ({ request }) => {
+        posted.body = await request.json();
+        // `redirect: false`: jsdom cannot leave for the client.
+        return HttpResponse.json({ redirect: false, url: 'https://claude.ai/cb?code=x' });
+      }),
+    );
+    return posted;
+  }
+
+  it('keeps the heading "An app" while the name loads, then names the client', async () => {
+    const release = holdName();
+    renderConsent();
+
+    await screen.findByRole('heading', heading('An app'));
+    expect(nameBar()).toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('heading', heading('Claude'))).toBeVisible();
+    expect(nameBar()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Allow', true],
+    ['Deny', false],
+  ])('%s posts the answer while the name still loads', async (button, accept) => {
+    const release = holdName();
+    const posted = recordConsent();
+    renderConsent();
+
+    await userEvent.click(await screen.findByRole('button', { name: button }));
+
+    await waitFor(() => expect(posted.body).toEqual({ accept, oauth_query: SIGNED }));
+    expect(nameBar()).toBeInTheDocument();
+    release();
+  });
+
+  it.each([
+    ['the request fails', () => new HttpResponse(null, { status: 500 })],
+    ['the client has no name', () => HttpResponse.json({ client_name: '' })],
+  ])('shows "An app" when %s', async (_, answer) => {
+    mswServer.use(http.get(`${AUTH_URL}/oauth2/public-client`, answer));
+    renderConsent();
+
+    await waitFor(() => expect(nameBar()).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', heading('An app'))).toBeVisible();
+  });
+
   it.each([
     ['Allow', true],
     ['Deny', false],
   ])(
     'names the client and its scopes; %s posts the answer with the signed request',
     async (button, accept) => {
-      let body: unknown;
+      const posted = recordConsent();
       mswServer.use(
         http.get(`${AUTH_URL}/oauth2/public-client`, ({ request }) =>
           HttpResponse.json({
@@ -35,11 +105,6 @@ describe('/consent', () => {
             client_name: 'Claude',
           }),
         ),
-        http.post(`${AUTH_URL}/oauth2/consent`, async ({ request }) => {
-          body = await request.json();
-          // `redirect: false`: jsdom cannot leave for the client.
-          return HttpResponse.json({ redirect: false, url: 'https://claude.ai/cb?code=x' });
-        }),
       );
       renderConsent();
 
@@ -50,8 +115,7 @@ describe('/consent', () => {
       expect(screen.getByText('Allow returns you to claude.ai.')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: button }));
 
-      await waitFor(() => expect(body).toBeDefined());
-      expect(body).toEqual({ accept, oauth_query: SIGNED });
+      await waitFor(() => expect(posted.body).toEqual({ accept, oauth_query: SIGNED }));
     },
   );
 });

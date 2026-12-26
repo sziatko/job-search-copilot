@@ -165,9 +165,11 @@ describe('AddTagModal', () => {
     await user.type(nameField(), 'Remote');
 
     expect(screen.getByText('Loading tags…')).toBeInTheDocument();
+    expect(screen.getAllByTestId('skeleton-row')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: /^Create/ })).not.toBeInTheDocument();
     held.release();
     expect(await screen.findByRole('button', { name: 'Remote' })).toBeInTheDocument();
+    expect(screen.queryByTestId('skeleton-row')).not.toBeInTheDocument();
   });
 
   it('reports a failed list, and offers no new name', async () => {

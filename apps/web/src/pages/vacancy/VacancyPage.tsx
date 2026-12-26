@@ -14,7 +14,7 @@ import { Header } from './Header';
 import { OtherVacancies } from './OtherVacancies';
 import { Timeline } from './Timeline';
 import { useVacancyPage } from './useVacancyPage';
-import { VacancySkeleton } from './VacancySkeleton';
+import { CARD_TITLES, VacancySkeleton } from './VacancySkeleton';
 
 const route = getRouteApi('/_app/vacancies/$id');
 
@@ -63,7 +63,7 @@ function VacancyView() {
 
       <Card as="section" className="mb-4" aria-labelledby={`${cardId}-history`}>
         <CardHead>
-          <CardTitle id={`${cardId}-history`}>Status history</CardTitle>
+          <CardTitle id={`${cardId}-history`}>{CARD_TITLES.history}</CardTitle>
         </CardHead>
         <Timeline steps={vacancy.timeline} />
       </Card>
@@ -72,13 +72,13 @@ function VacancyView() {
         <div className="flex flex-col gap-4">
           <Card as="section" aria-labelledby={`${cardId}-description`}>
             <CardHead>
-              <CardTitle id={`${cardId}-description`}>Description</CardTitle>
+              <CardTitle id={`${cardId}-description`}>{CARD_TITLES.description}</CardTitle>
             </CardHead>
             <Description text={vacancy.fullText} />
           </Card>
           <Card as="section" aria-labelledby={`${cardId}-comments`}>
             <CardHead>
-              <CardTitle id={`${cardId}-comments`}>Comments &amp; history</CardTitle>
+              <CardTitle id={`${cardId}-comments`}>{CARD_TITLES.comments}</CardTitle>
               <CardSub>
                 {vacancy.comments.length} {vacancy.comments.length === 1 ? 'entry' : 'entries'}
               </CardSub>
@@ -93,7 +93,7 @@ function VacancyView() {
         </div>
         <Card as="section" aria-labelledby={`${cardId}-details`}>
           <CardHead>
-            <CardTitle id={`${cardId}-details`}>Details</CardTitle>
+            <CardTitle id={`${cardId}-details`}>{CARD_TITLES.details}</CardTitle>
           </CardHead>
           <Facts vacancy={vacancy} />
         </Card>
@@ -101,7 +101,9 @@ function VacancyView() {
 
       <Card as="section" className="mt-4" aria-labelledby={`${cardId}-others`}>
         <CardHead>
-          <CardTitle id={`${cardId}-others`}>Other vacancies at {vacancy.company}</CardTitle>
+          <CardTitle id={`${cardId}-others`}>
+            {CARD_TITLES.others} {vacancy.company}
+          </CardTitle>
           <CardSub>
             {page.othersPending
               ? 'Loading…'

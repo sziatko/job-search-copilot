@@ -84,6 +84,31 @@ function CheckboxGroup<T extends string>({
   );
 }
 
+const SEARCH_TAGS = 'Search tags';
+
+/** `TagsField` while the tags load: its label, a bar for the box and three checkbox rows. */
+function TagsFieldSkeleton() {
+  const searchId = useId();
+  return (
+    <>
+      <span className="sr-only">Loading…</span>
+      <div aria-hidden>
+        <Label htmlFor={searchId}>{SEARCH_TAGS}</Label>
+        <Skeleton className="h-9.5" />
+        <div className="mt-2 flex flex-col gap-2 py-1">
+          {Array.from({ length: 3 }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
+            <div key={i} className="flex h-5 items-center gap-2" data-testid="skeleton-row">
+              <Skeleton className="size-4" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
 /** A search box over a checkbox per tag. The search only hides: a hidden pick stays. */
 function TagsField({
   tags,
@@ -100,7 +125,7 @@ function TagsField({
   const full = value.length >= TAG_FILTER_MAX;
   return (
     <>
-      <Label htmlFor={searchId}>Search tags</Label>
+      <Label htmlFor={searchId}>{SEARCH_TAGS}</Label>
       <Input id={searchId} value={text} onChange={(e) => setText(e.target.value)} />
       {/* The padding is room for a checkbox's focus ring, which the scroll box would cut. */}
       <div className="-mx-1 mt-2 flex max-h-48 flex-col gap-2 overflow-y-auto p-1">
@@ -248,12 +273,7 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
         </p>
       );
     }
-    return (
-      <>
-        <span className="sr-only">Loading…</span>
-        <Skeleton className="h-24" />
-      </>
-    );
+    return <TagsFieldSkeleton />;
   }
 
   return (

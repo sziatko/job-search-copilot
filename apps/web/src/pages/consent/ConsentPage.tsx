@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { JscLogo } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { CenterColumn } from '@/components/ui/CenterColumn';
+import { InlineSkeleton } from '@/components/ui/SkeletonCard';
 import { authClient } from '@/lib/auth';
 import { queryKeys } from '@/lib/queryKeys';
 
@@ -47,7 +48,18 @@ export function ConsentPage() {
   return (
     <CenterColumn as="main">
       <JscLogo size={52} />
-      <h2>{name} wants to use Job Search Copilot</h2>
+      <h2>
+        {client.isPending ? (
+          // The heading keeps its name for a screen reader; a bar is all the eye gets.
+          <>
+            <span className="sr-only">{name}</span>
+            <InlineSkeleton className="w-20" bar="h-4" />
+          </>
+        ) : (
+          name
+        )}{' '}
+        wants to use Job Search Copilot
+      </h2>
       <p>
         It will act as you through the MCP tools: read and change your vacancies and applications.
       </p>

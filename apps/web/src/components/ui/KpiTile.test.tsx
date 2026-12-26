@@ -27,6 +27,11 @@ describe('KpiTileSkeleton', () => {
     render(<KpiTileSkeleton label="Interviews" />);
     expect(screen.getByTestId('kpi-tile').textContent).toBe('Interviews');
   });
+
+  it('has a tile with no label and no note line', () => {
+    render(<KpiTileSkeleton note={false} />);
+    expect(screen.getByTestId('kpi-tile').textContent).toBe('');
+  });
 });
 
 describe('KpiTile', () => {

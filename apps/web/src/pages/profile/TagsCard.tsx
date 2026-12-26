@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DialogActions, DialogTitle } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { SkeletonList } from '@/components/ui/SkeletonCard';
 import { TagToneField } from '@/components/vacancies/TagToneField';
 import { CHIP_TONE } from '@/lib/tags/constants';
 import { type TagRef, tagKey } from '@/lib/tags/types';
@@ -87,7 +88,7 @@ export function TagsCard() {
         <CardTitle>Tags</CardTitle>
       </CardHead>
       <div className="flex flex-col gap-2 px-4 pb-4">
-        {tags.isPending && <p className="text-ink-muted">Loading…</p>}
+        {tags.isPending && <SkeletonList rows={3} actions={2} />}
         {tags.isError && <p className="text-bad-ink">{tags.error.message}</p>}
         {tags.data?.length === 0 && (
           <p className="text-ink-muted">No tags yet. Add one on a vacancy.</p>

@@ -2,7 +2,59 @@ import type { ReactNode } from 'react';
 import { isSafeExternalUrl } from '@/lib/url';
 import { vacancyWord } from '@/lib/vacancies/constants';
 import { IconHistory, IconPlus } from '../icons';
+import { Skeleton } from './Skeleton';
 import { Tip } from './Tip';
+
+/** A line of text while it loads: a bar in a box as high as the line (`height`). */
+export function LineSkeleton({ width, height = 'h-4.5' }: { width: string; height?: string }) {
+  return (
+    <div className={`flex items-center ${height}`}>
+      <Skeleton className={`h-3 ${width}`} />
+    </div>
+  );
+}
+
+/** A rounded thing while it loads: a chip, a dot. `className` is its size. */
+export function RoundSkeleton({ className }: { className: string }) {
+  return (
+    <div className={`overflow-hidden rounded-full ${className}`}>
+      <Skeleton className="h-full" />
+    </div>
+  );
+}
+
+/** A `ScorePill` while it loads. */
+export function PillSkeleton() {
+  return <RoundSkeleton className="h-6.5 w-12" />;
+}
+
+/** A `Tag` while it loads. */
+export function TagSkeleton() {
+  return <RoundSkeleton className="h-6.5 w-20" />;
+}
+
+/** `count` icon buttons while they load, on one line. */
+export function IconsSkeleton({ count }: { count: number }) {
+  return (
+    <div className="flex items-center gap-2" data-testid="skeleton-icons">
+      {Array.from({ length: count }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
+        <Skeleton key={i} className="size-7.5" />
+      ))}
+    </div>
+  );
+}
+
+/** A long comment while it loads: its two clamped lines and the "Show more" under them. */
+export function CommentSkeleton() {
+  return (
+    <div className="max-w-85">
+      <LineSkeleton width="w-full" />
+      <LineSkeleton width="w-4/5" />
+      <LineSkeleton width="w-16" height="h-5.5" />
+    </div>
+  );
+}
 
 /** A row's date: the day, with the ⏳ of an application gone quiet and the date of its
  * last move under it. `quietDays` and `updated` come only when the row has them. */

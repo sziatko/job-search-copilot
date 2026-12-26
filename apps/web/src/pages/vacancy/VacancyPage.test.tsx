@@ -216,6 +216,47 @@ describe('VacancyPage', () => {
     expect(screen.getAllByTestId('fact-row')).toHaveLength(facts);
   });
 
+  it('shows the texts that need no data while the vacancy loads, and bars for the rest', async () => {
+    const hold = holdGet('/vacancies/1');
+    renderWithRows('/vacancies/1', [applied()], hold.handler);
+
+    const page = within(await expectSkeletonPage());
+    for (const text of [
+      'Status history',
+      'Description',
+      'Comments & history',
+      'Details',
+      'Other vacancies at',
+      'Match score',
+      'Recommendation',
+      'Salary',
+      'Tailored resume used',
+      'Cover letter sent',
+      'Source',
+      'Status changed',
+      'Last updated',
+      'Vacancy ID',
+      'Added',
+      'Vacancy',
+      'Score',
+      'Status',
+    ]) {
+      expect(page.getByText(text)).toBeInTheDocument();
+    }
+    expect(page.getAllByTestId('skeleton-step')).toHaveLength(2);
+    expect(page.getAllByTestId('skeleton-comment')).toHaveLength(1);
+    expect(page.getAllByTestId('skeleton-comment-form')).toHaveLength(1);
+    // The header row and three of placeholders.
+    const table = within(page.getByRole('table', { hidden: true }));
+    expect(table.getAllByRole('row', { hidden: true })).toHaveLength(4);
+    // Nothing in the placeholder takes the focus.
+    expect(page.getByRole('table', { hidden: true }).closest('[inert]')).not.toBeNull();
+    // None of it is read out: only the loading text and the Back link are.
+    expect(page.queryByRole('heading')).not.toBeInTheDocument();
+    expect(page.queryByRole('table')).not.toBeInTheDocument();
+    hold.release();
+  });
+
   it('draws skeleton rows under the other vacancies header while they load', async () => {
     const hold = holdGet('/vacancies');
     renderWithRows(
@@ -225,7 +266,7 @@ describe('VacancyPage', () => {
     );
 
     const others = await card(/other vacancies at acme/i);
-    const table = await expectSkeletonTable('Vacancy', others);
+    const table = await expectSkeletonTable('Vacancy', 1, others);
     hold.release();
     await expectLoadedTable(table, 'Data Engineer');
   });

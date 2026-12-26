@@ -1142,7 +1142,18 @@ describe('VacanciesPage / useVacancies', () => {
     mswServer.use(hold.handler);
     renderVacancies();
 
-    const table = await expectSkeletonTable('Vacancy');
+    const table = await expectSkeletonTable('Vacancy', 6);
+    hold.release();
+    await expectLoadedTable(table, 'Backend Engineer');
+  });
+
+  it("draws the queue's own skeleton rows on /inbox", async () => {
+    mswServer.use(...buildHandlers([vacancy({ id: 1, company: 'Acme', status: 'NEW' })]));
+    const hold = holdGet('/vacancies');
+    mswServer.use(hold.handler);
+    renderAt('/inbox');
+
+    const table = await expectSkeletonTable('Vacancy', 3);
     hold.release();
     await expectLoadedTable(table, 'Backend Engineer');
   });
@@ -1739,7 +1750,7 @@ describe('VacanciesPage / useVacancies', () => {
         .setup()
         .click(screen.getAllByRole('button', { name: /other vacancy at Acme/i })[0]);
       const modal = within(await screen.findByRole('dialog'));
-      const table = await expectSkeletonTable('Vacancy', modal);
+      const table = await expectSkeletonTable('Vacancy', 2, modal);
       // The subtitle keeps its visible "Loading…" too, beside the table's hidden one.
       expect(modal.getAllByText('Loading…')).toHaveLength(2);
       hold.release();

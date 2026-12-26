@@ -1,5 +1,7 @@
 import { Button } from '@/components/ui/Button';
 import { Card, CardHead, CardTitle } from '@/components/ui/Card';
+import { SkeletonList } from '@/components/ui/SkeletonCard';
+import { LineSkeleton } from '@/components/ui/TableCells';
 import { date } from '@/lib/dates';
 import { useConnectedApps } from './useSettings';
 
@@ -17,7 +19,15 @@ export function ConnectedAppsCard() {
         <CardTitle>Connected apps</CardTitle>
       </CardHead>
       <div className="flex flex-col gap-2 px-4 pb-2">
-        {apps.isPending && <p className="text-ink-muted">Loading…</p>}
+        {apps.isPending && (
+          <>
+            <SkeletonList rows={1} actions={1} />
+            {/* The line under the list. */}
+            <div aria-hidden>
+              <LineSkeleton width="w-3/5" height="h-6" />
+            </div>
+          </>
+        )}
         {apps.isError && <p className="text-bad-ink">Failed to load connected apps</p>}
         {apps.data?.length === 0 && (
           <p className="text-ink-muted">No apps connected. Claude connects here through MCP.</p>

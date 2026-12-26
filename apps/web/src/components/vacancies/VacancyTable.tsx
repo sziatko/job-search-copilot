@@ -13,11 +13,16 @@ import { ScorePill } from '@/components/ui/ScorePill';
 import { type Column, type ColumnSort, Table, type TableSort } from '@/components/ui/Table';
 import {
   AddTagButton,
+  CommentSkeleton,
   CompanyHistoryButton,
   DateCell,
+  IconsSkeleton,
+  LineSkeleton,
+  PillSkeleton,
   RoleMeta,
   RoleTitle,
   RowError,
+  TagSkeleton,
 } from '@/components/ui/TableCells';
 import { Tip } from '@/components/ui/Tip';
 import { isPipelineStatus } from '@/lib/applications/types';
@@ -83,9 +88,27 @@ export function actionsFor({
   return VACANCY_ACTIONS.filter((action) => action !== own);
 }
 
+/** The placeholders that differ between the two pages' rows: /inbox's is the queue's, with no
+ * analysis and three buttons. */
+const PLACEHOLDERS = {
+  vacancies: {
+    score: <PillSkeleton />,
+    recommendation: <TagSkeleton />,
+    comment: <CommentSkeleton />,
+    actions: <IconsSkeleton count={6} />,
+  },
+  inbox: {
+    score: <LineSkeleton width="w-6" />,
+    recommendation: <LineSkeleton width="w-6" />,
+    comment: <LineSkeleton width="w-6" />,
+    actions: <IconsSkeleton count={3} />,
+  },
+};
+
 /** The rows of /vacancies and /inbox. Vacancy and Comment have no width: the two split
  * what the others leave. */
 export function VacancyTable({
+  placeholder,
   loading,
   items,
   savingIds,
@@ -99,6 +122,8 @@ export function VacancyTable({
   sort,
   sorts,
 }: {
+  /** The shape of the rows while they load. */
+  placeholder: keyof typeof PLACEHOLDERS;
   loading: boolean;
   items: VacancyListItem[];
   savingIds: Set<number>;
@@ -119,15 +144,23 @@ export function VacancyTable({
 }) {
   const offered = (sides: ColumnSort<VacancySort>) =>
     sorts.includes(sides.desc) ? sides : undefined;
+  const shapes = PLACEHOLDERS[placeholder];
   const columns: Column<VacancyListItem, VacancySort>[] = [
     {
       header: 'Added',
       sort: offered({ desc: VACANCY_SORT.newest, asc: VACANCY_SORT.oldest }),
       width: 90,
       cell: (item) => <DateCell date={shortDate(item.createdAt)} />,
+      skeleton: <LineSkeleton width="w-12" />,
     },
     {
       header: 'Vacancy',
+      skeleton: (
+        <>
+          <LineSkeleton width="w-3/5" height="h-5" />
+          <LineSkeleton width="w-2/5" height="h-5" />
+        </>
+      ),
       cell: (item) => (
         <>
           <RoleTitle title={item.title} href={item.applyUrl} />
@@ -157,15 +190,18 @@ export function VacancyTable({
       // No analysis, no score. Same rule as the modal's cell — one field decides, so
       // the two cannot disagree.
       cell: (item) => <ScorePill score={item.hasAnalysis ? item.matchScore : null} />,
+      skeleton: shapes.score,
     },
     {
       header: 'Rec.',
       sort: offered({ desc: VACANCY_SORT.recommended, asc: VACANCY_SORT.leastRecommended }),
       width: 120,
       cell: (item) => <RecommendationTag recommendation={item.recommendation} />,
+      skeleton: shapes.recommendation,
     },
     {
       header: 'Comment',
+      skeleton: shapes.comment,
       cell: (item) =>
         item.estimationComment ? (
           <ExpandableText>
@@ -185,10 +221,12 @@ export function VacancyTable({
       }),
       width: 150,
       cell: (item) => <StatusTag status={item.status} />,
+      skeleton: <TagSkeleton />,
     },
     {
       header: 'Action',
       width: 252,
+      skeleton: shapes.actions,
       cell: (item) => {
         const saving = savingIds.has(item.id);
         // Once applied, the row's status moves on /applications only.

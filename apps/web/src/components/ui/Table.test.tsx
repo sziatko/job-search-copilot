@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { expectLoadedTable, expectSkeletonTable } from '@/test/skeleton';
+import { Skeleton } from './Skeleton';
 import { type Column, Table } from './Table';
 
 interface Row {
@@ -11,8 +12,8 @@ interface Row {
 }
 
 const COLUMNS: Column<Row>[] = [
-  { header: 'Name', cell: (row) => row.name },
-  { header: 'Id', width: 90, cell: (row) => `#${row.id}` },
+  { header: 'Name', cell: (row) => row.name, skeleton: <Skeleton className="h-3" /> },
+  { header: 'Id', width: 90, cell: (row) => `#${row.id}`, skeleton: <Skeleton className="h-3" /> },
 ];
 const ROWS: Row[] = [
   { id: 1, name: 'Northwind' },
@@ -21,13 +22,19 @@ const ROWS: Row[] = [
 
 type Order = 'newest' | 'oldest' | 'statusAsc' | 'statusDesc';
 const SORTED: Column<Row, Order>[] = [
-  { header: 'Added', sort: { desc: 'newest', asc: 'oldest' }, cell: (row) => row.id },
+  {
+    header: 'Added',
+    sort: { desc: 'newest', asc: 'oldest' },
+    cell: (row) => row.id,
+    skeleton: null,
+  },
   {
     header: 'Status',
     sort: { desc: 'statusDesc', asc: 'statusAsc', first: 'asc' },
     cell: (row) => row.name,
+    skeleton: null,
   },
-  { header: 'Action', cell: () => null },
+  { header: 'Action', cell: () => null, skeleton: null },
 ];
 
 /** A page around the table: it holds the order its URL would, the default as absent. */
@@ -110,7 +117,7 @@ describe('Table', () => {
 
   it('shows skeleton rows under the real header while it loads, then the rows', async () => {
     const { rerender } = render(<Table columns={COLUMNS} items={[]} loading />);
-    const table = await expectSkeletonTable('Name');
+    const table = await expectSkeletonTable('Name', 0);
 
     rerender(<Table columns={COLUMNS} items={ROWS} loading={false} />);
     await expectLoadedTable(table, 'Northwind');

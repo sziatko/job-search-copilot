@@ -1,7 +1,6 @@
 import { type ReactNode, useRef } from 'react';
 import { IconSort } from '../icons';
 import { useVirtualRows } from '../useVirtualRows';
-import { Skeleton } from './Skeleton';
 
 /** The two orders a column's header switches between. `desc` is the side with the most
  * first (the newest, the highest score, APPLY), whatever the database calls it. */
@@ -32,7 +31,13 @@ export interface Column<T, S extends string = never> {
    * columns without one split what the others leave. */
   width?: number;
   cell: (item: T) => ReactNode;
+  /** What stands in the cell while the first page loads: bars in the shape of `cell`'s
+   * content and no higher, so a placeholder row is as high as a loaded one. */
+  skeleton: ReactNode;
 }
+
+/** The rows a table shows while its first page loads. */
+const SKELETON_ROWS = 3;
 
 /** A click on a column: its first side, its other side, then the page's default. */
 function nextSort<S extends string>(
@@ -114,7 +119,6 @@ export function Table<T extends { id: number }, S extends string = never>({
   sort,
   items,
   loading,
-  skeletonRows = 8,
   label,
   minWidth = 760,
   virtual,
@@ -128,7 +132,6 @@ export function Table<T extends { id: number }, S extends string = never>({
   /** The first page is on its way. `items` is empty until then, so `onEndReached`
    * cannot fire over the skeleton. */
   loading: boolean;
-  skeletonRows?: number;
   /** Names the scroll box, a region a screen reader can jump to. */
   label?: string;
   /** In px: narrower than this, the box scrolls sideways rather than squeezing the
@@ -202,14 +205,14 @@ export function Table<T extends { id: number }, S extends string = never>({
         </thead>
         <tbody className="[&>tr:last-child>td]:border-b-0">
           {loading &&
-            Array.from({ length: skeletonRows }, (_, row) => (
+            Array.from({ length: SKELETON_ROWS }, (_, row) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
               <tr key={row}>
                 {columns.map((column, col) => (
                   <td key={column.header} className={CELL}>
                     {/* The bars are decoration; this is what a screen reader hears. */}
                     {row === 0 && col === 0 && <span className="sr-only">Loading…</span>}
-                    <Skeleton className="h-3" />
+                    {column.skeleton}
                   </td>
                 ))}
               </tr>

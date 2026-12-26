@@ -1,5 +1,6 @@
 import { SEED_VACANCIES } from '@job-search-copilot/core';
 import type { Locator, Page } from '@playwright/test';
+import { expectRowHeight, holdRequest } from './boxes';
 import { expect, test } from './fixtures';
 import { seedStatus } from './seed';
 
@@ -199,6 +200,24 @@ test('the search modal: a term, Search in context, Hide Filtered out, open detai
   await expect(details).toHaveURL(/\/vacancies\/\d+$/);
   await expect(details.getByRole('heading', { level: 1, name: rowTitle })).toBeVisible();
   await expect(dialog).toBeVisible();
+});
+
+test.describe('at 1440 px wide', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('the search dialog: a placeholder row is as high as a loaded one', async ({ page }) => {
+    await page.goto('/');
+    const release = await holdRequest(page, (url) => url.searchParams.has('search'));
+    await searchButton(page).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('searchbox', { name: 'Search company, role or #id' }).fill('Engineer');
+    const loaded = dialog
+      .getByRole('row')
+      .filter({ has: page.getByText(/^#\d+$/) })
+      .filter({ hasNot: page.getByRole('list', { name: 'Tags' }) })
+      .first();
+    await expectRowHeight(dialog, release, loaded);
+  });
 });
 
 test('at a desktop width the top bar buttons show their words, and the dialog fits', async ({
