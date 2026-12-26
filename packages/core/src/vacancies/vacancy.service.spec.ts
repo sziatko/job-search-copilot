@@ -467,7 +467,8 @@ describe('VacancyService', () => {
     it('throws an error that is not a DomainError and keeps the items before it', async () => {
       const own = new VacancyService();
       const real = own.save.bind(own);
-      vi.spyOn(own, 'save')
+      const save = vi
+        .spyOn(own, 'save')
         .mockImplementationOnce(real)
         .mockRejectedValueOnce(new Error('connection lost'));
 
@@ -475,9 +476,11 @@ describe('VacancyService', () => {
         own.saveMany(userId, [
           input({ applyUrl: 'https://example.com/jobs/good' }),
           input({ applyUrl: 'https://example.com/jobs/lost' }),
+          input({ applyUrl: 'https://example.com/jobs/after' }),
         ]),
       ).rejects.toThrow('connection lost');
 
+      expect(save).toHaveBeenCalledTimes(2);
       expect((await service.list(userId)).total).toBe(1);
     });
   });

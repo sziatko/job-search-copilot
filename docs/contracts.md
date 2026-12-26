@@ -120,7 +120,7 @@ The write tools answer with a short confirmation
 `save_vacancy_texts`' `{ saved, skipped }`, as REST's;
 `tag_vacancies`'
 `{ success: true }` — never the text just sent. A rejected item of
-`save_vacancies_batch` has no row, so no `id`.
+`save_vacancies_batch` is answered with `company` and `title` as sent, without an `id`.
 
 | Group | Tools |
 | --- | --- |

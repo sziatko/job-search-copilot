@@ -525,13 +525,16 @@ describe('job-search-copilot MCP server', () => {
         ],
       },
     });
-    const items = JSON.parse(textOf(batchResult));
-    expect(items).toHaveLength(2);
-    expect(items[0].success).toBe(false);
-    expect(items[0].vacancy.company).toBe('Acme');
-    expect(items[0].vacancy.id).toBeTypeOf('number');
-    expect(items[1].success).toBe(true);
-    expect(items[1].vacancy.title).toBe('Frontend Engineer');
+    expect(JSON.parse(textOf(batchResult))).toStrictEqual([
+      {
+        success: false,
+        vacancy: { id: expect.any(Number), company: 'Acme', title: validArgs.title },
+      },
+      {
+        success: true,
+        vacancy: { id: expect.any(Number), company: 'Acme', title: 'Frontend Engineer' },
+      },
+    ]);
 
     const list = await client.callTool({ name: 'list_vacancies', arguments: {} });
     expect(JSON.parse(textOf(list)).total).toBe(2);
