@@ -89,6 +89,29 @@ test('a score range and a date, together, survive a reload', async ({ page, db }
   await expect(page.getByRole('button', { name: 'Added: from 01 Jan 2020' })).toBeVisible();
 });
 
+test('filters the table by a tag', async ({ page, db }) => {
+  const { id } = await db.tag.findFirstOrThrow({ where: { name: 'Remote' } });
+  const count = await db.vacancy.count({
+    where: { status: 'NOT_REVIEWED', tags: { some: { tagId: id } } },
+  });
+  await page.goto('/vacancies');
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Filters' });
+  await dialog.getByRole('textbox', { name: 'Search tags' }).fill('emot');
+  await dialog.getByRole('checkbox', { name: 'Remote' }).check();
+  await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+
+  await expect(page).toHaveURL(new RegExp(`\\?tag=${id}$`));
+  await expect(page.getByText(showing(count))).toBeVisible();
+  await expect(
+    rows(page).filter({ has: page.getByRole('list', { name: 'Tags' }).getByText('Remote') }),
+  ).toHaveCount(await rows(page).count());
+
+  // The default status and the tags.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Filters (2)', exact: true })).toBeVisible();
+});
+
 test('on a phone: one toolbar row with the number of filters; the sort and Reset in the modal', async ({
   page,
 }) => {

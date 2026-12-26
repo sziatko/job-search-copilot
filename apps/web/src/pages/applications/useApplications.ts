@@ -73,10 +73,11 @@ export function useApplications() {
     queryKeys.applications(filters, currentSort),
     (cursor) => {
       const { from: movedFrom, to: movedTo } = dateBounds(filters);
-      const { status, recommendation, minScore, maxScore } = filters;
+      const { status, recommendation, tag, minScore, maxScore } = filters;
       return listApplicationsPage({
         status,
         recommendation,
+        tag,
         minScore,
         maxScore,
         movedFrom,

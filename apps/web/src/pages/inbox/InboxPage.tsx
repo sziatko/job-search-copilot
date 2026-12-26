@@ -112,11 +112,12 @@ export function InboxPage() {
 
   const rows = useVacancyRows(['inbox', tab, filters, currentSort], (cursor) => {
     const { from: addedFrom, to: addedTo } = dateBounds(filters);
-    const { recommendation, minScore, maxScore } = filters;
+    const { recommendation, tag, minScore, maxScore } = filters;
     return listVacanciesPage({
       status: [status],
       hasText,
       recommendation,
+      tag,
       minScore,
       maxScore,
       addedFrom,
@@ -128,7 +129,9 @@ export function InboxPage() {
   const { loading, loadError, total, items } = rows;
 
   const emptyLine =
-    filterChips(filters, filterSet).length > 0 ? 'No vacancies match this filter.' : empty;
+    filterChips(filters, filterSet, undefined).length > 0
+      ? 'No vacancies match this filter.'
+      : empty;
 
   // Page state, not row state — see VacanciesPage.
   const [companyHistory, setCompanyHistory] = useState<{

@@ -13,6 +13,7 @@ import {
   isDefault,
   readFilters,
 } from '@/lib/filters';
+import { useTags } from '@/lib/tags/useTags';
 import type { VacancySort } from '@/lib/vacancies/types';
 import { FiltersModal } from './FiltersModal';
 
@@ -41,14 +42,16 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
   const [opener, setOpener] = useState<FilterField | 'button' | null>(null);
   const returnFocus = useRef<HTMLElement>(null);
 
-  const chips = filterChips(filters, set);
+  const tagsQuery = useTags();
+  const chipsOf = (of: Filters<S>) => filterChips(of, set, tagsQuery.data);
+  const chips = chipsOf(filters);
   const labels = filterLabels(set);
   const changed = !isDefault(filters, set);
 
   /** Where focus goes from a chip that `next` drops: the same button, text or ×, of the next chip
    * that stays, else Filters. */
   function afterChip(field: FilterField, next: Filters<S>, button: 'text' | 'remove') {
-    const staying = filterChips(next, set).map((chip) => chip.field);
+    const staying = chipsOf(next).map((chip) => chip.field);
     const index = chips.findIndex((chip) => chip.field === field);
     const target = chips.findIndex((chip, i) => i > index && staying.includes(chip.field));
     const buttons = list.current?.children[target]?.querySelectorAll('button');
@@ -61,7 +64,7 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
   }
 
   function apply(next: Filters<S>, order: O) {
-    const stays = filterChips(next, set).some((chip) => chip.field === opener);
+    const stays = chipsOf(next).some((chip) => chip.field === opener);
     if (opener && opener !== 'button' && !stays) {
       returnFocus.current = afterChip(opener, next, 'text');
     }
@@ -115,6 +118,7 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
           filters={filters}
           sort={sort.current}
           sorts={sorts}
+          tagsQuery={tagsQuery}
           onApply={apply}
           onClose={() => setOpener(null)}
           returnFocus={returnFocus}

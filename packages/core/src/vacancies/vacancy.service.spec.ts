@@ -881,6 +881,26 @@ describe('VacancyService', () => {
       expect(await totalOf([])).toBe(2);
     });
 
+    it('lists the vacancies with any of the tags, each once', async () => {
+      await service.save(userId, input({ company: 'Gamma', applyUrl: 'https://example.com/g' }));
+      const tags = new TagService();
+      const { id: a } = await tags.create(userId, { name: 'A', tone: 'GREY' });
+      const { id: b } = await tags.create(userId, { name: 'B', tone: 'GREY' });
+      const idOf = async (company: string) => (await service.list(userId, { company })).items[0].id;
+      await tags.tagVacancies(userId, [
+        { vacancyId: await idOf('Acme'), add: ['A'] },
+        { vacancyId: await idOf('Beta Corp'), add: ['A', 'B'] },
+      ]);
+      const listed = async (tag: number[]) => {
+        const { items, total } = await service.list(userId, { tag });
+        return [items.map((item) => item.company).sort(), total];
+      };
+
+      expect(await listed([a, b])).toEqual([['Acme', 'Beta Corp'], 2]);
+      expect(await listed([b])).toEqual([['Beta Corp'], 1]);
+      expect(await listed([])).toEqual([['Acme', 'Beta Corp', 'Gamma'], 3]);
+    });
+
     it('filters by score, both ends included, never an unscored one', async () => {
       await queued(1);
       for (const matchScore of [0, 60]) {

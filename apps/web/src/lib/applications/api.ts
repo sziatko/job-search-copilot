@@ -17,6 +17,8 @@ export async function listApplicationsPage(
     status?: readonly ApplicationStatusFilter[];
     /** Any of these. */
     recommendation?: readonly Recommendation[];
+    /** Tag ids, any of them. */
+    tag?: readonly number[];
     /** Both ends included; a vacancy without a score is in no range. */
     minScore?: number;
     maxScore?: number;
@@ -40,6 +42,7 @@ export async function listApplicationsPage(
   else if (status.includes(APPLICATION_STATE.TIMEOUT)) query.set('state', 'timedOut');
   else if (status.length > 0) query.set('status', status.join(','));
   if (params.recommendation?.length) query.set('recommendation', params.recommendation.join(','));
+  if (params.tag?.length) query.set('tag', params.tag.join(','));
   if (params.minScore !== undefined) query.set('minScore', String(params.minScore));
   if (params.maxScore !== undefined) query.set('maxScore', String(params.maxScore));
   if (params.movedFrom) query.set('movedFrom', params.movedFrom.toISOString());

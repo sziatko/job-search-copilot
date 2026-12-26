@@ -10,6 +10,8 @@ import {
 } from '@job-search-copilot/core';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDate,
   IsEnum,
   IsIn,
@@ -22,6 +24,7 @@ import {
 } from 'class-validator';
 import { queryInstant, queryList, queryNumber } from '../../common/query-params';
 import { IsRowId } from '../../common/row-id';
+import { TAG_FILTER_MAX } from '../../vacancies/dto/list-vacancies.dto';
 
 export class ListApplicationsQueryDto {
   /** `?status=A,B` — any of them. */
@@ -40,6 +43,14 @@ export class ListApplicationsQueryDto {
   @Transform(({ value }) => queryList(value))
   @IsEnum(Recommendation, { each: true })
   recommendation?: Recommendation[];
+
+  /** `?tag=1,2` — any of them. */
+  @IsOptional()
+  @Transform(({ value }) => queryList(value)?.map(Number))
+  @IsArray()
+  @ArrayMaxSize(TAG_FILTER_MAX)
+  @IsRowId({ each: true })
+  tag?: number[];
 
   /** The score range, both ends included; an application without a score is in none. */
   @IsOptional()

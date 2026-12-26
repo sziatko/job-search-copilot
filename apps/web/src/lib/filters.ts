@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { APPLICATION_STATE_LABELS } from './applications/constants';
 import type { ApplicationState } from './applications/types';
 import { date } from './dates';
+import { type CountedTag, sortByUse } from './tags/sortByUse';
 import { RECOMMENDATION_TAGS, STATUS_LABELS } from './vacancies/constants';
 import {
   type Recommendation,
@@ -31,7 +32,7 @@ export const SCORE_BOUNDS = { min: 0, max: 100 };
 export const DAY_BOUNDS = { min: '2000-01-01', max: '2099-12-31' };
 
 /** One value as a plain string, as old links have it, or several as an array. */
-export const oneOrMore = <T extends string>(value: z.ZodType<T>) =>
+export const oneOrMore = <T extends string | number>(value: z.ZodType<T>) =>
   z.union([value, z.array(value)]);
 
 const scoreSchema = z.number().int().min(SCORE_BOUNDS.min).max(SCORE_BOUNDS.max);
@@ -46,6 +47,7 @@ export const filterSearchSchema = z.object({
   added: addedPresetSchema.optional().catch(undefined),
   from: daySchema.optional().catch(undefined),
   to: daySchema.optional().catch(undefined),
+  tag: oneOrMore(z.number().int().positive()).optional().catch(undefined),
 });
 
 /** What a Status filter takes: a stored status, or /applications' derived Active / Timeout. */
@@ -71,6 +73,8 @@ export interface Filters<S extends FilterStatus = FilterStatus> {
   /** Local days, `YYYY-MM-DD`, both included; never beside `added`. */
   from?: string;
   to?: string;
+  /** Any of these tag ids, ascending, each once; empty is no filter. */
+  tag: readonly number[];
 }
 
 /** What a page, or an inbox tab, filters by. All of them have the date. */
@@ -84,7 +88,7 @@ export interface FilterSet<S extends FilterStatus = FilterStatus> {
   dateLabel?: string;
 }
 
-export type FilterField = 'status' | 'recommendation' | 'score' | 'added';
+export type FilterField = 'status' | 'recommendation' | 'score' | 'added' | 'tags';
 
 /** The fields' names on a page, in the chips' order. */
 export const filterLabels = ({ dateLabel = 'Added' }: FilterSet): Record<FilterField, string> => ({
@@ -92,6 +96,7 @@ export const filterLabels = ({ dateLabel = 'Added' }: FilterSet): Record<FilterF
   recommendation: 'Recommendation',
   score: 'Score',
   added: dateLabel,
+  tags: 'Tags',
 });
 
 /** The orders in words, where there is no column header to show them. */
@@ -114,7 +119,10 @@ export function isReversed<T extends string | number>(from: T | undefined, to: T
 }
 
 /** The chosen ones in the options' order. */
-function pick<T extends string>(options: readonly T[], chosen: T | readonly T[] = []): T[] {
+function pick<T extends string | number>(
+  options: readonly T[],
+  chosen: T | readonly T[] = [],
+): T[] {
   const list = [chosen].flat();
   return options.filter((option) => list.includes(option));
 }
@@ -158,10 +166,11 @@ export function readFilters<S extends FilterStatus>(
     recommendation: analysis ? pick(recommendationSchema.options, search.recommendation) : [],
     ...(analysis && !isReversed(minScore, maxScore) && { minScore, maxScore }),
     ...(added ? { added } : !isReversed(from, to) && { from, to }),
+    tag: [...new Set([search.tag ?? []].flat())].sort((a, b) => a - b),
   };
 }
 
-const writeList = <T extends string>(list: readonly T[]): T | T[] | undefined =>
+const writeList = <T extends string | number>(list: readonly T[]): T | T[] | undefined =>
   list.length > 1 ? [...list] : list[0];
 
 /** The filters as the URL has them. Every key is there, `undefined` for one that is off or at the
@@ -184,6 +193,7 @@ export function writeFilters<S extends FilterStatus>(
     added: filters.added,
     from: filters.from,
     to: filters.to,
+    tag: writeList(filters.tag),
   } satisfies FilterSearch<S>;
 }
 
@@ -198,6 +208,7 @@ export const CLEARED = {
   recommendation: { recommendation: [] },
   score: { minScore: undefined, maxScore: undefined },
   added: { added: undefined, from: undefined, to: undefined },
+  tags: { tag: [] },
 } satisfies Record<FilterField, Partial<Filters<never>>>;
 
 /** A day's local midnight. Without the time, `new Date` would read it as UTC. */
@@ -225,10 +236,19 @@ function rangeText(from: string | undefined, to: string | undefined): string {
   return to === undefined ? '' : `up to ${to}`;
 }
 
+/** The known tags' names by use, then how many ids have no name: a deleted tag, or every id
+ * while the tags load. */
+function tagsText(ids: readonly number[], tags: readonly CountedTag[] = []): string {
+  const names = sortByUse(tags.filter(({ id }) => ids.includes(id))).map(({ name }) => name);
+  const unknown = ids.length - names.length;
+  return [...names, ...(unknown > 0 ? [`+${unknown}`] : [])].join(', ');
+}
+
 /** One chip for each field in use. */
 export function filterChips(
   filters: Filters,
   set: FilterSet,
+  tags: readonly CountedTag[] | undefined,
 ): { field: FilterField; text: string }[] {
   const labels = filterLabels(set);
   const dayText = (day: string | undefined) => day && date(localDay(day));
@@ -239,6 +259,7 @@ export function filterChips(
     added: filters.added
       ? ADDED_PRESET_LABELS[filters.added]
       : rangeText(dayText(filters.from), dayText(filters.to)),
+    tags: tagsText(filters.tag, tags),
   };
   return (Object.keys(labels) as FilterField[])
     .filter((field) => values[field] !== '')

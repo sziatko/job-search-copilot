@@ -91,6 +91,28 @@ describe('ApplicationService', () => {
     ).toEqual(expected);
   });
 
+  it('lists the applications with any of the tags', async () => {
+    const tags = new TagService();
+    const { id: a } = await tags.create(userId, { name: 'A', tone: 'GREY' });
+    const { id: b } = await tags.create(userId, { name: 'B', tone: 'GREY' });
+    for (const [company, add] of [
+      ['Acme', ['A']],
+      ['Beta Corp', ['A', 'B']],
+      ['Gamma', []],
+    ] as const) {
+      const { id } = await seedVacancy({ company, status: 'APPLIED' });
+      await tags.tagVacancies(userId, [{ vacancyId: id, add: [...add] }]);
+    }
+    const listed = async (tag: number[]) => {
+      const { items, total } = await applications.list(userId, { tag });
+      return [items.map((item) => item.company).sort(), total];
+    };
+
+    expect(await listed([a, b])).toEqual([['Acme', 'Beta Corp'], 2]);
+    expect(await listed([b])).toEqual([['Beta Corp'], 1]);
+    expect(await listed([])).toEqual([['Acme', 'Beta Corp', 'Gamma'], 3]);
+  });
+
   describe('record — by id (web path)', () => {
     it('moves the vacancy to APPLIED and sets salary / CV / comment', async () => {
       const vacancy = await seedVacancy({ status: 'SAVED_FOR_LATER' });

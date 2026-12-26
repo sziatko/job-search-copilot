@@ -38,7 +38,7 @@ export function ApplicationsPage() {
   } | null>(null);
 
   const emptyLine =
-    filterChips(filters, APPLICATION_FILTERS).length > 0
+    filterChips(filters, APPLICATION_FILTERS, undefined).length > 0
       ? 'No applications match this filter.'
       : 'No applications recorded yet.';
 

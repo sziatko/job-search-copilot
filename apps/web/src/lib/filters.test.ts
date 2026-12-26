@@ -5,11 +5,13 @@ import {
   type FilterStatus,
   type Filters,
   filterChips,
+  filterSearchSchema,
   isDefault,
   readFilters,
   toggleStatuses,
   writeFilters,
 } from './filters';
+import { type CountedTag, sortByUse } from './tags/sortByUse';
 
 type Status = 'NOT_REVIEWED' | 'SAVED_FOR_LATER' | 'DECLINED';
 const PAGE: FilterSet<Status> = {
@@ -19,7 +21,7 @@ const PAGE: FilterSet<Status> = {
   },
   analysis: true,
 };
-const none: Filters<never> = { status: [], recommendation: [] };
+const none: Filters<never> = { status: [], recommendation: [], tag: [] };
 
 describe('dateBounds', () => {
   const zone = process.env.TZ;
@@ -71,7 +73,7 @@ describe('dateBounds', () => {
 
   it('names the local day in the chip, west of UTC too', () => {
     at('America/New_York', '2026-06-10T12:00:00Z', 240);
-    expect(filterChips({ ...none, from: '2026-12-01' }, PAGE)).toEqual([
+    expect(filterChips({ ...none, from: '2026-12-01' }, PAGE, undefined)).toEqual([
       { field: 'added', text: 'Added: from 01 Dec 2026' },
     ]);
   });
@@ -87,7 +89,7 @@ describe('readFilters and writeFilters', () => {
 
   it('writes one value as a plain string, several as an array in the options order', () => {
     const written = writeFilters(
-      { status: ['DECLINED', 'NOT_REVIEWED'], recommendation: ['SKIP'] },
+      { ...none, status: ['DECLINED', 'NOT_REVIEWED'], recommendation: ['SKIP'] },
       PAGE,
     );
     expect(written).toEqual({ status: ['NOT_REVIEWED', 'DECLINED'], recommendation: 'SKIP' });
@@ -109,7 +111,8 @@ describe('readFilters and writeFilters', () => {
 
   it('drops both ends of a reversed range, and a range beside a preset', () => {
     const reversed = { minScore: 90, maxScore: 10, from: '2026-12-02', to: '2026-12-01' };
-    expect(filterChips(readFilters(reversed, { analysis: true }), { analysis: true })).toEqual([]);
+    const read = readFilters(reversed, { analysis: true });
+    expect(filterChips(read, { analysis: true }, undefined)).toEqual([]);
     expect(readFilters({ added: 'today', from: '2026-12-01' }, { analysis: true })).toEqual({
       ...none,
       added: 'today',
@@ -119,12 +122,41 @@ describe('readFilters and writeFilters', () => {
   it('keeps a score of 0 and an open end', () => {
     const filters = readFilters({ minScore: 0 }, { analysis: true });
     expect(writeFilters(filters, { analysis: true })).toEqual({ minScore: 0 });
-    expect(filterChips(filters, { analysis: true })).toEqual([
+    expect(filterChips(filters, { analysis: true }, undefined)).toEqual([
       { field: 'score', text: 'Score: from 0' },
     ]);
-    expect(filterChips({ ...none, maxScore: 40 }, { analysis: true })).toEqual([
+    expect(filterChips({ ...none, maxScore: 40 }, { analysis: true }, undefined)).toEqual([
       { field: 'score', text: 'Score: up to 40' },
     ]);
+  });
+
+  it('reads and writes the tag ids, one as a number, several as an array', () => {
+    const set = { analysis: false };
+    expect(writeFilters(readFilters({ tag: 2 }, set), set)).toEqual({ tag: 2 });
+    expect(writeFilters(readFilters({ tag: [1, 3] }, set), set)).toEqual({ tag: [1, 3] });
+    expect(readFilters({ tag: [3, 1, 3] }, set).tag).toEqual([1, 3]);
+    for (const junk of ['a', 0, [1, -1]]) {
+      expect(filterSearchSchema.parse({ tag: junk }).tag).toBeUndefined();
+    }
+  });
+
+  it('names the known tags in one chip, by use, and counts the rest', () => {
+    const tags: CountedTag[] = [
+      { id: 1, name: 'remote', tone: 'GREY', vacancyCount: 1 },
+      { id: 2, name: 'chase', tone: 'GREY', vacancyCount: 5 },
+    ];
+    const filters = { ...none, tag: [1, 2, 999] };
+    expect(filterChips(filters, PAGE, tags)).toEqual([
+      { field: 'tags', text: 'Tags: chase, remote, +1' },
+    ]);
+    expect(filterChips(filters, PAGE, undefined)).toEqual([{ field: 'tags', text: 'Tags: +3' }]);
+  });
+
+  it('sortByUse puts the most used first, a tie by name', () => {
+    const tag = (name: string, vacancyCount: number) =>
+      ({ id: vacancyCount, name, tone: 'GREY', vacancyCount }) as const;
+    const sorted = sortByUse([tag('b', 1), tag('C', 2), tag('a', 1)]);
+    expect(sorted.map(({ name }) => name)).toEqual(['C', 'a', 'b']);
   });
 
   it('keeps a status that goes alone out of any list', () => {
@@ -136,7 +168,7 @@ describe('readFilters and writeFilters', () => {
     const filters = readFilters({ status: ['OFFER', 'TIMEOUT'], added: 'today' }, set);
     expect(filters.status).toEqual(['TIMEOUT']);
     expect(writeFilters(filters, set).status).toBe('TIMEOUT');
-    expect(filterChips(filters, set).map(({ text }) => text)).toEqual([
+    expect(filterChips(filters, set, undefined).map(({ text }) => text)).toEqual([
       'Status: Timeout',
       'Last change: Today',
     ]);

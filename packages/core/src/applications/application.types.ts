@@ -59,6 +59,8 @@ export interface ListApplicationsFilters {
   status?: PipelineStatus[];
   /** Any of these (`IN`); `[]` filters nothing. */
   recommendation?: Recommendation[];
+  /** Any of these tag ids; absent or `[]` filters nothing. */
+  tag?: number[];
   /** Both ends included; either one leaves out the applications without a score. */
   minScore?: number;
   maxScore?: number;

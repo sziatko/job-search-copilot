@@ -162,6 +162,29 @@ describe('ApplicationsPage / useApplications', () => {
     await waitFor(() => expect(rows[0].tags.map((tag) => tag.name)).toEqual(['Contract']));
   });
 
+  it('sends the picked tags', async () => {
+    serve([
+      application({ id: 1, company: 'Acme', tags: [{ id: 1, name: 'Remote', tone: 'GREEN' }] }),
+      application({ id: 2, company: 'Beta Corp' }),
+    ]);
+    const sent: (string | null)[] = [];
+    mswServer.events.on('request:start', ({ request }) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith('/applications')) sent.push(url.searchParams.get('tag'));
+    });
+    renderApplications();
+    await screen.findByText('Beta Corp');
+    const user = userEvent.setup();
+
+    const modal = await openFilters(user);
+    await user.click(await modal.findByRole('checkbox', { name: 'Remote' }));
+    await user.click(modal.getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => expect(screen.queryByText('Beta Corp')).not.toBeInTheDocument());
+    expect(sent.at(-1)).toBe('1');
+    expect(screen.getByText('Acme')).toBeInTheDocument();
+  });
+
   it('lists applications', async () => {
     serve([
       application({ id: 1, company: 'Acme', title: 'Backend Engineer' }),
