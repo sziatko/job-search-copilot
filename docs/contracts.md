@@ -112,17 +112,19 @@ The tools are registered in `createServer()` ([ADR-0010](decisions/0010-mcp-serv
 each feature owns its `*.tools.ts`, and a `*.schemas.ts` where its inputs are shared
 (intake's sit in its tools file). Inputs are zod schemas; outputs
 are `JSON.stringify(result, null, 2)` in one text block; a `DomainError` is
-`{ isError: true }` with its message. A vacancy id past Int4 refuses the whole call as
+`{ isError: true }` with its message, except in `save_vacancies_batch`, which answers it
+in the rejected item's entry. A vacancy id past Int4 refuses the whole call as
 "not found", in `save_vacancy_texts` too, which skips any other unknown id.
 The write tools answer with a short confirmation
 — `success` and the row's `id`, `company`, `title`; intake's result per entry and
 `save_vacancy_texts`' `{ saved, skipped }`, as REST's;
 `tag_vacancies`'
-`{ success: true }` — never the text just sent.
+`{ success: true }` — never the text just sent. A rejected item of
+`save_vacancies_batch` is answered with `company` and `title` as sent, without an `id`.
 
 | Group | Tools |
 | --- | --- |
-| Save analysed | `save_vacancy`, `save_vacancies_batch` (not transactional), both with optional `tags` (names) |
+| Save analysed | `save_vacancy`, `save_vacancies_batch` (not transactional), both with optional `tags` (names). In the batch, an item that throws a `DomainError` writes nothing and does not stop the others: its entry is `{ success: false, error, vacancy: { company, title } }`. `success: false` without `error` is a duplicate |
 | Intake | `intake_vacancy`, `intake_vacancies_batch`, both with optional `tags` (names), on the created ones only; only an `outcome: 'created'` is analysed, as a duplicate is analysed already or waits in the queue. `save_vacancy_texts` (1–10 `{ id, fullText }`, ids unique): the rules and the answer of `POST /vacancies/text` |
 | The analysis queue | `list_vacancies` (`status: ['NEW'], hasText: true`) → `get_vacancies_batch` (1–10) → `submit_analysis` / `submit_analyses_batch` (1–10, one transaction), both with optional `tags` (names; a bad one rejects the analysis) and `fullText`, which only fills an empty text |
 | Re-analysis | `reanalyze_vacancies` (1–10, ids unique, one transaction): the items and the answer of `submit_analyses_batch`, for vacancies that have an analysis, only when the user asks ([ADR-0046](decisions/0046-reanalysis-is-explicit.md)). MCP only |

@@ -12,6 +12,7 @@ import { ALL_COMMENTS } from '../domain/comments';
 import { companyMatchCounts } from '../domain/company';
 import {
   AlreadyAnalysedError,
+  DomainError,
   InvalidApplicationInputError,
   NotAnalysedError,
   VacancyNotFoundError,
@@ -439,12 +440,19 @@ export class VacancyService {
    * Save a batch, one applyUrl-dedup save() per item. Not wrapped in a transaction,
    * unlike ApplicationService.recordMany: each save() is already self-contained (its
    * own P2002 race handling), and partial progress across a batch is what we want —
-   * one bad item shouldn't roll back the good ones.
+   * one bad item shouldn't roll back the good ones. An item that throws a DomainError
+   * becomes its entry in `results` and the batch goes on; any other error stops it and
+   * is thrown.
    */
   async saveMany(userId: string, inputs: SaveVacancyInput[]): Promise<SaveManyVacanciesResult> {
-    const results: SaveVacancyResult[] = [];
+    const results: SaveManyVacanciesResult['results'] = [];
     for (const input of inputs) {
-      results.push(await this.save(userId, input));
+      try {
+        results.push(await this.save(userId, input));
+      } catch (error) {
+        if (!(error instanceof DomainError)) throw error;
+        results.push({ error });
+      }
     }
     return { results };
   }

@@ -412,20 +412,75 @@ describe('VacancyService', () => {
         input({ applyUrl: 'https://example.com/jobs/new', company: 'Fresh Co' }),
       ]);
 
-      expect(results.map((r) => r.created)).toEqual([false, true]);
-      expect(results[0].vacancy.matchScore).toBe(80); // untouched by the duplicate's payload
-      expect(results[1].vacancy.company).toBe('Fresh Co');
+      expect(results).toMatchObject([
+        // The score is untouched by the duplicate's payload.
+        { created: false, vacancy: { matchScore: 80 } },
+        { created: true, vacancy: { company: 'Fresh Co' } },
+      ]);
       expect((await service.list(userId)).total).toBe(2);
     });
 
-    it('does not roll back earlier items when a later one fails', async () => {
-      await expect(
-        service.saveMany(userId, [
-          input({ applyUrl: 'https://example.com/jobs/good' }),
-          input({ applyUrl: 'https://example.com/jobs/bad', recommendation: 'NOT_A_REAL_VALUE' }),
-        ]),
-      ).rejects.toBeInstanceOf(InvalidRecommendationError);
+    it('saves the items around a rejected one', async () => {
+      const { results } = await service.saveMany(userId, [
+        input({ applyUrl: 'https://example.com/jobs/good' }),
+        input({ applyUrl: 'https://example.com/jobs/bad', recommendation: 'NOT_A_REAL_VALUE' }),
+        input({ applyUrl: 'https://example.com/jobs/after' }),
+      ]);
 
+      expect(results[1]).toMatchObject({ error: expect.any(InvalidRecommendationError) });
+      expect((await service.list(userId)).total).toBe(2);
+    });
+
+    it('writes nothing of a rejected item', async () => {
+      const id = await queued(1);
+      const tags = Array.from({ length: TAGS_PER_VACANCY_MAX }, (_, i) => `tag ${i}`);
+      const tagService = new TagService();
+      await tagService.tagVacancies(userId, [{ vacancyId: id, add: tags }]);
+
+      const { results } = await service.saveMany(userId, [
+        input({ applyUrl: 'https://example.com/jobs/blank', tags: ['Fresh', '   '] }),
+        input({ applyUrl: 'https://example.com/queue/1', tags: ['one more'] }),
+      ]);
+
+      expect(results).toMatchObject([
+        { error: expect.any(InvalidTagsError) },
+        { error: expect.any(InvalidTagsError) },
+      ]);
+      expect((await service.list(userId)).total).toBe(1);
+      const stored = await service.getById(userId, id);
+      expect(stored).toMatchObject({ status: 'NEW', recommendation: null, matchScore: null });
+      expect(stored?.tags).toHaveLength(TAGS_PER_VACANCY_MAX);
+      expect((await tagService.list(userId)).map((tag) => tag.name).sort()).toEqual(
+        [...tags].sort(),
+      );
+    });
+
+    it('skips an analysed vacancy even when the new tags are bad', async () => {
+      await service.save(userId, input());
+
+      const { results } = await service.saveMany(userId, [input({ tags: ['   '] })]);
+
+      expect(results).toMatchObject([{ created: false, attached: false }]);
+      expect(results[0]).not.toHaveProperty('error');
+    });
+
+    it('throws an error that is not a DomainError and keeps the items before it', async () => {
+      const own = new VacancyService();
+      const real = own.save.bind(own);
+      const save = vi
+        .spyOn(own, 'save')
+        .mockImplementationOnce(real)
+        .mockRejectedValueOnce(new Error('connection lost'));
+
+      await expect(
+        own.saveMany(userId, [
+          input({ applyUrl: 'https://example.com/jobs/good' }),
+          input({ applyUrl: 'https://example.com/jobs/lost' }),
+          input({ applyUrl: 'https://example.com/jobs/after' }),
+        ]),
+      ).rejects.toThrow('connection lost');
+
+      expect(save).toHaveBeenCalledTimes(2);
       expect((await service.list(userId)).total).toBe(1);
     });
   });

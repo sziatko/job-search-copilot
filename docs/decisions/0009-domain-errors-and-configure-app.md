@@ -17,7 +17,8 @@ suite that wires its own pipes drifts from production.
   otherwise (`AlreadyAnalysedError` and `AlreadyAppliedError` → `409`,
   `VacancyNotFoundError` → `404`, `RateLimitedError` → `429`).
 - **MCP** — a tool catches a `DomainError` and returns an `isError` result; anything
-  else re-throws.
+  else re-throws. The exception is `save_vacancies_batch`: core's `saveMany` catches the
+  `DomainError` of one item, and the tool answers it in that item's entry.
 - **Not found** — a query (`getById`) answers `null` and the caller decides; a command
   (a status move, an edit, a comment) throws `VacancyNotFoundError`, and so does a batch
   read that needs every id (`getMany`), naming the missing ones.

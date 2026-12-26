@@ -63,18 +63,22 @@ export function registerVacancyTools(
         'overwritten). Returns one entry per input, same order and same shape as ' +
         'save_vacancy: { success, vacancy: { id, company, title } }. Use this instead of N ' +
         'separate save_vacancy calls when saving a batch from one analysis run. Not one ' +
-        'transaction: an item rejected for its tags is an error and the batch stops at it. ' +
-        'The items before it stay saved; it and the later ones are not written. Fix it and ' +
-        `send the whole batch again: the saved ones answer success: false. Max ${BATCH_MAX} ` +
-        'per call.',
+        'transaction: a rejected item (a bad tag, say) is not written, its entry is ' +
+        '{ success: false, error, vacancy: { company, title } }, and the others are saved. ' +
+        'Fix that item and send only it again. success: false without `error` is a ' +
+        'duplicate. After `Internal error`, send the whole batch again once; if it comes ' +
+        `back, save the items one by one. Max ${BATCH_MAX} per call.`,
       inputSchema: { vacancies: z.array(SaveVacancyItemSchema).min(1).max(BATCH_MAX) },
     },
     withDomainErrors(async ({ vacancies: items }) => {
       const { results } = await vacancies.saveMany(userId, items);
-      const compact = results.map((r) => ({
-        success: r.created || r.attached,
-        vacancy: ref(r.vacancy),
-      }));
+      const compact = results.map((r, index) => {
+        if ('error' in r) {
+          const { company, title } = items[index];
+          return { success: false, error: r.error.message, vacancy: { company, title } };
+        }
+        return { success: r.created || r.attached, vacancy: ref(r.vacancy) };
+      });
       return json(compact);
     }),
   );
