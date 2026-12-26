@@ -1,7 +1,7 @@
 import type { VacancyStatus } from '@prisma/client';
 import { ApplicationService } from '../applications/application.service';
 import { forUser, type Unscoped } from '../db/for-user';
-import { PIPELINE_STATUSES, statusAfterAnalysis } from '../domain/status';
+import { isPipelineStatus, statusAfterAnalysis } from '../domain/status';
 import { parseTagName } from '../domain/tags';
 import { POSTING_TEXTS_MAX } from '../intake/vacancy-intake';
 import { VacancyIntakeService } from '../intake/vacancy-intake.service';
@@ -93,7 +93,7 @@ export async function resetToSeed(
           sentCoverLetter: v.coverLetter,
           comment: note,
         });
-      } else if ((PIPELINE_STATUSES as readonly VacancyStatus[]).includes(to)) {
+      } else if (isPipelineStatus(to)) {
         await applications.updateStatus(userId, ids[i], to, note, 'AGENT');
       } else {
         await vacancies.updateStatus(userId, ids[i], to, note);

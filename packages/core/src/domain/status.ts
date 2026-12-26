@@ -58,6 +58,11 @@ export const PIPELINE_STATUSES = [
 
 export type PipelineStatus = (typeof PIPELINE_STATUSES)[number];
 
+/** Whether the vacancy has been applied to. */
+export function isPipelineStatus(status: VacancyStatus): status is PipelineStatus {
+  return (PIPELINE_STATUSES as readonly VacancyStatus[]).includes(status);
+}
+
 /** The statuses the dashboard's activity feed shows, in this order: the pipeline, then the
  * user's triage moves. NEW, NOT_REVIEWED and FILTERED_OUT stay out: intake and analysis write
  * them in large batches. */

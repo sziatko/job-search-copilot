@@ -13,6 +13,7 @@ import { matchKeys } from '../domain/identity';
 import {
   activeWhere,
   commentOn,
+  isPipelineStatus,
   isTimedOut,
   PIPELINE_STATUSES,
   SET_ASIDE_STATUSES,
@@ -270,7 +271,7 @@ export class ApplicationService {
 
     const matches = (
       await findVacancyMatches(forUser(this.db, userId), trimmedCompany, trimmedTitle)
-    ).filter((m) => PIPELINE.includes(m.status));
+    ).filter((m) => isPipelineStatus(m.status));
     if (matches.length > 1) {
       throw new AmbiguousVacancyMatchError(
         `"${trimmedCompany}" / "${trimmedTitle}" matches ${matches.length} applied vacancies ` +

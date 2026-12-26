@@ -22,8 +22,8 @@ import { parseRecommendation } from '../domain/recommendation';
 import {
   commentOn,
   firstStatus,
+  isPipelineStatus,
   isTimedOut,
-  PIPELINE_STATUSES,
   statusAfterAnalysis,
   statusAfterReanalysis,
   writeStatus,
@@ -136,10 +136,9 @@ function withApplication<
   now: Date,
 ): Omit<T, keyof ApplicationColumns> & { application: VacancyListItem['application'] } {
   const { salaryInApplication, usedTailoredResume, sentCoverLetter, ...rest } = row;
-  const applied = (PIPELINE_STATUSES as readonly VacancyStatus[]).includes(row.status);
   return {
     ...rest,
-    application: applied
+    application: isPipelineStatus(row.status)
       ? {
           salaryInApplication,
           usedTailoredResume,
