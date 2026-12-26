@@ -135,7 +135,7 @@ describe('readFilters and writeFilters', () => {
     expect(writeFilters(readFilters({ tag: 2 }, set), set)).toEqual({ tag: 2 });
     expect(writeFilters(readFilters({ tag: [1, 3] }, set), set)).toEqual({ tag: [1, 3] });
     expect(readFilters({ tag: [3, 1, 3] }, set).tag).toEqual([1, 3]);
-    for (const junk of ['a', 0, [1, -1]]) {
+    for (const junk of ['a', 0, [1, -1], 2 ** 31]) {
       expect(filterSearchSchema.parse({ tag: junk }).tag).toBeUndefined();
     }
   });

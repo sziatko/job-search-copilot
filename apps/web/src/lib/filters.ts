@@ -47,7 +47,8 @@ export const filterSearchSchema = z.object({
   added: addedPresetSchema.optional().catch(undefined),
   from: daySchema.optional().catch(undefined),
   to: daySchema.optional().catch(undefined),
-  tag: oneOrMore(z.number().int().positive()).optional().catch(undefined),
+  // A row's id is an Int4: the API refuses a bigger one.
+  tag: oneOrMore(z.int32().positive()).optional().catch(undefined),
 });
 
 /** What a Status filter takes: a stored status, or /applications' derived Active / Timeout. */

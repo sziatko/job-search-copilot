@@ -183,6 +183,10 @@ describe('ApplicationsPage / useApplications', () => {
     await waitFor(() => expect(screen.queryByText('Beta Corp')).not.toBeInTheDocument());
     expect(sent.at(-1)).toBe('1');
     expect(screen.getByText('Acme')).toBeInTheDocument();
+
+    // A row whose picked tag is taken off leaves the list.
+    await user.click(screen.getByRole('button', { name: 'Remove tag Remote' }));
+    await waitFor(() => expect(screen.queryByText('Acme')).not.toBeInTheDocument());
   });
 
   it('lists applications', async () => {

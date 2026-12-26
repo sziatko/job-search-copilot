@@ -993,6 +993,15 @@ describe('VacanciesPage / useVacancies', () => {
       await waitFor(() => expect(search()).toEqual({ tag: 1 }));
     });
 
+    it('drops a row whose picked tag is taken off', async () => {
+      const { user } = open('/vacancies?tag=1');
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma', 'Acme']));
+
+      await user.click(rowOf('Acme').getByRole('button', { name: 'Remove tag Remote' }));
+
+      await waitFor(() => expect(companyOrder()).toEqual(['Gamma']));
+    });
+
     it("shows the field's skeleton and its error", async () => {
       const sent = listTagParams();
       const hold = holdGet('/tags');
