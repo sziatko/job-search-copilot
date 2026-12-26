@@ -178,6 +178,7 @@ export function InboxPage() {
           empty={!loading && items.length === 0 ? emptyLine : null}
         >
           <VacancyTable
+            placeholder="inbox"
             loading={loading}
             items={items}
             onEndReached={rows.loadMore}

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { toast } from 'sonner';
@@ -62,6 +62,37 @@ describe('/settings', () => {
     for (const name of ['Passkeys', 'API keys', 'Connected apps']) {
       expect(await screen.findByRole('heading', { name })).toBeVisible();
     }
+  });
+
+  it('draws one placeholder row in each card while its list loads', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const lists = ['passkey/list-user-passkeys', 'api-key/list', 'oauth2/get-consents'];
+    mswServer.use(
+      // Each falls through to the handlers below once released.
+      ...lists.map((path) =>
+        http.get(`${AUTH_URL}/${path}`, async () => {
+          await held;
+        }),
+      ),
+      ...consentHandlers(),
+      ...apiKeyHandlers(),
+    );
+    renderAt('/settings');
+
+    for (const name of ['Passkeys', 'API keys', 'Connected apps']) {
+      const heading = await screen.findByRole('heading', { name });
+      const card = within(heading.parentElement?.parentElement as HTMLElement);
+      expect(card.getAllByTestId('skeleton-row')).toHaveLength(1);
+      expect(card.getAllByText('Loading…')).toHaveLength(1);
+    }
+    release();
+    expect(await screen.findByText('n8n')).toBeInTheDocument();
+    expect(await screen.findByText('Claude')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('skeleton-row')).not.toBeInTheDocument());
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
   });
 });
 

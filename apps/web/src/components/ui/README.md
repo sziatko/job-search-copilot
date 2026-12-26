@@ -31,6 +31,9 @@ each with a one-line doc comment saying what it is for.
   list page puts it in a `ListFrame`, which owns the card, the toolbar and the fill
   down to the window's bottom, and inside it in a `TableOrState`: the error and empty lines
   stand outside the table, where a phone sees them.
+- **A column has a `skeleton`** too: what its cell shows while the first page loads, bars in the
+  shape of its content and no higher, from the shapes in `TableCells.tsx`. A placeholder is
+  as high as what it stands for, so nothing moves when the data comes.
 - **A column that sorts** has a `sort` (its two orders), and the table a `sort` with the current
   one. `Table` only asks for an order; the server sorts.
 - **A table's filters** are `components/filters`' `FilterBar`, the last of the toolbar's items,

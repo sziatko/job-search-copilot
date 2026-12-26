@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHead, CardTitle } from '@/components/ui/Card';
 import { Input, Label } from '@/components/ui/Field';
+import { SkeletonList } from '@/components/ui/SkeletonCard';
 import { date } from '@/lib/dates';
 import { useApiKeys } from './useSettings';
 
@@ -61,7 +62,7 @@ export function ApiKeysCard() {
             </div>
           </div>
         )}
-        {keys.isPending && <p className="text-ink-muted">Loading…</p>}
+        {keys.isPending && <SkeletonList rows={1} actions={1} />}
         {keys.isError && <p className="text-bad-ink">Failed to load API keys</p>}
         {keys.data?.length === 0 && (
           <p className="text-ink-muted">No API keys yet. Create one for n8n or MCP.</p>

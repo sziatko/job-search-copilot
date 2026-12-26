@@ -1,5 +1,6 @@
 import { type PrismaClient, SEED_VACANCIES } from '@job-search-copilot/core';
 import type { Page } from '@playwright/test';
+import { type Box, boxOf, expectRowHeight, expectSameBoxes, holdRequest } from './boxes';
 import { expect, test } from './fixtures';
 
 type Where = NonNullable<Parameters<PrismaClient['vacancy']['findFirstOrThrow']>[0]>['where'];
@@ -15,6 +16,89 @@ const vacancyTitle = (page: Page, title: string) =>
   page.getByRole('heading', { level: 1, name: title, exact: true });
 /** A vacancy's id as the page shows it: `#42`. */
 const ID = /^#\d+$/;
+
+/**
+ * A typical vacancy, made of a seed one: analysed, no tags, two steps, one comment of one
+ * line, a text long enough to be cut, and other vacancies at its company.
+ */
+async function typicalVacancy(db: PrismaClient) {
+  const all = await db.vacancy.findMany({ orderBy: { id: 'asc' } });
+  const vacancy = all.find(
+    (v) =>
+      v.status === 'NOT_REVIEWED' &&
+      v.recommendation === 'APPLY' &&
+      // The card lists the company's others, never a filtered-out one.
+      all.some((o) => o.id !== v.id && o.company === v.company && o.status !== 'FILTERED_OUT'),
+  );
+  if (!vacancy) throw new Error('The seed has no such vacancy');
+  const where = { vacancyId: vacancy.id };
+  await db.vacancyTag.deleteMany({ where });
+  await db.statusChange.deleteMany({ where });
+  await db.statusChange.createMany({
+    data: [
+      { ...where, status: 'NEW', createdAt: new Date(Date.now() - 86_400_000) },
+      { ...where, status: 'NOT_REVIEWED' },
+    ],
+  });
+  await db.comment.deleteMany({ where });
+  await db.comment.create({ data: { ...where, source: 'USER', body: 'Ask about on-call.' } });
+  await db.vacancy.update({
+    where: { id: vacancy.id },
+    data: { fullText: 'The team builds a billing service for small shops.\n'.repeat(30) },
+  });
+  return vacancy;
+}
+
+test.describe('at 1440 px wide, while the page loads', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('the cards do not move when the vacancy comes', async ({ page, db }) => {
+    const { id } = await typicalVacancy(db);
+    const release = await holdRequest(
+      page,
+      (url) => url.pathname === `/api/v1/vacancies/${id}` || url.searchParams.has('sameCompanyAs'),
+    );
+    /** A card by its title, loading or loaded. */
+    const card = (title: string | RegExp) =>
+      page.getByText(title, { exact: true }).locator('../..');
+    const measure = async () => {
+      const boxes: Box[] = [];
+      for (const title of ['Status history', 'Description', 'Comments & history']) {
+        const box = await boxOf(card(title));
+        boxes.push({ id: title, top: box.y, height: box.height });
+      }
+      boxes.push({ id: 'Details', top: (await boxOf(card('Details'))).y });
+      boxes.push({ id: 'last fact', top: (await boxOf(page.getByTestId('fact-row').last())).y });
+      boxes.push({ id: 'others', top: (await boxOf(card(/^Other vacancies at/))).y });
+      return boxes;
+    };
+
+    await page.goto(`/vacancies/${id}`);
+    await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+    const loading = await measure();
+
+    release();
+    await expect(page.getByRole('button', { name: 'Show full description' })).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    expectSameBoxes(loading, await measure());
+  });
+
+  test('a placeholder row of the other vacancies is as high as a loaded one', async ({
+    page,
+    db,
+  }) => {
+    const { id } = await typicalVacancy(db);
+    const release = await holdRequest(page, (url) => url.searchParams.has('sameCompanyAs'));
+    await page.goto(`/vacancies/${id}`);
+    const others = page.getByRole('region', { name: /^Other vacancies at/ });
+    const loaded = others
+      .getByRole('row')
+      .filter({ has: page.getByText(ID) })
+      .filter({ hasNot: page.getByRole('list', { name: 'Tags' }) })
+      .first();
+    await expectRowHeight(others, release, loaded);
+  });
+});
 
 test('the header, and "Not analysed yet" for a vacancy with no analysis', async ({ page, db }) => {
   const analysed = await pick(db, { status: 'NOT_REVIEWED', recommendation: 'APPLY' });

@@ -142,7 +142,7 @@ async function setupWithWrite(count: number) {
 function List({ fetchPage }: { fetchPage: Parameters<typeof useInfiniteList<Row>>[1] }) {
   const { items, loading, loadMore } = useInfiniteList(KEY, fetchPage);
   return createElement(Table<Row>, {
-    columns: [{ header: 'Id', cell: ({ id }) => id }],
+    columns: [{ header: 'Id', cell: ({ id }) => id, skeleton: null }],
     items,
     loading,
     virtual: { onEndReached: loadMore, resetKey: '' },

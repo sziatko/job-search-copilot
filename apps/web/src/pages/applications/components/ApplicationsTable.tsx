@@ -7,11 +7,16 @@ import { type Column, Table, type TableSort } from '@/components/ui/Table';
 import {
   AddTagButton,
   ApplyFlagsCell,
+  CommentSkeleton,
   CompanyHistoryButton,
   DateCell,
+  IconsSkeleton,
+  LineSkeleton,
+  PillSkeleton,
   RoleMeta,
   RoleTitle,
   RowError,
+  TagSkeleton,
 } from '@/components/ui/TableCells';
 import { Tip } from '@/components/ui/Tip';
 import { CopyVacancyButton } from '@/components/vacancies/CopyVacancyButton';
@@ -63,6 +68,14 @@ export function ApplicationsTable({
       // By the last move — the `upd:` line, not the applied date above it.
       sort: { desc: APPLICATION_SORT.newest, asc: APPLICATION_SORT.oldest },
       width: 140, // "upd: 01 Dec 2026" on one line (the cell does not wrap)
+      skeleton: (
+        <>
+          <LineSkeleton width="w-20" />
+          <div className="mt-px">
+            <LineSkeleton width="w-24" height="h-4" />
+          </div>
+        </>
+      ),
       cell: (item) => (
         <DateCell
           date={item.appliedAt ? date(item.appliedAt) : '—'}
@@ -75,6 +88,12 @@ export function ApplicationsTable({
     },
     {
       header: 'Role',
+      skeleton: (
+        <>
+          <LineSkeleton width="w-3/5" height="h-5" />
+          <LineSkeleton width="w-2/5" height="h-5" />
+        </>
+      ),
       cell: (item) => (
         <>
           <RoleTitle title={item.title} href={item.applyUrl} />
@@ -102,10 +121,12 @@ export function ApplicationsTable({
       sort: { desc: APPLICATION_SORT.highestScore, asc: APPLICATION_SORT.lowestScore },
       width: 90,
       cell: (item) => <ScorePill score={item.matchScore} />,
+      skeleton: <PillSkeleton />,
     },
     {
       header: 'Salary',
       width: 120,
+      skeleton: <LineSkeleton width="w-16" />,
       cell: (item) => (
         <div className="font-mono text-small tabular-nums">{item.salaryInApplication ?? '—'}</div>
       ),
@@ -116,11 +137,17 @@ export function ApplicationsTable({
       cell: (item) => (
         <ApplyFlagsCell resume={item.usedTailoredResume} letter={item.sentCoverLetter} />
       ),
+      skeleton: <LineSkeleton width="w-10" />,
     },
-    { header: 'Comment', cell: (item) => <MergedComment comments={item.comments} /> },
+    {
+      header: 'Comment',
+      cell: (item) => <MergedComment comments={item.comments} />,
+      skeleton: <CommentSkeleton />,
+    },
     {
       header: 'Action',
       width: 136,
+      skeleton: <IconsSkeleton count={3} />,
       // Icons, labelled by their `Tip`s — the /vacancies Action column's
       // pattern. Edit waits while the row saves.
       cell: (item) => (
@@ -149,6 +176,7 @@ export function ApplicationsTable({
       // The lifecycle from its start.
       sort: { desc: APPLICATION_SORT.statusDesc, asc: APPLICATION_SORT.statusAsc, first: 'asc' },
       width: 190,
+      skeleton: <TagSkeleton />,
       cell: (item) => (
         <>
           <ApplicationStatusSelect

@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 
 /**
  * The table under the header `column`, caught while its rows load: busy, the
- * "Loading…" a screen reader hears, and skeleton rows with one cell per header
+ * "Loading…" a screen reader hears, and three skeleton rows with one cell per header
  * column — so a table that gains a column but not in its skeleton fails here.
  */
 export async function expectSkeletonTable(
@@ -14,7 +14,9 @@ export async function expectSkeletonTable(
   const table = header.closest('table') as HTMLElement;
   expect(table).toHaveAttribute('aria-busy', 'true');
   expect(within(table).getByText('Loading…')).toBeInTheDocument();
-  const [, firstRow] = within(table).getAllByRole('row') as HTMLTableRowElement[];
+  const [, ...rows] = within(table).getAllByRole('row') as HTMLTableRowElement[];
+  expect(rows).toHaveLength(3);
+  const [firstRow] = rows;
   expect(firstRow.cells).toHaveLength(within(table).getAllByRole('columnheader').length);
   return table;
 }
@@ -22,7 +24,11 @@ export async function expectSkeletonTable(
 /** A whole page caught while it loads: busy, with the "Loading…" a screen reader
  * hears in place of its content. */
 export async function expectSkeletonPage() {
-  const loading = await screen.findByText('Loading…');
+  // A hidden part of the placeholder may hold a loading text of its own.
+  const [loading, ...others] = (await screen.findAllByText('Loading…')).filter(
+    (text) => !text.closest('[aria-hidden="true"]'),
+  );
+  expect(others).toHaveLength(0);
   const page = loading.closest('[aria-busy="true"]') as HTMLElement;
   expect(page).not.toBeNull();
   return page;

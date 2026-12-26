@@ -5,6 +5,7 @@ import { DialogActions, DialogTitle } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input, Label } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { RoundSkeleton } from '@/components/ui/TableCells';
 import { CHIP_TONE } from '@/lib/tags/constants';
 import { type TagRef, type TagTone, tagKey } from '@/lib/tags/types';
 import { useCreateTag, useTags } from '@/lib/tags/useTags';
@@ -31,7 +32,21 @@ function TagChoices({
   disabled: boolean;
   onPick: (tag: TagRef) => void;
 }) {
-  if (tags.isPending) return <EmptyState>Loading tags…</EmptyState>;
+  if (tags.isPending) {
+    return (
+      <>
+        <span className="sr-only">Loading tags…</span>
+        <div aria-hidden className="mt-4 flex flex-wrap gap-2">
+          {Array.from({ length: 3 }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
+            <div key={i} data-testid="skeleton-row">
+              <RoundSkeleton className="h-7.5 w-20" />
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
   if (tags.error) return <EmptyState>Failed to load tags: {tags.error.message}</EmptyState>;
   if (!matches?.length) return <EmptyState>{empty}</EmptyState>;
   return (

@@ -91,7 +91,7 @@ export function useApplications() {
 
   // The strip counts the whole pipeline on the server (ADR-0031), not the loaded rows —
   // the dashboard's `GET /stats`, under its key.
-  const stats = useQuery({ queryKey: queryKeys.stats(), queryFn: fetchStats }).data?.pipeline;
+  const statsQuery = useQuery({ queryKey: queryKeys.stats(), queryFn: fetchStats });
 
   const { savingIds, rowErrors, rowMutation } = useRowMutation<ApplicationListItem>(
     queryKeys.applications(),
@@ -186,7 +186,8 @@ export function useApplications() {
     total,
     loadMore,
     visibleItems,
-    stats,
+    stats: statsQuery.data?.pipeline,
+    statsLoading: statsQuery.isPending,
     savingIds,
     rowErrors,
     filters,

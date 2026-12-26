@@ -1,14 +1,21 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { SkeletonCard } from './SkeletonCard';
+import { SkeletonCard, SkeletonList } from './SkeletonCard';
 
 describe('SkeletonCard', () => {
-  it('is decoration: hidden, with a bar for its heading and one per line', () => {
-    const { container } = render(<SkeletonCard lines={3} />);
-    const card = container.firstElementChild;
-    expect(card).toHaveAttribute('aria-hidden', 'true');
-    // Each bar is a hidden `Skeleton` — the same attribute the page tests read.
-    expect(card?.querySelectorAll('[aria-hidden="true"]')).toHaveLength(4);
-    expect(container).toHaveTextContent('');
+  it('is decoration: hidden, with its real title over the body', () => {
+    const { container } = render(<SkeletonCard title="Details">the body</SkeletonCard>);
+    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(container).toHaveTextContent('Detailsthe body');
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+});
+
+describe('SkeletonList', () => {
+  it('draws its rows as decoration, beside one loading text', () => {
+    const { container } = render(<SkeletonList rows={3} actions={2} />);
+    expect(screen.getAllByTestId('skeleton-row')).toHaveLength(3);
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(container).toHaveTextContent(/^Loading…$/);
   });
 });

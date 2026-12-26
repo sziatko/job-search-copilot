@@ -8,7 +8,7 @@ import { ApplyDialog } from '@/components/vacancies/ApplyDialog';
 import { CompanyHistoryModal } from '@/components/vacancies/CompanyHistoryModal';
 import { type ApplicationListItem, applicationSortSchema } from '@/lib/applications/types';
 import { filterChips } from '@/lib/filters';
-import { ApplicationsKpis } from './components/ApplicationsKpis';
+import { ApplicationsKpis, ApplicationsKpisSkeleton } from './components/ApplicationsKpis';
 import { ApplicationsTable } from './components/ApplicationsTable';
 import { APPLICATION_FILTERS, useApplications } from './useApplications';
 
@@ -20,6 +20,7 @@ export function ApplicationsPage() {
     loadMore,
     visibleItems,
     stats,
+    statsLoading,
     savingIds,
     rowErrors,
     filters,
@@ -44,6 +45,7 @@ export function ApplicationsPage() {
 
   return (
     <View fill>
+      {statsLoading && <ApplicationsKpisSkeleton />}
       {stats && (
         <ApplicationsKpis
           stats={stats}

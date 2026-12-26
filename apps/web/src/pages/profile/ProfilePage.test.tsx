@@ -69,10 +69,12 @@ describe('/profile: the tags list', () => {
     mswServer.use(held.handler, ...buildHandlers([]));
     renderProfile();
 
-    expect(await screen.findByText('Loading…')).toBeVisible();
+    expect(await screen.findByText('Loading…')).toBeInTheDocument();
+    expect(screen.getAllByTestId('skeleton-row')).toHaveLength(3);
     held.release();
     expect(await screen.findByText(/No tags yet/)).toBeVisible();
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('skeleton-row')).not.toBeInTheDocument();
   });
 
   it('says so when the list fails to load', async () => {

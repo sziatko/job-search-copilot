@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { boxOf, expectRowHeight, expectSameBoxes, holdRequest } from './boxes';
 import { expect, test } from './fixtures';
 import { expectOneRow } from './phone';
 import { seedCount, seedStatus } from './seed';
@@ -15,6 +16,40 @@ const tab = (page: Page, name: string) => page.getByRole('button', { name, exact
 const queued = seedCount((v) => seedStatus(v) === 'NEW' && v.fullText !== null);
 const noText = seedCount((v) => seedStatus(v) === 'NEW' && v.fullText === null);
 const filteredOut = seedCount((v) => seedStatus(v) === 'FILTERED_OUT');
+
+test.describe('at 1440 px wide, while the queue loads', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('a placeholder row is as high as a loaded one', async ({ page }) => {
+    const release = await holdRequest(page, (url) => url.pathname === '/api/v1/vacancies');
+    await page.goto('/inbox');
+    const loaded = rows(page)
+      .filter({ hasNot: page.getByRole('list', { name: 'Tags' }) })
+      .first();
+    await expectRowHeight(page, release, loaded);
+  });
+
+  test('the filters dialog keeps its height when the tags come', async ({ page }) => {
+    const release = await holdRequest<unknown[]>(
+      page,
+      (url) => url.pathname === '/api/v1/tags',
+      (tags) => tags.slice(0, 3),
+    );
+    await page.goto('/inbox');
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Filters' });
+    const tags = dialog.getByRole('group', { name: 'Tags' });
+    await expect(tags.getByTestId('skeleton-row')).toHaveCount(3);
+    const { height } = await boxOf(dialog);
+
+    release();
+    await expect(tags.getByRole('checkbox')).toHaveCount(3);
+    expectSameBoxes(
+      [{ id: 'dialog', height }],
+      [{ id: 'dialog', height: (await boxOf(dialog)).height }],
+    );
+  });
+});
 
 test('the three tabs, and ?tab=', async ({ page }) => {
   await page.goto('/inbox');

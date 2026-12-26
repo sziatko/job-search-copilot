@@ -1,4 +1,4 @@
-import { KpiRow, KpiTile } from '@/components/ui/KpiTile';
+import { KpiRow, KpiTile, KpiTileSkeleton } from '@/components/ui/KpiTile';
 import {
   APPLICATION_STATE_LABELS,
   APPLICATION_STATUS_LABELS,
@@ -18,6 +18,36 @@ const TONED: ApplicationStatus[] = ['OFFER', 'INTERVIEW', 'REJECTED'];
 // Always show these two; then any other status with a non-zero count, so an
 // empty pipeline doesn't render a row of zeros.
 const ALWAYS: ApplicationStatus[] = ['APPLIED', 'REJECTED'];
+
+const TOTAL_LABEL = 'Total';
+
+/** The tiles while `/stats` loads, in the page's order: every status but Offer. The three
+ * that show only with a count have no label yet. */
+export function ApplicationsKpisSkeleton() {
+  const labels = [
+    TOTAL_LABEL,
+    APPLICATION_STATE_LABELS.ACTIVE,
+    APPLICATION_STATE_LABELS.TIMEOUT,
+    undefined,
+    undefined,
+    undefined,
+    APPLICATION_STATUS_LABELS.APPLIED,
+    APPLICATION_STATUS_LABELS.REJECTED,
+  ];
+  return (
+    <div aria-busy="true">
+      <span className="sr-only">Loading…</span>
+      <div aria-hidden inert>
+        <KpiRow>
+          {labels.map((label, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list, never reordered
+            <KpiTileSkeleton key={i} label={label} note={false} />
+          ))}
+        </KpiRow>
+      </div>
+    </div>
+  );
+}
 
 /**
  * The summary tiles above the /applications table, each one a quick filter: it sets the Status
@@ -54,7 +84,7 @@ export function ApplicationsKpis({
   return (
     <KpiRow>
       <KpiTile
-        label="Total"
+        label={TOTAL_LABEL}
         value={stats.total}
         tone="accent"
         selected={current.length === 0}

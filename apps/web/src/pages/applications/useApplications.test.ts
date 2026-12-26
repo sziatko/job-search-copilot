@@ -195,6 +195,27 @@ describe('ApplicationsPage / useApplications', () => {
     await expectLoadedTable(table, 'Backend Engineer');
   });
 
+  it("draws eight tile placeholders in the page's order while the stats load", async () => {
+    serve([application({ id: 1 })]);
+    const hold = holdGet('/stats');
+    mswServer.use(hold.handler);
+    renderApplications();
+
+    const [first] = await screen.findAllByTestId('kpi-tile');
+    const part = first.closest('[aria-busy="true"]') as HTMLElement;
+    expect(
+      within(part)
+        .getAllByTestId('kpi-tile')
+        .map((tile) => tile.textContent),
+    ).toEqual(['Total', 'Active', 'Timeout', '', '', '', 'Applied', 'Rejected']);
+    expect(within(part).getAllByText('Loading…')).toHaveLength(1);
+    expect(within(part).queryByRole('button')).not.toBeInTheDocument();
+
+    hold.release();
+    expect(await screen.findByRole('button', { name: /^Total: / })).toBeInTheDocument();
+    expect(part).not.toBeInTheDocument();
+  });
+
   it("opens the company's history from the duplicates button", async () => {
     serve([
       application({ id: 1, company: 'Acme', title: 'Backend Engineer' }),

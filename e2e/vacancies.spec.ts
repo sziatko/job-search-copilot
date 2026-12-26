@@ -1,5 +1,6 @@
 import { SEED_VACANCIES } from '@job-search-copilot/core';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { expectRowHeight, holdRequest } from './boxes';
 import { expect, test } from './fixtures';
 import { expectOneRow } from './phone';
 import { seedCount, seedStatus } from './seed';
@@ -28,6 +29,43 @@ async function firstRow(page: Page) {
   const id = (await rows(page).getByText(ID).first().textContent())?.slice(1) ?? '';
   return { id, row: rowOf(page, id) };
 }
+
+/** A row without tags: the shape a placeholder row has. */
+const untagged = (scope: Locator) =>
+  scope.filter({ hasNot: scope.page().getByRole('list', { name: 'Tags' }) }).first();
+
+test.describe('at 1440 px wide, while the rows load', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('a placeholder row is as high as a loaded one', async ({ page, db }) => {
+    await page.goto('/vacancies');
+    const id = (await untagged(rows(page)).getByText(ID).textContent())?.slice(1) ?? '';
+    await db.comment.updateMany({
+      where: { vacancyId: Number(id), source: 'ANALYZER' },
+      data: { body: 'The team ships a billing service and asks for on-call. '.repeat(8) },
+    });
+
+    const release = await holdRequest(page, (url) => url.pathname === '/api/v1/vacancies');
+    await page.reload();
+    const row = rowOf(page, id);
+    await expectRowHeight(page, release, row);
+    await expect(row.getByRole('button', { name: 'Show more' })).toBeVisible();
+  });
+
+  test("the company's history dialog: a placeholder row is as high as a loaded one", async ({
+    page,
+  }) => {
+    await page.goto('/vacancies');
+    const release = await holdRequest(page, (url) => url.searchParams.has('sameCompanyAs'));
+    await page
+      .getByRole('button', { name: /other vacanc(y|ies) at/ })
+      .first()
+      .click();
+    const dialog = page.getByRole('dialog');
+    const loaded = untagged(dialog.getByRole('row').filter({ has: page.getByText(ID) }));
+    await expectRowHeight(dialog, release, loaded);
+  });
+});
 
 test('the filters: the default chip, the modal, the URL, Back', async ({ page }) => {
   await page.goto('/vacancies');

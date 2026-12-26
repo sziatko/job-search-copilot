@@ -11,8 +11,8 @@ interface Row {
 }
 
 const COLUMNS: Column<Row>[] = [
-  { header: 'Name', cell: (row) => row.name },
-  { header: 'Id', width: 90, cell: (row) => `#${row.id}` },
+  { header: 'Name', cell: (row) => row.name, skeleton: 'name bar' },
+  { header: 'Id', width: 90, cell: (row) => `#${row.id}`, skeleton: 'id bar' },
 ];
 const ROWS: Row[] = [
   { id: 1, name: 'Northwind' },
@@ -21,13 +21,19 @@ const ROWS: Row[] = [
 
 type Order = 'newest' | 'oldest' | 'statusAsc' | 'statusDesc';
 const SORTED: Column<Row, Order>[] = [
-  { header: 'Added', sort: { desc: 'newest', asc: 'oldest' }, cell: (row) => row.id },
+  {
+    header: 'Added',
+    sort: { desc: 'newest', asc: 'oldest' },
+    cell: (row) => row.id,
+    skeleton: null,
+  },
   {
     header: 'Status',
     sort: { desc: 'statusDesc', asc: 'statusAsc', first: 'asc' },
     cell: (row) => row.name,
+    skeleton: null,
   },
-  { header: 'Action', cell: () => null },
+  { header: 'Action', cell: () => null, skeleton: null },
 ];
 
 /** A page around the table: it holds the order its URL would, the default as absent. */

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -20,6 +20,43 @@ function renderConsent() {
 
 describe('/consent', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
+
+  const heading = (client: string) => ({ name: `${client} wants to use Job Search Copilot` });
+
+  it('keeps the heading "An app" while the name loads, then names the client', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mswServer.use(
+      http.get(`${AUTH_URL}/oauth2/public-client`, async () => {
+        await held;
+        return HttpResponse.json({ client_name: 'Claude' });
+      }),
+    );
+    renderConsent();
+
+    const loading = await screen.findByRole('heading', heading('An app'));
+    // For the eye, a bar stands for the name.
+    expect(within(loading).getByText('An app')).toHaveClass('sr-only');
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole('heading', heading('Claude'))).toBeVisible();
+  });
+
+  it.each([
+    ['the request fails', () => new HttpResponse(null, { status: 500 })],
+    ['the client has no name', () => HttpResponse.json({ client_name: '' })],
+  ])('shows "An app" when %s', async (_, answer) => {
+    mswServer.use(http.get(`${AUTH_URL}/oauth2/public-client`, answer));
+    renderConsent();
+
+    // Loaded, the words are on screen: no longer the screen reader's own, beside a bar.
+    await waitFor(() =>
+      expect(screen.queryByText('An app', { selector: '.sr-only' })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('heading', heading('An app'))).toBeVisible();
+  });
 
   it.each([
     ['Allow', true],

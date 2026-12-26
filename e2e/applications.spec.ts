@@ -1,5 +1,6 @@
 import { PIPELINE_STATUSES, type PrismaClient } from '@job-search-copilot/core';
 import type { Page } from '@playwright/test';
+import { boxOf, expectRowHeight, expectSameBoxes, holdRequest } from './boxes';
 import { expect, test } from './fixtures';
 import { expectOneRow } from './phone';
 import { reached, seedCount, seedOpen, seedStatus, seedTimedOut } from './seed';
@@ -36,6 +37,45 @@ const pickActiveApplied = (db: PrismaClient) =>
     },
     orderBy: { id: 'asc' },
   });
+
+test.describe('at 1440 px wide, while the rows load', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('a placeholder row is as high as a loaded one', async ({ page }) => {
+    const release = await holdRequest(page, (url) => url.pathname === '/api/v1/applications');
+    await page.goto('/applications');
+    const newest = rows(page).first();
+    await expectRowHeight(page, release, newest);
+    await expect(newest.getByRole('button', { name: 'Show more' })).toBeVisible();
+  });
+});
+
+for (const width of [1440, 390]) {
+  test.describe(`at ${width} px wide, while the numbers load`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test('the table keeps its top when they come', async ({ page }) => {
+      const release = await holdRequest<{ pipeline: { byStatus: Record<string, number> } }>(
+        page,
+        (url) => url.pathname === '/api/v1/stats',
+        ({ pipeline, ...stats }) => ({
+          ...stats,
+          pipeline: { ...pipeline, byStatus: { ...pipeline.byStatus, OFFER: 0 } },
+        }),
+      );
+      await page.goto('/applications');
+      const region = page.getByRole('region', { name: 'Applications' });
+      await expect(rows(page).first()).toBeVisible();
+      await expect(page.getByTestId('kpi-tile')).toHaveCount(8);
+      const top = (await boxOf(region)).y;
+
+      release();
+      await expect(tile(page, 'Total', pipeline)).toBeVisible();
+      await expect(page.getByTestId('kpi-tile')).toHaveCount(8);
+      expectSameBoxes([{ id: 'table', top }], [{ id: 'table', top: (await boxOf(region)).y }]);
+    });
+  });
+}
 
 test('the tiles filter the table: pressed, and kept in the URL', async ({ page }) => {
   await page.goto('/applications');

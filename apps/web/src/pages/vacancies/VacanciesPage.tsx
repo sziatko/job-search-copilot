@@ -47,6 +47,7 @@ export function VacanciesPage() {
           empty={!loading && items.length === 0 ? 'No vacancies match this filter.' : null}
         >
           <VacancyTable
+            placeholder="vacancies"
             loading={loading}
             items={items}
             onEndReached={rows.loadMore}
