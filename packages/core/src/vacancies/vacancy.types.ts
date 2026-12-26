@@ -1,4 +1,5 @@
 import type { CommentSource, Recommendation, Vacancy, VacancyStatus } from '@prisma/client';
+import type { SharedListFilters } from '../domain/vacancy-list';
 import type { TagRef } from '../tags/tag.types';
 
 export interface VacancyComment {
@@ -85,40 +86,18 @@ export interface SaveVacancyInput {
   tags?: string[];
 }
 
-export interface ListVacanciesFilters {
-  /** Any of these (`IN`); `[]` filters nothing, as in `status`. */
-  recommendation?: Recommendation[];
-  /** Any of these (`IN`). */
+export interface ListVacanciesFilters extends SharedListFilters {
+  /** Any of these (`IN`); absent or `[]` filters nothing. */
   status?: VacancyStatus[];
-  /** Any of these tag ids; absent or `[]` filters nothing. */
-  tag?: number[];
-  /** Both ends included; either one leaves out the vacancies without a score. */
-  minScore?: number;
-  maxScore?: number;
   /** `createdAt` from this instant, included. */
   addedFrom?: Date;
   /** `createdAt` before this instant, excluded: the start of the day after the last one. */
   addedTo?: Date;
-  /** Matches company OR title, ILIKE '%term%', case-insensitive, OR the id when the
-   * term is `123` or `#123`. The search modal's term. Independent of `company`/`title`
-   * — combined with them via AND, not OR. */
-  search?: string;
-  /** ILIKE '%term%', case-insensitive. */
-  company?: string;
-  /** Every vacancy of this name's company, whatever its spelling (`companyGroupKey`,
-   * ADR-0032) — the company modal and the vacancy page's other vacancies. */
-  sameCompanyAs?: string;
   /** Any of these, each exact after the same normalization `save` applies — see
    * `applyUrlKey`. Unlike `status`, `[]` matches nothing, not everything. */
   applyUrl?: string[];
-  /** ILIKE '%term%', case-insensitive — mirrors `company`; both have a trigram GIN index. */
-  title?: string;
   /** true: only rows with posting text; false: only rows without. */
   hasText?: boolean;
-  limit?: number;
-  /** The paging (ADR-0030): the `id` of the last row the caller has — the previous
-   * page's `nextCursor`. */
-  cursor?: number;
   /** Default `newest`. */
   sort?: VacancySort;
 }
@@ -165,6 +144,14 @@ export type VacancyListItem = {
   statusChangedAt: Date;
   /** By name. */
   tags: TagRef[];
+  /** What applying wrote, for a vacancy in the pipeline; null for any other status. */
+  application: {
+    salaryInApplication: string | null;
+    usedTailoredResume: boolean;
+    sentCoverLetter: boolean;
+    /** The timeout rule (ADR-0031), as of the read. */
+    timedOut: boolean;
+  } | null;
   /**
    * How many vacancies are this row's company (an equal `companyGroupKey`, ADR-0032),
    * counting this row itself — the rows `sameCompanyAs` lists. Derived on every list

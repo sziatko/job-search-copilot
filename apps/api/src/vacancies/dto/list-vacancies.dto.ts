@@ -1,4 +1,5 @@
 import {
+  LIST_LIMIT_MAX,
   MAX_LENGTH,
   Recommendation,
   VACANCY_SORTS,
@@ -25,8 +26,6 @@ import {
 import { queryInstant, queryList, queryNumber } from '../../common/query-params';
 import { IsRowId } from '../../common/row-id';
 
-// One page holds every match of a full `applyUrl` batch: the extension never pages.
-const PAGE_MAX = 100;
 /** Max ids in `?tag=`, here and on /applications. */
 export const TAG_FILTER_MAX = 20;
 
@@ -108,7 +107,8 @@ export class ListVacanciesQueryDto {
   @Transform(({ value }) => (value == null ? value : [value].flat()))
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(PAGE_MAX)
+  // One page holds every match of a full `applyUrl` batch: the extension never pages.
+  @ArrayMaxSize(LIST_LIMIT_MAX)
   @IsString({ each: true })
   @IsNotEmpty({ each: true })
   @MaxLength(MAX_LENGTH.url, { each: true })
@@ -124,7 +124,7 @@ export class ListVacanciesQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(PAGE_MAX)
+  @Max(LIST_LIMIT_MAX)
   limit?: number;
 
   /** The paging (ADR-0030): the previous page's `nextCursor`. */

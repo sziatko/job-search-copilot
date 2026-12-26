@@ -1,10 +1,8 @@
 import type { CommentSource, Prisma, VacancyStatus } from '@prisma/client';
 import { forUser, orNotFound, type Unscoped, type UserDb, type UserTx } from '../db/for-user';
-import { textFilters } from '../db/like';
-import { cursorArgs, keepCursorRow, toCursorPage } from '../db/paging';
 import { getPrisma } from '../db/prisma-client';
 import { ALL_COMMENTS } from '../domain/comments';
-import { companyMatchCounts, sameCompanyNames } from '../domain/company';
+import { companyMatchCounts } from '../domain/company';
 import {
   AlreadyAppliedError,
   AmbiguousVacancyMatchError,
@@ -15,6 +13,7 @@ import { matchKeys } from '../domain/identity';
 import {
   activeWhere,
   commentOn,
+  isPipelineStatus,
   isTimedOut,
   PIPELINE_STATUSES,
   SET_ASIDE_STATUSES,
@@ -24,6 +23,7 @@ import {
 } from '../domain/status';
 import { VACANCY_TAGS, withTags } from '../domain/tags';
 import { applyUrlKey, normalizeApplyUrl } from '../domain/url';
+import { readPage, sharedClauses } from '../domain/vacancy-list';
 import type {
   ApplicationListItem,
   ApplicationSort,
@@ -151,47 +151,28 @@ export class ApplicationService {
   ): Promise<ListApplicationsResult> {
     const db = forUser(this.db, userId);
     // Every clause narrows: AND-ed together, so giving more than one is well-defined.
-    const vacancyFilters = textFilters(filters);
-    if (filters.sameCompanyAs) {
-      vacancyFilters.push({
-        company: { in: await sameCompanyNames(db, filters.sameCompanyAs) },
-      });
+    const clauses = await sharedClauses(db, filters);
+    clauses.push({ status: { in: filters.status?.length ? filters.status : PIPELINE } });
+    if (filters.movedFrom || filters.movedTo) {
+      clauses.push({ statusChangedAt: { gte: filters.movedFrom, lt: filters.movedTo } });
+    }
+    if (filters.applyUrl !== undefined) {
+      clauses.push({ applyUrl: applyUrlKey(filters.applyUrl) });
     }
     // One clock for the filter and each item's flag, so a row cannot match
     // `timedOut` and come back `timedOut: false`.
     const now = new Date();
     if (filters.state) {
-      vacancyFilters.push(filters.state === 'active' ? activeWhere(now) : timedOutWhere(now));
+      clauses.push(filters.state === 'active' ? activeWhere(now) : timedOutWhere(now));
     }
 
-    const where: Prisma.VacancyWhereInput = {
-      status: { in: filters.status?.length ? filters.status : PIPELINE },
-      ...(filters.recommendation?.length && { recommendation: { in: filters.recommendation } }),
-      ...(filters.tag?.length && { tags: { some: { tagId: { in: filters.tag } } } }),
-      ...((filters.minScore !== undefined || filters.maxScore !== undefined) && {
-        matchScore: { gte: filters.minScore, lte: filters.maxScore },
-      }),
-      ...((filters.movedFrom || filters.movedTo) && {
-        statusChangedAt: { gte: filters.movedFrom, lt: filters.movedTo },
-      }),
-      ...(filters.applyUrl !== undefined && { applyUrl: applyUrlKey(filters.applyUrl) }),
-      ...(vacancyFilters.length > 0 && { AND: vacancyFilters }),
-    };
-
-    const limit = filters.limit ?? 50;
-    const { cursor } = filters;
-
-    const [rows, total] = await Promise.all([
+    const { items, total, nextCursor } = await readPage(db, clauses, filters, (page) =>
       db.vacancy.findMany({
-        where: keepCursorRow(where, cursor),
+        ...page,
         orderBy: ORDER_BY[filters.sort ?? 'newest'],
-        ...cursorArgs(cursor, limit),
         select: APPLICATION_SELECT,
       }),
-      db.vacancy.count({ where }),
-    ]);
-
-    const { items, nextCursor } = toCursorPage(rows, cursor, limit);
+    );
     const counts = await companyMatchCounts(
       db,
       items.map((row) => row.company),
@@ -290,7 +271,7 @@ export class ApplicationService {
 
     const matches = (
       await findVacancyMatches(forUser(this.db, userId), trimmedCompany, trimmedTitle)
-    ).filter((m) => PIPELINE.includes(m.status));
+    ).filter((m) => isPipelineStatus(m.status));
     if (matches.length > 1) {
       throw new AmbiguousVacancyMatchError(
         `"${trimmedCompany}" / "${trimmedTitle}" matches ${matches.length} applied vacancies ` +

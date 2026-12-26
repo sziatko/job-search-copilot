@@ -49,12 +49,12 @@ matching the filter, not the page size.
 | `POST /vacancies/intake` | Take postings in, unanalysed (1–100 `{ applyUrl, company, title, source? }`), optional `tags` (names) put on the ones created only | `200 { items }`, one per entry in order: `{ applyUrl, outcome: 'created' \| 'duplicate', id, needsText }` (a duplicate: a vacancy has its url), `applyUrl` as sent; the same posting twice in one call answers its id twice, so dedupe before `/text`; one transaction |
 | `POST /vacancies/text` | Posting texts by id (1–10 `{ id, fullText }`, ids unique): never overwrites, moves no status; a text under 200 characters, a row with text, an unknown or another user's id is skipped | `200 { saved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/analysis` | Analyse vacancies that have none (1–10 `{ id, matchScore, recommendation, estimationComment, tags? }`), `tags` names; a bad name rejects all ([ADR-0046](decisions/0046-reanalysis-is-explicit.md)) | `200` the vacancies, in input order; from `NEW` each status moves by the rule; one analysed already → `409`, none written; one transaction |
-| `GET /vacancies` | List: filters `recommendation` and `status` (each one value or several, `A,B`), `tag` (1–20 tag ids, `1,2`, any of them), `minScore` / `maxScore` (0–100, both included), `addedFrom` (included) / `addedTo` (excluded), instants with a zone, `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`, `applyUrl` (repeated `?applyUrl=a&applyUrl=b`, 1–100, each normalized as saved; not comma-split — a url holds commas; an item's `applyUrl` is the stored key, not the url sent); `sort`, default `newest` ([the values](decisions/0030-cursor-paging.md#decision)); `limit` 1–100, default 20 | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText` |
+| `GET /vacancies` | List: filters `recommendation` and `status` (each one value or several, `A,B`), `tag` (1–20 tag ids, `1,2`, any of them), `minScore` / `maxScore` (0–100, both included), `addedFrom` (included) / `addedTo` (excluded), instants with a zone, `company`, `search` (company, title, or the id for `123` or `#123`), `sameCompanyAs`, `hasText`, `applyUrl` (repeated `?applyUrl=a&applyUrl=b`, 1–100, each normalized as saved; not comma-split — a url holds commas; an item's `applyUrl` is the stored key, not the url sent); `sort`, default `newest` ([the values](decisions/0030-cursor-paging.md#decision)); `limit` 1–100, default 50 | items without `fullText`, with `tags`, `companyMatchCount`, `hasAnalysis`, `hasText`, `application` (`{ salaryInApplication, usedTailoredResume, sentCoverLetter, timedOut }` for a vacancy in the pipeline, else `null`) |
 | `GET /vacancies/:id` | One vacancy | with `tags`, `comments`, `estimationComment`, `timeline` |
 | `GET /vacancies/batch?ids=1,2` | 1–10 vacancies, each as `GET /:id` | `200` the vacancies in `ids` order, `fullText` included; an unknown id → `404` naming it |
 | `PATCH /vacancies/:id/status` | Move to any status, triage or pipeline, an optional comment | `204` |
 | `POST /vacancies/:id/comments` | Add a comment (`{ body }`, not blank) to any vacancy, applied or not; no status moves | `204` |
-| `POST /vacancies/:id/apply` | The user applied: `APPLIED`, then `status` if given (a pipeline one), with `salaryInApplication`, `usedTailoredResume`, `sentCoverLetter`, `comment` ([ADR-0044](decisions/0044-writes-on-the-vacancy-answer-204.md)) | `204`; already in the pipeline → `422`; one transaction |
+| `POST /vacancies/:id/apply` | The user applied: `APPLIED`, then `status` if given (a pipeline one), with `salaryInApplication`, `usedTailoredResume`, `sentCoverLetter`, `comment` ([ADR-0044](decisions/0044-writes-on-the-vacancy-answer-204.md)) | `204`; already in the pipeline → `409`; one transaction |
 | `PATCH /vacancies/:id` | Edit what applying wrote: salary (`null` or blank clears), CV, letter; a non-blank `comment` is added | `204` |
 | `POST /vacancies/unavailable` | Closed postings (1–100, `{ id, reason }`): a row still in the queue → `UNAVAILABLE`, `reason` a comment; any other skipped ([ADR-0040](decisions/0040-machine-moves-queue-to-unavailable.md)) | `200 { moved: id[], skipped: id[] }`; one transaction |
 | `POST /vacancies/tags` | Add and remove tags by name (1–10, `{ vacancyId, add?, remove? }`): a new name creates the tag, an unknown one in `remove` is ignored ([ADR-0042](decisions/0042-tags-written-by-anyone.md)) | `204`; one transaction |
@@ -62,15 +62,16 @@ matching the filter, not the page size.
 | `POST /tags` | Create a tag: `name`, optional `tone` | `201 { id, name, tone }` |
 | `PATCH /tags/:id` | Rename, change the tone | `200 { id, name, tone }` |
 | `DELETE /tags/:id` | Delete, off its vacancies too | `204` |
-| `GET /applications` | The pipeline, read-only: `status` and `recommendation` (each one value or several), `tag` (1–20 tag ids, `1,2`, any of them), `state` (`active` \| `timedOut`), `minScore` / `maxScore`, `movedFrom` / `movedTo` (the last status move, as `addedFrom` / `addedTo`), `search`, `sameCompanyAs`; `sort`, default `newest` ([the values](decisions/0030-cursor-paging.md#decision)); `limit` 1–500, default 50 | items with `appliedAt`, `timedOut`, `tags`, `comments`, `companyMatchCount` |
+| `GET /applications` | The pipeline, read-only: `status` and `recommendation` (each one value or several), `tag` (1–20 tag ids, `1,2`, any of them), `state` (`active` \| `timedOut`), `minScore` / `maxScore`, `movedFrom` / `movedTo` (the last status move, as `addedFrom` / `addedTo`), `search`, `sameCompanyAs`; `sort`, default `newest` ([the values](decisions/0030-cursor-paging.md#decision)); `limit` 1–100, default 50 | items with `appliedAt`, `timedOut`, `tags`, `comments`, `companyMatchCount` |
 | `GET /stats` | The dashboard's counts | the fields: [ADR-0031](decisions/0031-stats-endpoint.md) |
 
 **Errors.** A `DomainError` is `{ statusCode, error: "<ErrorName>", message }`, `422`
 unless `STATUS_OF` in `domain-exception.filter.ts` says otherwise:
-`AlreadyAnalysedError` and `TagNameTakenError` → `409`, `VacancyNotFoundError` and
-`TagNotFoundError` → `404`, `RateLimitedError` → `429`. The common ones:
+`AlreadyAnalysedError`, `AlreadyAppliedError` (already in the pipeline) and
+`TagNameTakenError` → `409`, `VacancyNotFoundError` and `TagNotFoundError` → `404`,
+`RateLimitedError` → `429`. The common `422` ones:
 `SameStatusError` (a triage status the vacancy already has), `AnalysedNotNewError`
-(`NEW` on an analysed vacancy), `AlreadyAppliedError` (already in the pipeline),
+(`NEW` on an analysed vacancy),
 `InvalidTagsError` (a blank or too long name, a vacancy over its limit of tags; more names
 in one request than that limit is already a `400`). A
 query that finds nothing (`getById`) answers `null` and the controller sends Nest's
@@ -97,8 +98,9 @@ query that finds nothing (`getById`) answers `null` and the controller sends Nes
 > - A status code → the api e2e assertions, [ADR-0046](decisions/0046-reanalysis-is-explicit.md).
 > - A list-item field → the core type and select, **and** the web schema, by hand
 >   ([ADR-0012](decisions/0012-web-hand-written-contract.md)). The field reaches MCP
->   too. A *derived* field (`companyMatchCount`, `hasAnalysis`, `hasText`) is derived
->   by the list endpoint only; the MSW fake derives them as core does.
+>   too. A *derived* field (`companyMatchCount`, `hasAnalysis`, `hasText`,
+>   `application`) is derived by the list endpoint only; the MSW fake derives them as core
+>   does.
 > - `/health`'s path → the `api` healthcheck in `docker-compose.yml`.
 > - What `total` means → every table's count and the MCP list tools.
 > - A field the DTO does not declare is stripped (`whitelist`): a new query param needs

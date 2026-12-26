@@ -10,8 +10,6 @@ import {
   toRecordInput,
 } from './applications.schemas';
 
-const APPLICATION_LIST_MAX = 500;
-
 /** Registers the application-tracking tools on `server`, backed by `applications` —
  * update_vacancy_status among them: it moves any vacancy, and carries a comment. */
 export function registerApplicationTools(
@@ -96,7 +94,7 @@ export function registerApplicationTools(
         company: z.string().max(MAX_LENGTH.name).optional(),
         title: z.string().max(MAX_LENGTH.name).optional(),
         applyUrl: z.string().max(MAX_LENGTH.url).optional(),
-        ...pagination(APPLICATION_LIST_MAX),
+        ...pagination,
       },
     },
     // One status here; core takes a list.

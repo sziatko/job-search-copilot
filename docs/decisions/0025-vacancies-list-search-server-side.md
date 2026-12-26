@@ -1,4 +1,4 @@
-# 0025 — The vacancies list: server-side search, a derived company count, and what stays out of the list item
+# 0025 — The vacancies list: server-side search, a derived company count, and the application on the list item
 
 - Status: Accepted · Date: 2026-09
 
@@ -23,11 +23,12 @@ in the web's schema ([ADR-0012](0012-web-hand-written-contract.md)).
    key — the same rows `sameCompanyAs` lists in the company-history modal. Computed in
    `core` (`companyMatchCounts` in `domain/company.ts`), for `/applications`' list too.
    With `hasAnalysis` and `hasText` it goes through one `withDerivedFields`.
-3. **A derived field is `.optional()` in the web schema**, because the same schema
-   parses the `PATCH …/status` response, which carries none.
-4. **Application data stays out of the vacancy list item.** The company modal reads
-   the company's vacancies and its applications (`sameCompanyAs` on both, its own
-   query keys) and joins them on the vacancy id.
+3. **A derived field is required in the web schema.** Only the list answers with this
+   schema: a status write has no body ([ADR-0044](0044-writes-on-the-vacancy-answer-204.md)).
+4. **The list item carries `application`**: `salaryInApplication`, `usedTailoredResume`,
+   `sentCoverLetter` and `timedOut` for a vacancy in the pipeline, `null` for any other
+   status. The company modal and the search modal show these, and send only
+   `GET /vacancies`.
 
 ## Why this and not the alternatives
 - **Client-side search** — searches only the loaded page, and says nothing about the
@@ -38,16 +39,18 @@ in the web's schema ([ADR-0012](0012-web-hand-written-contract.md)).
   row added in the evening would land on the wrong day.
 - **Search over the analyzer's comment too** — long free text, no trigram index; the
   ask was company and title.
-- **Application dates on every vacancy row** — they would ride in every row of every
-  table and both MCP list tools, for a modal that may never open.
-- **A company-history endpoint** — a new surface for a read two endpoints answer.
+- **Join two lists in the browser** (`GET /vacancies` and `GET /applications`, by id) —
+  the lists differ in order and are both cut at a page, so a row whose application is not
+  in the other page silently reads as not applied to.
+- **A company-history endpoint** — a new surface for a read the list already answers.
 
 ## Consequences
 - Search finds what was never loaded; `total` stays "rows matching the filter".
 - The company button costs no request: the count comes with the list. The cost: one
   more query per `list()` call.
-- One place the hand-written contract is softened: a server that stops sending a
-  derived field degrades (no company button) instead of failing loudly.
+- A modal asks once, and each row it shows has its application data. The cost: every row
+  of every table and of `list_vacancies` carries `application`, a `null` outside the
+  pipeline.
 
 ## What this constrains — breaks if you change it
 - `search` as an AND → a term naming a company or a role stops matching, silently.
@@ -56,10 +59,10 @@ in the web's schema ([ADR-0012](0012-web-hand-written-contract.md)).
 - A date filter sent as a bare day → a `400`.
 - `companyMatchCount` and `sameCompanyAs` counting different rows → the button's
   number disagrees with the modal it opens. Both use `companyGroupKey`.
-- A derived field made required in the web → every status change fails to parse
+- `application` gone from the list item, or renamed → the list fails to parse in the web
   ("unexpected format").
-- The modal's join key (the vacancy id on both sides) renamed → every row reads "not
-  applied": a failed join looks like a company nobody applied to.
+- `staleTime: 0` gone from the company modal's query → a salary changed elsewhere (MCP,
+  another tab) shows old until the default stale time ends.
 
 ## Related
 [ADR-0030](0030-cursor-paging.md), [ADR-0032](0032-same-company-normalised-name.md),

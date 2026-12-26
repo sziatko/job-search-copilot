@@ -119,7 +119,17 @@ export const vacancyListItemSchema = z.object({
   /** The analyzer's comment; null when it wrote none (a placeholder row). */
   estimationComment: z.string().nullable(),
   status: vacancyStatusSchema,
+  statusChangedAt: z.string(),
   tags: z.array(tagRefSchema),
+  /** What applying wrote; null for a vacancy not in the pipeline (ADR-0025). */
+  application: z
+    .object({
+      salaryInApplication: z.string().nullable(),
+      usedTailoredResume: z.boolean(),
+      sentCoverLetter: z.boolean(),
+      timedOut: z.boolean(),
+    })
+    .nullable(),
   /** How many vacancies share this row's company. Derived by the list endpoint
    * (ADR-0025). */
   companyMatchCount: z.number(),

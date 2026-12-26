@@ -18,9 +18,7 @@ short message).
   would not bundle Prisma by itself. But it would not do the job either:
   - the enums (`Recommendation`, `VacancyStatus`) are runtime values from
     `@prisma/client`; importing those does pull Prisma toward the browser bundle;
-  - core's types describe Prisma rows, not the JSON: dates arrive as strings, and the
-    derived fields are absent from some responses (the `PATCH …/status` answer), which
-    the web schema must say with `.optional()`;
+  - core's types describe Prisma rows, not the JSON: dates arrive as strings;
   - a type checks nothing at runtime; the schema catches a drifted response with a
     readable error instead of an `undefined` deep in the UI;
   - the web's typecheck would depend on core's build and a generated Prisma client.

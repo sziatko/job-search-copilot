@@ -3,6 +3,7 @@ import {
   APPLICATION_STATES,
   type ApplicationSort,
   type ApplicationState,
+  LIST_LIMIT_MAX,
   MAX_LENGTH,
   PIPELINE_STATUSES,
   type PipelineStatus,
@@ -94,7 +95,7 @@ export class ListApplicationsQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(500)
+  @Max(LIST_LIMIT_MAX)
   limit?: number;
 
   /** The paging (ADR-0030): the previous page's `nextCursor`. */

@@ -4,7 +4,6 @@ import { type Column, Table } from '@/components/ui/Table';
 import { ApplyFlagsCell, DateCell, RoleMeta, RoleTitle } from '@/components/ui/TableCells';
 import { Tag } from '@/components/ui/Tag';
 import { daysSinceLastMove } from '@/lib/applications/constants';
-import type { ApplicationListItem } from '@/lib/applications/types';
 import { shortDate } from '@/lib/dates';
 import { vacancyWord } from '@/lib/vacancies/constants';
 import type { VacancyListItem } from '@/lib/vacancies/types';
@@ -30,34 +29,23 @@ export const MODAL_TABLE_WIDTH = 'max-w-6xl';
  */
 export function ModalVacancyTable({
   items,
-  applications,
   loading,
   currentId,
 }: {
   items: readonly VacancyListItem[];
-  /**
-   * The pipeline rows among `items`, for the ⏳ mark, the Salary and the CV / CL columns —
-   * joined by id.
-   */
-  applications: readonly ApplicationListItem[] | undefined;
   loading: boolean;
   /** The row to mark Current and scroll to — the one whose button opened the modal. */
   currentId?: number;
 }) {
-  const applicationsByVacancy = new Map((applications ?? []).map((item) => [item.id, item]));
-
   const columns: Column<VacancyListItem>[] = [
     {
       header: 'Date',
-      cell: (item) => {
-        const application = applicationsByVacancy.get(item.id);
-        return (
-          <DateCell
-            date={shortDate(item.createdAt)}
-            quietDays={application?.timedOut ? daysSinceLastMove(application) : undefined}
-          />
-        );
-      },
+      cell: (item) => (
+        <DateCell
+          date={shortDate(item.createdAt)}
+          quietDays={item.application?.timedOut ? daysSinceLastMove(item) : undefined}
+        />
+      ),
     },
     {
       header: 'Vacancy',
@@ -82,27 +70,24 @@ export function ModalVacancyTable({
       cell: (item) => <ScorePill score={item.hasAnalysis ? item.matchScore : null} />,
     },
     { header: 'Status', cell: (item) => <StatusTag status={item.status} /> },
-    // /applications' Salary column; a row never applied to has none.
+    // /applications' Salary column; a row not in the pipeline has none.
     {
       header: 'Salary',
       cell: (item) => (
         <div className="font-mono text-small tabular-nums">
-          {applicationsByVacancy.get(item.id)?.salaryInApplication ?? '—'}
+          {item.application?.salaryInApplication ?? '—'}
         </div>
       ),
     },
-    // /applications' CV / CL column; a row never applied to has neither.
+    // /applications' CV / CL column; a row not in the pipeline has neither.
     {
       header: 'CV / CL',
-      cell: (item) => {
-        const application = applicationsByVacancy.get(item.id);
-        return (
-          <ApplyFlagsCell
-            resume={application?.usedTailoredResume}
-            letter={application?.sentCoverLetter}
-          />
-        );
-      },
+      cell: (item) => (
+        <ApplyFlagsCell
+          resume={item.application?.usedTailoredResume}
+          letter={item.application?.sentCoverLetter}
+        />
+      ),
     },
     {
       header: 'Actions',

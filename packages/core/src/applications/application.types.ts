@@ -1,5 +1,6 @@
 import type { Recommendation, VacancyStatus } from '@prisma/client';
 import type { PipelineStatus } from '../domain/status';
+import type { SharedListFilters } from '../domain/vacancy-list';
 import type { TagRef } from '../tags/tag.types';
 import type { VacancyComment, VacancySort } from '../vacancies/vacancy.types';
 
@@ -54,41 +55,18 @@ export interface UpdateApplicationInput {
   comment?: string | null;
 }
 
-export interface ListApplicationsFilters {
+export interface ListApplicationsFilters extends SharedListFilters {
   /** Any of these (`IN`); absent or `[]` = the whole pipeline. */
   status?: PipelineStatus[];
-  /** Any of these (`IN`); `[]` filters nothing. */
-  recommendation?: Recommendation[];
-  /** Any of these tag ids; absent or `[]` filters nothing. */
-  tag?: number[];
-  /** Both ends included; either one leaves out the applications without a score. */
-  minScore?: number;
-  maxScore?: number;
   /** `statusChangedAt` from this instant, included. */
   movedFrom?: Date;
   /** `statusChangedAt` before this instant, excluded: the start of the day after the last one. */
   movedTo?: Date;
-  /** Matches Vacancy.company OR .title, ILIKE '%term%', case-insensitive, OR the id
-   * when the term is `123` or `#123`. The search modal's term. */
-  search?: string;
-  /** Matches Vacancy.company, ILIKE '%term%', case-insensitive. Independent of
-   * `search` — combined with `title` (and `search`, if also given) via AND, not OR. */
-  company?: string;
-  /** Matches Vacancy.title, ILIKE '%term%', case-insensitive. See `company`. */
-  title?: string;
-  /** Every application at this name's company, whatever its spelling (`companyGroupKey`,
-   * ADR-0032). ANDs with the rest. */
-  sameCompanyAs?: string;
   /** Exact, after the same normalization `save` applies — see `applyUrlKey`. */
   applyUrl?: string;
   /** The derived split (ADR-0031): `active` or `timedOut`; absent = both, and the
    * closed statuses too. ANDs with `status`. */
   state?: ApplicationState;
-  /** Default 50, max 500. */
-  limit?: number;
-  /** The paging (ADR-0030): the `id` of the last row the caller has — the previous
-   * page's `nextCursor`. */
-  cursor?: number;
   /** Default `newest`. */
   sort?: ApplicationSort;
 }

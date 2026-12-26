@@ -16,12 +16,8 @@ export const queryKeys = {
   vacancy: (...id: [id?: number]) => ['vacancy', ...id] as const,
   /** A company's vacancies — the company modal's and the vacancy page's. */
   vacancyCompany: (...company: [company?: string]) => ['vacancy-company', ...company] as const,
-  /** A company's applications, for the company modal's marks. */
-  applicationCompany: (...company: [company?: string]) =>
-    ['application-company', ...company] as const,
   vacancySearch: (term: string, statuses: readonly string[]) =>
     ['vacancy-search', term, statuses] as const,
-  applicationSearch: (term: string) => ['application-search', term] as const,
   /** The user's tags, `GET /tags`. */
   tags: () => ['tags'] as const,
   /** `GET /stats` — the dashboard's numbers and /applications' KPI strip. */
@@ -47,13 +43,12 @@ export const staleAfter = {
     queryKeys.applications(),
     queryKeys.vacancy(),
     queryKeys.vacancyCompany(),
-    queryKeys.applicationCompany(),
     queryKeys.stats(),
     queryKeys.dashboard(),
   ],
   /** An application's edit or a comment touches where the application's fields and
    * comments show. */
-  edit: [queryKeys.applications(), queryKeys.vacancy(), queryKeys.applicationCompany()],
+  edit: [queryKeys.applications(), queryKeys.vacancy(), queryKeys.vacancyCompany()],
   /** A tag on or off a vacancy, renamed, toned or deleted, touches where its chips show,
    * and the tags' counts. */
   tagWrite: [
@@ -61,7 +56,6 @@ export const staleAfter = {
     queryKeys.applications(),
     queryKeys.vacancy(),
     queryKeys.vacancyCompany(),
-    queryKeys.applicationCompany(),
     queryKeys.tags(),
   ],
 };

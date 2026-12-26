@@ -87,9 +87,30 @@ describe('Applications (e2e)', () => {
       expect((await readApplication(vacancyId)).status).toBe('REJECTED');
     });
 
-    it('422s for a vacancy already in the pipeline', async () => {
-      const vacancyId = await apply(await seedVacancy());
-      await api.post(`/api/v1/vacancies/${vacancyId}/apply`).send({}).expect(422);
+    it('409s for a vacancy already in the pipeline, and changes nothing', async () => {
+      const vacancyId = await apply(await seedVacancy(), {
+        salaryInApplication: '90 PLN/h',
+        usedTailoredResume: true,
+      });
+
+      const res = await api
+        .post(`/api/v1/vacancies/${vacancyId}/apply`)
+        .send({
+          salaryInApplication: '120 PLN/h',
+          usedTailoredResume: false,
+          sentCoverLetter: true,
+          comment: 'Second try.',
+        })
+        .expect(409);
+
+      expect(res.body.error).toBe('AlreadyAppliedError');
+      const application = await readApplication(vacancyId);
+      expect(application).toMatchObject({
+        salaryInApplication: '90 PLN/h',
+        usedTailoredResume: true,
+        sentCoverLetter: false,
+      });
+      expect(notes(application)).toEqual([ANALYZED]);
     });
 
     it('404s for an unknown vacancy id', async () => {
@@ -206,8 +227,9 @@ describe('Applications (e2e)', () => {
       await api.get(`/api/v1/applications?tag=${tag(21)}`).expect(400);
     });
 
-    it('400s for limit above 500, a status outside the pipeline, or a bad state', async () => {
-      await api.get('/api/v1/applications?limit=1000').expect(400);
+    it('400s for limit above 100, a status outside the pipeline, or a bad state', async () => {
+      await api.get('/api/v1/applications?limit=100').expect(200);
+      await api.get('/api/v1/applications?limit=101').expect(400);
       await api.get('/api/v1/applications?status=DECLINED').expect(400);
       await api.get('/api/v1/applications?state=TIMEOUT').expect(400);
     });

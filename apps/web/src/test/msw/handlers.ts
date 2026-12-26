@@ -22,7 +22,7 @@ export const API_URL = 'http://localhost:3000/api/v1';
 
 /** What the list endpoint derives per row, so the fake does too (`vacanciesResolver`),
  * never a fixture. */
-type DerivedField = 'companyMatchCount' | 'hasAnalysis' | 'hasText';
+type DerivedField = 'companyMatchCount' | 'hasAnalysis' | 'hasText' | 'application';
 
 /**
  * One row of the fake's single table, like the real `Vacancy`: what /vacancies lists
@@ -147,6 +147,22 @@ function companyMatchCount(rows: FakeVacancy[], row: FakeVacancy) {
   ).length;
 }
 
+/** Core's `application`: what applying wrote, only for a pipeline row. */
+function applicationOf(row: FakeVacancy): VacancyListItem['application'] {
+  if (!isPipelineStatus(row.status)) return null;
+  const { salaryInApplication, usedTailoredResume, sentCoverLetter } = row;
+  return { salaryInApplication, usedTailoredResume, sentCoverLetter, timedOut: isTimedOut(row) };
+}
+
+/** Both lists' page size: 50 without a `limit`, null for one over 100 — a 400, as the API's. */
+function pageLimit(query: URLSearchParams): number | null {
+  const limit = Number(query.get('limit') ?? 50);
+  return limit > 100 ? null : limit;
+}
+
+const tooBigLimit = () =>
+  HttpResponse.json({ message: ['limit must not be greater than 100'] }, { status: 400 });
+
 /** A row as GET /vacancies/:id — the journal starts at NEW on `createdAt`, as
  * `firstStatus` writes it, then NOT_REVIEWED as `save` does. */
 function asDetail(row: FakeVacancy): VacancyDetail {
@@ -226,7 +242,8 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
       ? sorted.slice(sorted.findIndex((row) => row.id === Number(cursor)) + 1)
       : sorted;
     const matching = after.filter(matches);
-    const limit = Number(query.get('limit') ?? 100);
+    const limit = pageLimit(query);
+    if (limit === null) return tooBigLimit();
     // `companyMatchCount` is derived by the real endpoint (ADR-0025), counted
     // over every vacancy, not just the page — so the fake derives it too, and
     // the UI's button is exercised against the semantics the API actually has.
@@ -240,6 +257,7 @@ export function vacanciesResolver(rows: FakeVacancy[]) {
       hasAnalysis: row.recommendation !== null,
       // `fullText` undefined = the test does not care, as in `asDetail`.
       hasText: row.fullText !== null,
+      application: applicationOf(row),
     }));
     return HttpResponse.json({
       items: page,
@@ -380,7 +398,7 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       if (isPipelineStatus(row.status)) {
         return HttpResponse.json(
           { message: `Vacancy ${row.id} is already ${row.status}` },
-          { status: 422 },
+          { status: 409 },
         );
       }
       moveTo(row, 'APPLIED');
@@ -410,7 +428,8 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       // The pipeline rows, filtered, sorted and cursor-paged like the real endpoint, so a
       // page that filtered client-side, or ignored `nextCursor`, would fail rather than pass.
       const query = new URL(request.url).searchParams;
-      const limit = Number(query.get('limit') ?? 50);
+      const limit = pageLimit(query);
+      if (limit === null) return tooBigLimit();
       const cursor = query.get('cursor');
       const filtered = filterMatcher(query, {
         at: 'statusChangedAt',
@@ -419,10 +438,8 @@ export function buildHandlers(rows: FakeVacancy[], tags: TagRef[] = []) {
       });
       const state = query.get('state');
       const search = query.get('search')?.toLowerCase();
-      const sameCompanyAs = query.get('sameCompanyAs');
       const matches = (row: FakeVacancy) =>
         isPipelineStatus(row.status) &&
-        (!sameCompanyAs || sameCompany(row.company, sameCompanyAs)) &&
         filtered(row) &&
         (!state ||
           (state === 'timedOut'

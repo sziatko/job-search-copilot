@@ -1505,11 +1505,11 @@ describe('VacanciesPage / useVacancies', () => {
           // The API's own body shape for a refusal (apps/api's DomainExceptionFilter).
           HttpResponse.json(
             {
-              statusCode: 422,
+              statusCode: 409,
               error: 'AlreadyAppliedError',
               message: 'Already recorded.',
             },
-            { status: 422 },
+            { status: 409 },
           ),
         ),
       );
@@ -1520,7 +1520,7 @@ describe('VacanciesPage / useVacancies', () => {
       await user.click(rowOf('Acme').getByRole('button', { name: 'Apply' }));
       await user.click(screen.getByRole('button', { name: 'OK' }));
 
-      // The row's own line, carrying the server's message rather than `HTTP 422`…
+      // The row's own line, carrying the server's message rather than `HTTP 409`…
       await screen.findByText('Already recorded.');
       // …and the row is back where it was, not optimistically applied.
       expect(rowOf('Acme').getByText('Not reviewed')).toBeInTheDocument();
@@ -1774,26 +1774,6 @@ describe('VacanciesPage / useVacancies', () => {
       expect(await row.findByText('Saved for later')).toBeInTheDocument();
     });
 
-    it('shows the statuses when the applications request fails', async () => {
-      // First in the list, so the refusal shadows the fake's own /applications.
-      mswServer.use(
-        http.get('http://localhost:3000/api/v1/applications', () =>
-          HttpResponse.json(null, { status: 500 }),
-        ),
-        ...buildHandlers(companyFixtures()),
-      );
-      renderVacancies();
-      await screen.findByText('Backend Engineer');
-
-      const user = userEvent.setup();
-      await user.click(screen.getAllByRole('button', { name: /other vacancy at Acme/i })[0]);
-
-      const modal = within(await screen.findByRole('dialog'));
-      // That query only feeds the ⏳ mark; the status comes with the vacancy.
-      expect(await modal.findAllByText('Not reviewed')).toHaveLength(2);
-      expect(modal.queryByText(/load your applications/i)).not.toBeInTheDocument();
-    });
-
     it('reports the server’s count when the page under it is short', async () => {
       // `limit=100` against 101 matching rows is the smallest case of what a big
       // employer's modal gets back: one page, under a count that says otherwise.
@@ -1927,6 +1907,11 @@ describe('VacanciesPage / useVacancies', () => {
     });
 
     it('shows the salary, the tailored CV and the cover letter of each application', async () => {
+      const paths: string[] = [];
+      const onRequestStart = ({ request }: { request: Request }) => {
+        paths.push(new URL(request.url).pathname);
+      };
+      mswServer.events.on('request:start', onRequestStart);
       mswServer.use(
         ...buildHandlers([
           vacancy({ id: 1, company: 'Acme', title: 'Backend Engineer' }),
@@ -1935,6 +1920,7 @@ describe('VacanciesPage / useVacancies', () => {
             company: 'Acme',
             title: 'Data Engineer',
             status: 'APPLIED',
+            statusChangedAt: daysAgo(45),
             usedTailoredResume: true,
             salaryInApplication: '120 PLN/h',
           }),
@@ -1957,13 +1943,16 @@ describe('VacanciesPage / useVacancies', () => {
       // Date, Vacancy, Score, Status, Salary, CV / CL, Actions.
       const cells = (title: string) =>
         (modal.getByText(title).closest('tr') as HTMLTableRowElement).cells;
-      // The ✓ waits for the applications query, which lands after the rows.
-      await waitFor(() => expect(cells('Data Engineer')[5]).toHaveTextContent('✓ / —'));
+      await modal.findByText('Data Engineer');
+      expect(cells('Data Engineer')[5]).toHaveTextContent('✓ / —');
       expect(cells('Data Engineer')[4]).toHaveTextContent('120 PLN/h');
+      expect(cells('Data Engineer')[0]).toHaveTextContent('45 days since last update');
       expect(cells('Frontend Lead')[4]).toHaveTextContent('—'); // applied, no salary given
       expect(cells('Frontend Lead')[5]).toHaveTextContent('— / ✓');
       expect(cells('Backend Engineer')[4]).toHaveTextContent('—'); // never applied to
       expect(cells('Backend Engineer')[5]).toHaveTextContent('— / —');
+      expect(paths.filter((path) => path.endsWith('/applications'))).toEqual([]);
+      mswServer.events.removeListener('request:start', onRequestStart);
     });
 
     it('opens Details in a new tab, where the table opens it in place', async () => {

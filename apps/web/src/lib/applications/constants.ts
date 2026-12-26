@@ -39,6 +39,6 @@ const MS_PER_DAY = 86_400_000;
 /** Days since the application last moved: from applying while APPLIED, from the
  * interview after INTERVIEW — the ⏳ tip's number. Whether a row *is* timed out is the
  * server's answer (`timedOut`, ADR-0031), not this. */
-export function daysSinceLastMove(item: ApplicationListItem): number {
+export function daysSinceLastMove(item: Pick<ApplicationListItem, 'statusChangedAt'>): number {
   return Math.floor((Date.now() - new Date(item.statusChangedAt).getTime()) / MS_PER_DAY);
 }

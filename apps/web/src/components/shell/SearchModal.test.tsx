@@ -157,17 +157,19 @@ describe('SearchModal', () => {
   });
 
   it("shows its results in the company modal's rows, and leaves the page's table alone", async () => {
+    const requests = recordRequests();
     renderWithRows('/vacancies', [
       fakeVacancy({ id: 1, company: 'Acme', title: 'Backend Engineer' }),
       fakeVacancy({ id: 2, company: 'Beta Corp', title: 'Frontend Lead' }),
-      // Off the page's filter, and quiet for 45 days: the ⏳ and the CV come from the
-      // applications join.
+      // Off the page's filter, and quiet for 45 days: the ⏳, the salary and the CV come
+      // with the row.
       fakeVacancy({
         id: 3,
         company: 'Acme',
         title: 'Data Engineer',
         status: 'INTERVIEW',
         statusChangedAt: new Date(Date.now() - 45 * DAY).toISOString(),
+        salaryInApplication: '120 PLN/h',
         usedTailoredResume: true,
         sentCoverLetter: true,
         tags: [{ id: 1, name: 'Remote', tone: 'GREEN' }],
@@ -196,10 +198,12 @@ describe('SearchModal', () => {
       within(await row('Data Engineer').findByText('⏳')).getByText('45 days since last update'),
     ).toBeInTheDocument();
     // Date, Vacancy, Score, Status, Salary, CV / CL, Actions.
-    const flags = (title: string) =>
-      (modal.getByText(title).closest('tr') as HTMLTableRowElement).cells[5];
-    expect(flags('Data Engineer')).toHaveTextContent('✓ / ✓');
-    expect(flags('Backend Engineer')).toHaveTextContent('— / —');
+    const cells = (title: string) =>
+      (modal.getByText(title).closest('tr') as HTMLTableRowElement).cells;
+    expect(cells('Data Engineer')[4]).toHaveTextContent('120 PLN/h');
+    expect(cells('Data Engineer')[5]).toHaveTextContent('✓ / ✓');
+    expect(cells('Backend Engineer')[5]).toHaveTextContent('— / —');
+    expect(requests.filter((url) => url.pathname.endsWith('/applications'))).toEqual([]);
 
     // The page's table still lists its own NOT_REVIEWED rows, Beta Corp included.
     const page = within(screen.getByRole('region', { name: 'Vacancies' }));

@@ -11,8 +11,6 @@ import {
   VacancyStatusEnum,
 } from './vacancies.schemas';
 
-const VACANCY_LIST_MAX = 100;
-
 /** The rule the server applies when it writes a first analysis — said in the tools that
  * write one (Claude Desktop drops SERVER_INSTRUCTIONS); a batch form refers to its single. */
 const ANALYSIS_RULE =
@@ -188,7 +186,9 @@ export function registerVacancyTools(
         'with posting text, false: only those without; company, title — ILIKE %term%, ' +
         'case-insensitive; applyUrl — the vacancy with that posting link, raw is fine ' +
         `(normalized as saved). Each item carries hasAnalysis, hasText and ${TAGS_NOTE}; ` +
-        'matchScore and recommendation are null until analysed. Does not include fullText ' +
+        'matchScore and recommendation are null until analysed; application — what ' +
+        'applying wrote: salaryInApplication, usedTailoredResume, sentCoverLetter and ' +
+        'timedOut — is null for a vacancy not in the pipeline. Does not include fullText ' +
         `— use get_vacancy / get_vacancies_batch for that. ${PAGING_NOTE}`,
       inputSchema: {
         recommendation: RecommendationEnum.optional(),
@@ -197,7 +197,7 @@ export function registerVacancyTools(
         company: z.string().max(MAX_LENGTH.name).optional(),
         title: z.string().max(MAX_LENGTH.name).optional(),
         applyUrl: z.string().max(MAX_LENGTH.url).optional(),
-        ...pagination(VACANCY_LIST_MAX),
+        ...pagination,
       },
     },
     // One url and one recommendation here; core takes lists. `""` stays a one-item list,

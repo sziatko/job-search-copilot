@@ -373,7 +373,8 @@ describe('Vacancies (e2e)', () => {
     });
 
     it('rejects limit above 100 with 400', async () => {
-      await api.get('/api/v1/vacancies?limit=200').expect(400);
+      await api.get('/api/v1/vacancies?limit=100').expect(200);
+      await api.get('/api/v1/vacancies?limit=101').expect(400);
     });
 
     describe('?applyUrl=', () => {

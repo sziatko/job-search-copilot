@@ -11,6 +11,7 @@ const row: VacancyListItem = {
   companyMatchCount: 1,
   hasAnalysis: true,
   hasText: true,
+  application: null,
 };
 
 describe('useVacancyRows', () => {
