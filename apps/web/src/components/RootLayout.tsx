@@ -32,20 +32,30 @@ export function RootLayout() {
     columnRef.current?.removeAttribute('data-compact');
   }, [pathname]);
 
-  // The header goes compact once anything scrolls — the window or a table's own
+  // The header goes compact when something scrolls — the window or a table's own
   // scroll box. Scroll does not bubble, but a capture listener on the document
   // sees every element's. On past 24px, off only back at 0: the header's own
   // shrink moves the scroll, and one threshold would make it jitter.
+  // The compact shell gives the box more height. If that leaves nothing to scroll,
+  // the browser moves the box to 0, the shell grows back, and the end is never
+  // reached. So the shell measures what is left and stays full-size if it is too
+  // little. The limit is 24, not 0: the top bar shrinks with a transition, so it
+  // gives the box up to 16px more after the measurement.
   useEffect(() => {
+    const threshold = 24;
     const onScroll = (event: Event) => {
       const column = columnRef.current;
       if (!column) return;
-      const top =
-        event.target instanceof Element
-          ? event.target.scrollTop
-          : (document.scrollingElement?.scrollTop ?? 0);
-      if (top > 24) column.setAttribute('data-compact', '');
-      else if (top <= 0) column.removeAttribute('data-compact');
+      const box = event.target instanceof Element ? event.target : document.documentElement;
+      const top = box.scrollTop;
+      if (top <= 0) column.removeAttribute('data-compact');
+      if (top <= threshold || column.hasAttribute('data-compact')) return;
+      column.setAttribute('data-compact', '');
+      // Reading the sizes makes the browser lay out the compact shell now, before a paint.
+      if (box.scrollHeight - box.clientHeight > threshold) return;
+      column.removeAttribute('data-compact');
+      // The browser has already cut the position to the smaller range.
+      box.scrollTop = top;
     };
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     return () => document.removeEventListener('scroll', onScroll, { capture: true });

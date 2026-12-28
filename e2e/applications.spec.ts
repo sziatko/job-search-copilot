@@ -284,6 +284,48 @@ test('the Edit dialog records a sent cover letter', async ({ page, db }) => {
   await expect(row.getByText('— / ✓')).toBeVisible();
 });
 
+/** /applications?status=TIMEOUT in a window that hides exactly `hidden` px of the table. */
+async function openWithHidden(page: Page, hidden: number) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/applications?status=TIMEOUT');
+  await expect(page.getByText(showing(timedOut))).toBeVisible();
+  const box = page.getByRole('region', { name: 'Applications' });
+  const spare = () => box.evaluate((el) => el.scrollHeight - el.clientHeight);
+  await page.setViewportSize({ width: 1440, height: 900 + (await spare()) - hidden });
+  await expect.poll(spare).toBe(hidden);
+  return { box, spare, top: () => box.evaluate((el) => el.scrollTop) };
+}
+
+test('a table just taller than its box scrolls to its end under full-size tiles', async ({
+  page,
+}) => {
+  // Less than the compact tiles and top bar would give the box: compact, nothing would scroll.
+  const { box, top } = await openWithHidden(page, 100);
+  const pressed = tile(page, 'Timeout', timedOut);
+  const { height } = await boxOf(pressed);
+
+  await box.hover();
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 40);
+  await expect.poll(top).toBe(100);
+  expect((await boxOf(pressed)).height).toBe(height);
+});
+
+test('a longer table shrinks the tiles, and the top brings them back', async ({ page }) => {
+  const { box, spare, top } = await openWithHidden(page, 300);
+  const pressed = tile(page, 'Timeout', timedOut);
+  const { height } = await boxOf(pressed);
+
+  await box.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await boxOf(pressed)).height).toBeLessThan(height);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await spare()) - (await top())).toBe(0);
+  expect(await top()).toBeGreaterThan(0);
+
+  await page.mouse.wheel(0, -600);
+  await expect.poll(async () => (await boxOf(pressed)).height).toBe(height);
+});
+
 test("the merged comment's Show more / Show less", async ({ page, db }) => {
   // An interview row: the analysis, the applying note and two rounds — past two lines.
   const { id } = await db.vacancy.findFirstOrThrow({

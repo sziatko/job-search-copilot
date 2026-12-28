@@ -134,6 +134,8 @@ describe('router', () => {
     // listens in the capture phase.
     const box = document.createElement('div');
     document.body.append(box);
+    // Enough left to scroll under the compact header too.
+    Object.defineProperty(box, 'scrollHeight', { value: 1000 });
     const scrollTo = (top: number) => {
       Object.defineProperty(box, 'scrollTop', { value: top, configurable: true });
       fireEvent.scroll(box);
@@ -147,6 +149,47 @@ describe('router', () => {
     expect(compact()).toBeNull();
     box.remove();
   });
+
+  it.each([
+    // The box holds 1000px; `height` is how tall it is under the compact header.
+    { left: 'nothing', height: 1088, compacted: false, endTop: 60 },
+    { left: '24px', height: 976, compacted: false, endTop: 60 },
+    { left: '25px', height: 975, compacted: true, endTop: 25 },
+  ])(
+    'with $left left to scroll under the compact header, compacts: $compacted',
+    async ({ height, compacted, endTop }) => {
+      mswServer.use(...buildHandlers([]));
+      const { container } = renderAt('/vacancies');
+      await screen.findByRole('heading', { level: 1, name: 'Analyzed vacancies' });
+      const box = document.createElement('div');
+      document.body.append(box);
+      // As a browser lays it out: the compact header makes the box taller, and a position
+      // past the new end is cut when the layout is read.
+      let top = 60;
+      Object.defineProperties(box, {
+        scrollTop: {
+          get: () => top,
+          set: (value: number) => {
+            top = value;
+          },
+        },
+        scrollHeight: { value: 1000 },
+        clientHeight: {
+          get: () => {
+            const current = document.querySelector('[data-compact]') ? height : 900;
+            top = Math.min(top, Math.max(0, 1000 - current));
+            return current;
+          },
+        },
+      });
+
+      fireEvent.scroll(box);
+
+      expect(container.querySelector('[data-compact]') !== null).toBe(compacted);
+      expect(box.scrollTop).toBe(endTop);
+      box.remove();
+    },
+  );
 
   it.each([
     { path: '/', heading: 'Dashboard', text: '0% response rate' },
