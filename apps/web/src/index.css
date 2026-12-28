@@ -189,10 +189,11 @@
     }
   }
 }
-/* RootLayout sets `data-compact` once anything on the page scrolls. Declared after
+/* RootLayout sets `data-compact` when something on the page scrolls and there is still
+   something to scroll in the compact look. Declared after
    `narrow`, so a compact rule wins where both set one property. */
 @custom-variant compact ([data-compact] &);
-/* /applications' KPI strip (`KpiRow`): one row of chips once the page scrolls, and
+/* /applications' KPI strip (`KpiRow`): one row of chips while the shell is compact, and
    always on a narrow screen. A list page's `View` (`data-view=fill`) scopes it, so
    the dashboard's tiles keep their grid — except a row with `variant="chips"`
    (`data-chips`), which has the look anywhere. */

@@ -1101,7 +1101,11 @@ describe('VacanciesPage / useVacancies', () => {
 
     // jsdom lays nothing out: set the offset the virtualizer reads, then tell it.
     const scroller = screen.getByRole('region', { name: 'Vacancies' });
-    Object.defineProperty(scroller, 'scrollTop', { configurable: true, value: 10_000_000 });
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 10_000_000,
+    });
     fireEvent.scroll(scroller);
     await screen.findByText('Showing 130 of 130');
 

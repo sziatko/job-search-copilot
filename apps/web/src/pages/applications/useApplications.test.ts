@@ -684,7 +684,11 @@ describe('ApplicationsPage / useApplications', () => {
 
     // jsdom lays nothing out: set the offset the virtualizer reads, then tell it.
     const scroller = screen.getByRole('region', { name: 'Applications' });
-    Object.defineProperty(scroller, 'scrollTop', { configurable: true, value: 10_000_000 });
+    Object.defineProperty(scroller, 'scrollTop', {
+      configurable: true,
+      writable: true,
+      value: 10_000_000,
+    });
     fireEvent.scroll(scroller);
 
     expect(await screen.findByText('Showing 130 of 130')).toBeInTheDocument();

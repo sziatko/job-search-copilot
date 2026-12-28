@@ -134,6 +134,8 @@ describe('router', () => {
     // listens in the capture phase.
     const box = document.createElement('div');
     document.body.append(box);
+    // Enough left to scroll under the compact header too.
+    Object.defineProperty(box, 'scrollHeight', { value: 1000 });
     const scrollTo = (top: number) => {
       Object.defineProperty(box, 'scrollTop', { value: top, configurable: true });
       fireEvent.scroll(box);
@@ -145,6 +147,39 @@ describe('router', () => {
     expect(compact()).not.toBeNull();
     scrollTo(0);
     expect(compact()).toBeNull();
+    box.remove();
+  });
+
+  it('keeps the header full-size when the compact one would leave nothing to scroll', async () => {
+    mswServer.use(...buildHandlers([]));
+    const { container } = renderAt('/vacancies');
+    await screen.findByRole('heading', { level: 1, name: 'Analyzed vacancies' });
+    const box = document.createElement('div');
+    document.body.append(box);
+    // As a browser lays it out: the compact header makes the box taller, and a position
+    // past the new end is cut when the layout is read.
+    let top = 60;
+    Object.defineProperties(box, {
+      scrollTop: {
+        get: () => top,
+        set: (value: number) => {
+          top = value;
+        },
+      },
+      scrollHeight: { value: 1000 },
+      clientHeight: {
+        get: () => {
+          const height = document.querySelector('[data-compact]') ? 1088 : 900;
+          top = Math.min(top, Math.max(0, 1000 - height));
+          return height;
+        },
+      },
+    });
+
+    fireEvent.scroll(box);
+
+    expect(container.querySelector('[data-compact]')).toBeNull();
+    expect(box.scrollTop).toBe(60);
     box.remove();
   });
 
