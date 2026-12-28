@@ -65,7 +65,7 @@ export function DashboardPage() {
         <KpiTile
           {...TILES.interviews}
           value={stats.interview}
-          tone="good"
+          tone="interview"
           note={`${stats.actionNeeded} need your reply`}
         />
       </KpiRow>

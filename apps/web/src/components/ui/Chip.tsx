@@ -32,7 +32,7 @@ export function Chip({
           aria-label={removeLabel}
           aria-disabled={removeDisabled}
           onClick={removeDisabled ? undefined : onRemove}
-          className="flex-none cursor-pointer hover:text-ink aria-disabled:opacity-50 [&_svg]:size-3"
+          className="flex-none cursor-pointer hover:opacity-70 aria-disabled:opacity-50 [&_svg]:size-3"
         >
           <IconCross />
         </button>

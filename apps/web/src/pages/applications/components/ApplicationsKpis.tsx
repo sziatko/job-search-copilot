@@ -13,7 +13,7 @@ import {
 import { STATUS_TAGS } from '@/lib/vacancies/constants';
 
 // Which tiles get a coloured value, in their status's tone.
-const TONED: ApplicationStatus[] = ['OFFER', 'INTERVIEW', 'REJECTED'];
+const TONED: ApplicationStatus[] = ['OFFER', 'INTERVIEW', 'ACTION_NEEDED', 'APPLIED', 'REJECTED'];
 
 // Always show these two; then any other status with a non-zero count, so an
 // empty pipeline doesn't render a row of zeros.

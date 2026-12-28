@@ -1,4 +1,5 @@
-/** A tone is a hue with a meaning: good news, a caution, bad news, the accent, or none.
+/** A tone is a hue with a meaning: good news, a caution, bad news, the accent, none, or a
+ * stage of a vacancy (`saved`, `interview`, `offer`, and `closed`: an outline, no fill).
  * Each recipe below is one way to paint it from the colour steps in index.css. */
 
 /** A tinted label — border, fill and small text: `Tag`, `Pill`. */
@@ -8,6 +9,10 @@ export const TONE = {
   bad: 'border-transparent bg-bad-soft text-bad-ink',
   neutral: 'border-transparent bg-grey-soft text-grey-ink',
   accent: 'border-transparent bg-accent-soft text-accent-ink',
+  saved: 'border-transparent bg-blue-soft text-blue-ink',
+  interview: 'border-transparent bg-violet-soft text-violet-ink',
+  offer: 'border-transparent bg-pink-soft text-pink-ink',
+  closed: 'border-border-strong bg-transparent text-ink-muted',
 } as const;
 
 export type Tone = keyof typeof TONE;
@@ -19,6 +24,10 @@ export const TONE_FILL = {
   bad: 'bg-bad-soft text-bad-ink',
   neutral: 'bg-grey-soft text-grey-ink',
   accent: 'bg-accent-soft text-accent-ink',
+  saved: 'bg-blue-soft text-blue-ink',
+  interview: 'bg-violet-soft text-violet-ink',
+  offer: 'bg-pink-soft text-pink-ink',
+  closed: 'bg-surface-alt text-ink-muted',
 } as const satisfies Record<Tone, string>;
 
 /** A number or a word in the hue (a KPI's value, large or as a strip's chip). */
@@ -28,15 +37,10 @@ export const TONE_TEXT = {
   bad: 'text-bad-ink',
   neutral: 'text-ink',
   accent: 'text-accent',
-} as const satisfies Record<Tone, string>;
-
-/** A dot or a bar. */
-export const TONE_DOT = {
-  good: 'bg-good',
-  warn: 'bg-warn',
-  bad: 'bg-bad',
-  neutral: 'bg-border-strong',
-  accent: 'bg-accent',
+  saved: 'text-blue-ink',
+  interview: 'text-violet-ink',
+  offer: 'text-pink-ink',
+  closed: 'text-ink',
 } as const satisfies Record<Tone, string>;
 
 /** A tinted label in a colour with no meaning of its own, for a label the user owns: `Chip`.
