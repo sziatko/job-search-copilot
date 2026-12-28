@@ -1,9 +1,6 @@
 import { Meta } from '@/components/ui/Meta';
 import { Skeleton } from '@/components/ui/Skeleton';
 
-/** Each stage's colour, by row (`--color-funnel-1…5` in index.css). */
-const BAR = ['bg-funnel-1', 'bg-funnel-2', 'bg-funnel-3', 'bg-funnel-4', 'bg-funnel-5'];
-
 /** The five stages' names, in the funnel's order. */
 export const FUNNEL_LABELS = {
   logged: 'Logged',
@@ -15,9 +12,9 @@ export const FUNNEL_LABELS = {
 
 const LIST = 'flex flex-col gap-3 px-4 pt-2 pb-4';
 const ROW = 'flex flex-wrap items-baseline gap-2';
-const LABEL = 'whitespace-nowrap text-small font-bold text-ink-soft';
+const LABEL = 'whitespace-nowrap text-small font-semibold text-ink-soft';
 const BAR_BOX = 'order-1 h-7 basis-full';
-const VALUE = 'font-mono text-body font-semibold';
+const VALUE = 'tabular-nums text-body font-semibold';
 
 export interface FunnelStep {
   label: string;
@@ -33,7 +30,7 @@ function conversionLabel(step: FunnelStep, previous: FunnelStep | undefined): st
 
 /**
  * Five stages, each bar scaled against the first and each label against the one
- * above it. Each stage has its own colour (`BAR`).
+ * above it.
  * Name · value · conversion, then the bar at the card's full width: on one line the
  * card (~330px at 1100 wide) left the bar nothing. When even the text line is too
  * wide, the conversion wraps under the name — never out of the card.
@@ -52,7 +49,7 @@ export function Funnel({ steps }: { steps: FunnelStep[] }) {
             <div className={LABEL}>{step.label}</div>
             <div className={`${BAR_BOX} overflow-hidden rounded-sm bg-surface-sunken`}>
               <div
-                className={`h-full min-w-[3%] rounded-sm ${BAR[i % BAR.length]}`}
+                className={`h-full min-w-[3%] rounded-sm ${i === steps.length - 1 ? 'bg-funnel-last' : 'bg-funnel'}`}
                 style={{ width: `${width}%` }}
               />
             </div>

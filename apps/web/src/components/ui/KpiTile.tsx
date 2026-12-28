@@ -21,8 +21,8 @@ export function KpiRow({
 const BOX =
   'rounded-lg border px-4 py-4 text-left shadow-card strip:flex strip:flex-none strip:items-baseline strip:gap-2 strip:rounded-full strip:px-3 strip:py-1';
 
-const LABEL = 'text-overline uppercase text-ink-muted';
-const VALUE = 'mt-2 font-mono text-display font-semibold strip:mt-0 strip:text-title';
+const LABEL = 'text-overline text-ink-muted';
+const VALUE = 'mt-2 text-display strip:mt-0 strip:text-title strip:tracking-normal';
 const NOTE = 'mt-1 text-caption text-ink-faint';
 
 /**
@@ -46,7 +46,7 @@ export function KpiTile({
   selected?: boolean;
   onClick?: () => void;
 }) {
-  const box = `${BOX} ${selected ? 'border-accent-soft-border bg-accent-soft' : 'border-border bg-surface'}`;
+  const box = `${BOX} ${selected ? 'border-transparent bg-accent-soft' : 'border-border bg-surface'}`;
 
   const body = (
     <>

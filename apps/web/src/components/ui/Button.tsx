@@ -1,9 +1,9 @@
 import type { ComponentProps, ReactNode } from 'react';
 
-const TEXT = 'rounded-md border px-4 py-2 text-body';
+const TEXT = 'rounded-full border px-4 py-2 text-body';
 // One rule in two places: IconTextButton's PHONE_ICON_LOOK copies this and `icon`'s hover.
 const ICON =
-  'relative inline-flex size-7.5 items-center justify-center rounded-md border border-border-strong bg-surface text-ink-muted disabled:opacity-50 [&_svg]:size-3.5';
+  'relative inline-flex size-7.5 items-center justify-center rounded-full text-ink-muted disabled:opacity-50 [&_svg]:size-3.5';
 
 /**
  * The looks a button comes in. `text-bg` on a filled one is an inversion: --color-accent
@@ -12,22 +12,22 @@ const ICON =
  * `aria-label` where the bubble is not the name), which it is the positioning box for.
  */
 const VARIANTS = {
-  secondary: `${TEXT} border-border-strong bg-surface text-ink hover:bg-surface-alt`,
+  secondary: `${TEXT} border-button-border bg-button text-ink hover:bg-button-border`,
   primary: `${TEXT} border-transparent bg-accent text-bg hover:bg-accent-ink`,
   danger: `${TEXT} border-transparent bg-bad text-bg hover:bg-bad-ink`,
   /** Text only, for a toggle inside other text ("Show more"). */
   ghost: 'pt-1 text-small text-accent',
-  icon: `${ICON} hover:border-accent-soft-border hover:bg-accent-soft hover:text-accent-ink`,
+  icon: `${ICON} hover:bg-accent-soft hover:text-accent-ink`,
   /** Keeps the red on hover: turning accent would read as harmless on the one
    * control in a row that is not. */
-  iconDanger: `${ICON} hover:border-bad-soft-border hover:bg-bad-soft hover:text-bad-ink`,
+  iconDanger: `${ICON} hover:bg-bad-soft hover:text-bad-ink`,
 } as const;
 
 export type ButtonVariant = keyof typeof VARIANTS;
 
 /** The classes of a button's look, for a link that has to look like one. */
 export function buttonClass(variant: ButtonVariant = 'secondary', className = '') {
-  return `cursor-pointer font-bold ${VARIANTS[variant]} ${className}`;
+  return `cursor-pointer font-semibold ${VARIANTS[variant]} ${className}`;
 }
 
 /** A `<button>`, `type="button"` unless told otherwise — a bare one inside a form
@@ -44,7 +44,7 @@ export function Button({
 // One rule in two places: this is ICON and `icon`'s hover, behind `narrow:`. Tailwind finds
 // only class names written out in full, so it cannot be built from them.
 const PHONE_ICON_LOOK =
-  'narrow:size-7.5 narrow:justify-center narrow:p-0 narrow:text-ink-muted narrow:hover:border-accent-soft-border narrow:hover:bg-accent-soft narrow:hover:text-accent-ink';
+  'narrow:size-7.5 narrow:justify-center narrow:p-0 narrow:border-transparent narrow:bg-transparent narrow:text-ink-muted narrow:hover:bg-accent-soft narrow:hover:text-accent-ink';
 
 /**
  * A button that is the `secondary` look with an icon before its word on a desktop, and the

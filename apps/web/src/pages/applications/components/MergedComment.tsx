@@ -36,9 +36,7 @@ export function MergedComment({ comments }: { comments: ApplicationComment[] }) 
           <span key={comment.id}>
             {i > 0 && (expanded ? <hr className="my-1 border-t border-border" /> : ' — ')}
             <span className={SOURCE_CLASS[comment.source]} data-source={comment.source}>
-              <time className="font-mono tabular-nums text-ink-faint">
-                {shortDate(comment.createdAt)}:{' '}
-              </time>
+              <time className="tabular-nums text-ink-faint">{shortDate(comment.createdAt)}: </time>
               {comment.source === COMMENT_SOURCE.ANALYZER ? (
                 <AnalysisComment text={comment.body} />
               ) : (

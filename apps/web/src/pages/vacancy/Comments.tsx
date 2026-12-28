@@ -34,7 +34,7 @@ export function Comments({ comments }: { comments: VacancyComment[] }) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-small font-bold text-ink">{source.label}</span>
+                <span className="text-small font-semibold text-ink">{source.label}</span>
                 <Meta as="time" dateTime={comment.createdAt} className="flex-none">
                   {dateTime(comment.createdAt)}
                 </Meta>

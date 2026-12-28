@@ -3,11 +3,11 @@
 
 /** A tinted label — border, fill and small text: `Tag`, `Pill`. */
 export const TONE = {
-  good: 'border-good-soft-border bg-good-soft text-good-ink',
-  warn: 'border-warn-soft-border bg-warn-soft text-warn-ink',
-  bad: 'border-bad-soft-border bg-bad-soft text-bad-ink',
-  neutral: 'border-grey-soft-border bg-grey-soft text-grey-ink',
-  accent: 'border-accent-soft-border bg-accent-soft text-accent-ink',
+  good: 'border-transparent bg-good-soft text-good-ink',
+  warn: 'border-transparent bg-warn-soft text-warn-ink',
+  bad: 'border-transparent bg-bad-soft text-bad-ink',
+  neutral: 'border-transparent bg-grey-soft text-grey-ink',
+  accent: 'border-transparent bg-accent-soft text-accent-ink',
 } as const;
 
 export type Tone = keyof typeof TONE;
@@ -24,10 +24,10 @@ export const TONE_FILL = {
 /** A number or a word in the hue (a KPI's value, large or as a strip's chip). */
 export const TONE_TEXT = {
   good: 'text-good-ink',
-  warn: 'text-warn-ink',
+  warn: 'text-warn',
   bad: 'text-bad-ink',
   neutral: 'text-ink',
-  accent: 'text-accent-ink',
+  accent: 'text-accent',
 } as const satisfies Record<Tone, string>;
 
 /** A dot or a bar. */
@@ -42,16 +42,16 @@ export const TONE_DOT = {
 /** A tinted label in a colour with no meaning of its own, for a label the user owns: `Chip`.
  * A status takes a `Tone`, so it cannot take one of these. */
 export const CHIP_COLOR = {
-  grey: 'border-grey-soft-border bg-grey-soft text-grey-ink',
-  green: 'border-green-soft-border bg-green-soft text-green-ink',
-  amber: 'border-amber-soft-border bg-amber-soft text-amber-ink',
-  red: 'border-red-soft-border bg-red-soft text-red-ink',
-  blue: 'border-blue-soft-border bg-blue-soft text-blue-ink',
-  teal: 'border-teal-soft-border bg-teal-soft text-teal-ink',
-  violet: 'border-violet-soft-border bg-violet-soft text-violet-ink',
-  pink: 'border-pink-soft-border bg-pink-soft text-pink-ink',
-  orange: 'border-orange-soft-border bg-orange-soft text-orange-ink',
-  lime: 'border-lime-soft-border bg-lime-soft text-lime-ink',
+  grey: 'border-transparent bg-grey-soft text-grey-ink',
+  green: 'border-transparent bg-green-soft text-green-ink',
+  amber: 'border-transparent bg-amber-soft text-amber-ink',
+  red: 'border-transparent bg-red-soft text-red-ink',
+  blue: 'border-transparent bg-blue-soft text-blue-ink',
+  teal: 'border-transparent bg-teal-soft text-teal-ink',
+  violet: 'border-transparent bg-violet-soft text-violet-ink',
+  pink: 'border-transparent bg-pink-soft text-pink-ink',
+  orange: 'border-transparent bg-orange-soft text-orange-ink',
+  lime: 'border-transparent bg-lime-soft text-lime-ink',
 } as const;
 
 export type ChipColor = keyof typeof CHIP_COLOR;

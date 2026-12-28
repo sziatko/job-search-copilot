@@ -8,10 +8,5 @@ export function Meta({
   className = '',
   ...props
 }: HTMLAttributes<HTMLElement> & { as?: 'span' | 'div' | 'time'; dateTime?: string }) {
-  return (
-    <Element
-      className={`font-mono text-caption tabular-nums text-ink-faint ${className}`}
-      {...props}
-    />
-  );
+  return <Element className={`text-caption tabular-nums text-ink-faint ${className}`} {...props} />;
 }

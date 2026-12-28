@@ -89,12 +89,12 @@ export function RoleTitle({ title, href }: { title: string; href: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-body font-bold text-ink no-underline hover:text-accent-ink hover:underline"
+      className="text-body font-semibold text-ink no-underline hover:text-accent-ink hover:underline"
     >
       {title}
     </a>
   ) : (
-    <span className="text-body font-bold text-ink">{title}</span>
+    <span className="text-body font-semibold text-ink">{title}</span>
   );
 }
 
@@ -119,7 +119,7 @@ export function RoleMeta({
 /** A button on the meta line, shaped for its text rather than an icon button's 30px square,
  * which would stretch the row and push the line around as it appears. */
 const META_BUTTON =
-  'relative ml-2 inline-flex h-5 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-sm border border-border-strong px-1 align-middle text-caption font-bold text-ink-muted hover:border-accent-soft-border hover:bg-accent-soft hover:text-accent-ink aria-disabled:opacity-50 [&_svg]:size-3';
+  'relative ml-2 inline-flex h-5 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-full bg-surface-alt px-1 align-middle text-caption font-semibold text-ink-muted hover:bg-accent-soft hover:text-accent-ink aria-disabled:opacity-50 [&_svg]:size-3';
 
 /** Opens the company's other vacancies; none when the row is its company's only one. */
 export function CompanyHistoryButton({

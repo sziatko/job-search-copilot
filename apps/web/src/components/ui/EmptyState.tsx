@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export function EmptyState({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <div className="px-4 py-12 text-center text-body text-ink-muted">
-      {title && <p className="mb-1 font-bold text-ink">{title}</p>}
+      {title && <p className="mb-1 font-semibold text-ink">{title}</p>}
       {children}
     </div>
   );

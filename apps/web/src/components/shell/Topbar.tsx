@@ -77,17 +77,17 @@ export function Topbar({
   onOpenMobile: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-border bg-bg/88 px-7 py-4 backdrop-blur-sm transition-[padding] narrow:px-4 narrow:py-4 compact:py-2">
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-4 bg-bg bg-glow bg-fixed px-7 py-4 transition-[padding] narrow:px-4 narrow:py-4 compact:py-2">
       <div className="flex items-center gap-3">
         <button
           type="button"
-          className="hidden size-8.5 flex-none cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-ink-soft narrow:inline-flex"
+          className="hidden size-8.5 flex-none cursor-pointer items-center justify-center rounded-full border border-button-border bg-button text-ink narrow:inline-flex"
           onClick={onOpenMobile}
           aria-label="Open navigation"
         >
           <IconMenu />
         </button>
-        {/* The title role (15px) on a phone keeps "Application tracker" on one line at 390px. */}
+        {/* The title role (17px) on a phone keeps "Application tracker" on one line at 390px. */}
         <h1 className="text-page transition-[font-size] narrow:text-title compact:text-title">
           {title}
         </h1>

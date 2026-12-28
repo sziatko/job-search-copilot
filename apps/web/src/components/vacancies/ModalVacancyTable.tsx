@@ -97,7 +97,7 @@ export function ModalVacancyTable({
       header: 'Salary',
       skeleton: <LineSkeleton width="w-16" />,
       cell: (item) => (
-        <div className="font-mono text-small tabular-nums">
+        <div className="text-small tabular-nums">
           {item.application?.salaryInApplication ?? '—'}
         </div>
       ),

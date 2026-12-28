@@ -29,10 +29,10 @@ const NODE = {
   },
   current: {
     dot: 'border-accent bg-accent-soft text-accent-ink ring-3 ring-accent-soft',
-    label: 'font-bold text-ink',
+    label: 'font-semibold text-ink',
   },
-  bad: { dot: 'border-bad bg-bad-soft text-bad', label: 'font-bold text-ink' },
-  good: { dot: 'border-good bg-good-soft text-good', label: 'font-bold text-ink' },
+  bad: { dot: 'border-bad bg-bad-soft text-bad-ink', label: 'font-semibold text-ink' },
+  good: { dot: 'border-good bg-good-soft text-good-ink', label: 'font-semibold text-ink' },
 };
 
 /** Every step but the last is done; the last is where the vacancy is now. */
@@ -75,7 +75,7 @@ export function Timeline({ steps }: { steps: VacancyDetail['timeline'] }) {
             {i > 0 && <Connector kind={closed === 'open' ? 'plain' : closed} />}
             <div className="flex w-27 flex-none flex-col items-center gap-2 text-center">
               <div
-                className={`flex size-6.5 flex-none items-center justify-center rounded-full border-2 text-caption font-bold [&_svg]:size-3 ${node.dot}`}
+                className={`flex size-6.5 flex-none items-center justify-center rounded-full border-2 text-caption font-semibold [&_svg]:size-3 ${node.dot}`}
               >
                 {isLast && closed === 'bad' && <IconCross />}
                 {isLast && closed === 'good' && <IconCheck />}

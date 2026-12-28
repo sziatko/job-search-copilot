@@ -46,7 +46,7 @@ function periodOf({ added, from, to }: Filters): Period {
 function Group({ legend, children }: { legend: string; children: ReactNode }) {
   return (
     <fieldset>
-      <legend className="mb-2 text-small font-bold text-ink-soft">{legend}</legend>
+      <legend className="mb-2 text-small font-semibold text-ink-soft">{legend}</legend>
       {children}
     </fieldset>
   );

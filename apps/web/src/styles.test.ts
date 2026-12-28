@@ -101,17 +101,6 @@ describe('styles', () => {
     expect(offences((c) => /^(tracking|leading)-[[(]/.test(c))).toEqual([]);
   });
 
-  it('writes an overline in capitals: `uppercase` beside every `text-overline`', () => {
-    const found: string[] = [];
-    for (const [file, text] of Object.entries(sources)) {
-      for (const line of text.split('\n')) {
-        if (/\btext-overline\b/.test(line) && !/\buppercase\b/.test(line))
-          found.push(`${file}: ${line.trim()}`);
-      }
-    }
-    expect(found).toEqual([]);
-  });
-
   it('takes no arbitrary value or property that is not on the list', () => {
     expect(
       offences((c) => ARBITRARY.test(c) && !ALLOWED_ARBITRARY.some((ok) => ok.test(c))),

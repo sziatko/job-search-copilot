@@ -11,7 +11,7 @@ export function CenterColumn({
 }: HTMLAttributes<HTMLElement> & { as?: 'div' | 'main' }) {
   return (
     <Element
-      className="mx-auto flex max-w-105 flex-col items-center gap-4 px-5 py-18 text-center [&>h2]:text-heading [&>h2]:font-bold [&>p]:text-body [&>p:not([role=alert])]:text-ink-muted"
+      className="mx-auto flex max-w-105 flex-col items-center gap-4 px-5 py-18 text-center [&>h2]:text-heading [&>h2]:font-semibold [&>p]:text-body [&>p:not([role=alert])]:text-ink-muted"
       {...props}
     />
   );

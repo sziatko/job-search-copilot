@@ -24,7 +24,7 @@ export function Select<T extends string>({
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value as T)}
-      className="rounded-md border border-border-strong bg-surface px-2 py-2 text-small font-semibold text-ink disabled:cursor-wait disabled:opacity-50"
+      className="rounded-full border border-button-border bg-button px-2 py-2 text-small font-semibold text-ink disabled:cursor-wait disabled:opacity-50"
     >
       {options.map((option) => (
         <option key={option.value} value={option.value}>

@@ -15,7 +15,7 @@ export function ReviewQueue({ items }: { items: VacancyListItem[] }) {
       {items.map((item) => (
         <LinkRow key={item.id}>
           <div
-            className={`min-w-10 flex-none rounded-md border px-2 py-1 text-center font-mono text-small font-bold ${TONE.good}`}
+            className={`min-w-10 flex-none rounded-md border px-2 py-1 text-center tabular-nums text-small font-semibold ${TONE.good}`}
           >
             {item.matchScore === null ? '—' : `${item.matchScore}%`}
           </div>

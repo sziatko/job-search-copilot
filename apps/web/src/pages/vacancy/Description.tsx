@@ -33,7 +33,7 @@ export function Description({ text }: { text: string | null }) {
       {clampable && (
         <button
           type="button"
-          className="mx-4 mt-2 mb-4 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border-strong bg-surface px-2 py-2 text-small font-bold text-accent-ink hover:border-accent-soft-border hover:bg-accent-soft"
+          className="mx-4 mt-2 mb-4 inline-flex cursor-pointer items-center gap-1 rounded-full border border-button-border bg-button px-4 py-2 text-small font-semibold text-ink hover:bg-button-border"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >

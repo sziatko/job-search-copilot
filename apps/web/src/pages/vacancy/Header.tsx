@@ -40,7 +40,7 @@ export function Header({
         </div>
         <h1 className="text-headline">{vacancy.title}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-small text-ink-muted">
-          <span className="font-mono font-semibold">#{vacancy.id}</span>
+          <span className="tabular-nums font-semibold">#{vacancy.id}</span>
           {!analysed && <Tag tone="neutral">Not analysed yet</Tag>}
           {analysed && <ScorePill score={vacancy.matchScore} />}
           {analysed &&
