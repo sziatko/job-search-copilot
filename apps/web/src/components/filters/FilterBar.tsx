@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { IconFilterLines } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { FilterChip } from '@/components/ui/FilterChip';
 import type { TableSort } from '@/components/ui/Table';
@@ -17,9 +18,17 @@ import { useTags } from '@/lib/tags/useTags';
 import type { VacancySort } from '@/lib/vacancies/types';
 import { FiltersModal } from './FiltersModal';
 
-/** A toolbar's filters, its last items: the button that opens them all, and under the toolbar's
- * line a chip for each one in use, with Reset once they are not the page's defaults. On a narrow
- * screen the button counts the chips instead, and the modal has Reset and the order. */
+/** Where the chips give way to their number on the button: a narrow screen, and a toolbar too
+ * narrow for them beside an open sidebar. */
+const NO_ROOM = {
+  hide: 'narrow:hidden @max-4xl:hidden',
+  show: 'hidden narrow:inline @max-4xl:inline',
+};
+
+/** A toolbar's filters, its last items, on the toolbar's one row: a chip for each one in use,
+ * Reset once they are not the page's defaults, and the button that opens them all. When the chips
+ * do not fit, the longest are cut first (the grid's columns share the width evenly, and a short
+ * chip takes only what it needs). On a narrow screen the modal has Reset and the order. */
 export function FilterBar<S extends FilterStatus, O extends VacancySort>({
   set,
   filters,
@@ -85,33 +94,41 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
 
   return (
     <>
-      <Button ref={filtersButton} onClick={() => open('button')}>
-        Filters {chips.length > 0 && <span className="hidden narrow:inline">({chips.length})</span>}
-      </Button>
-      {(chips.length > 0 || changed) && (
-        <div className="flex basis-full flex-wrap items-center gap-2 narrow:hidden">
-          {chips.length > 0 && (
-            <ul ref={list} aria-label="Filters in use" className="flex flex-wrap gap-2">
-              {chips.map(({ field, text }) => (
-                <li key={field} className="max-w-full">
-                  <FilterChip
-                    onOpen={() => open(field)}
-                    onRemove={() => remove(field)}
-                    removeLabel={`Remove filter ${labels[field]}`}
-                  >
-                    {text}
-                  </FilterChip>
-                </li>
-              ))}
-            </ul>
-          )}
-          {changed && (
-            <Button variant="ghost" onClick={reset}>
-              Reset
-            </Button>
-          )}
+      {chips.length > 0 && (
+        <ul
+          ref={list}
+          aria-label="Filters in use"
+          className={`grid min-w-0 grid-flow-col auto-cols-[minmax(0,max-content)] gap-2 ${NO_ROOM.hide}`}
+        >
+          {chips.map(({ field, text }) => (
+            <li key={field} className="flex min-w-0">
+              <FilterChip
+                onOpen={() => open(field)}
+                onRemove={() => remove(field)}
+                removeLabel={`Remove filter ${labels[field]}`}
+              >
+                {text}
+              </FilterChip>
+            </li>
+          ))}
+        </ul>
+      )}
+      {changed && (
+        <div className="flex-none narrow:hidden">
+          <Button variant="ghost" onClick={reset}>
+            Reset
+          </Button>
         </div>
       )}
+      {/* The margin is the button's padding: its word ends at the page's edge, under Sign out's. */}
+      <div className="-mr-2 flex-none">
+        <Button ref={filtersButton} variant="quiet" onClick={() => open('button')}>
+          <IconFilterLines />
+          <span>
+            Filters {chips.length > 0 && <span className={NO_ROOM.show}>({chips.length})</span>}
+          </span>
+        </Button>
+      </div>
       {opener && (
         <FiltersModal
           set={set}

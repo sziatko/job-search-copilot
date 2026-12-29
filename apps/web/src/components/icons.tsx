@@ -193,6 +193,15 @@ export function IconFilter(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Lines of falling width: the button that opens a table's filters. The funnel is a status. */
+export function IconFilterLines(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M4 7h16M7 12h10M10 17h4" />
+    </Icon>
+  );
+}
+
 export function IconUndo(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>

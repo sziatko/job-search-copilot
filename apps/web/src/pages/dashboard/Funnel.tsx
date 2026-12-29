@@ -47,7 +47,7 @@ export function Funnel({ steps }: { steps: FunnelStep[] }) {
         return (
           <div className={ROW} data-testid="funnel-row" key={step.label}>
             <div className={LABEL}>{step.label}</div>
-            <div className={`${BAR_BOX} overflow-hidden rounded-full bg-surface-sunken`}>
+            <div className={`${BAR_BOX} overflow-hidden rounded-full bg-surface-alt`}>
               <div
                 className={`h-full min-w-[3%] rounded-full ${i === steps.length - 1 ? 'bg-funnel-last' : 'bg-funnel'}`}
                 style={{ width: `${width}%` }}

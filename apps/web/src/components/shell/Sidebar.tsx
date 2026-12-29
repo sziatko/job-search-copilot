@@ -79,7 +79,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex w-sidebar flex-none flex-col gap-4 overflow-y-auto overflow-x-hidden px-4 py-4 transition-[width,translate] rail:w-rail rail:px-2 narrow:bg-surface narrow:shadow-pop ${mobileOpen ? '' : 'narrow:-translate-x-full'}`}
+      className={`fixed inset-y-0 left-0 z-40 flex w-sidebar flex-none flex-col gap-4 overflow-y-auto overflow-x-hidden px-4 py-4 transition-[width,translate] rail:w-rail rail:px-2 narrow:bg-bg narrow:bg-glow-dialog narrow:shadow-pop ${mobileOpen ? '' : 'narrow:-translate-x-full'}`}
     >
       <div className="flex items-center gap-2 px-2 py-1 rail:justify-center rail:px-0">
         <JscLogo className="flex-none" />
@@ -88,7 +88,7 @@ export function Sidebar({
 
       <button
         type="button"
-        className="flex w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-alt px-2 py-2 text-small font-semibold text-ink-muted hover:border-border-strong hover:text-ink rail:justify-center narrow:hidden"
+        className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-small font-medium text-ink-muted hover:bg-button hover:text-ink rail:justify-center narrow:hidden"
         onClick={onToggleRail}
         title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
       >
@@ -108,7 +108,8 @@ export function Sidebar({
                 to={item.to}
                 title={item.title}
                 // The router marks the current page's link `data-status="active"`.
-                className="group flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-body font-semibold text-ink-soft no-underline hover:bg-surface-alt hover:text-ink data-[status=active]:bg-nav data-[status=active]:text-nav-ink data-[status=active]:shadow-nav rail:justify-center rail:px-0 rail:py-2"
+                // An accent line at the sidebar's edge, as a selected `KpiTile` has one under it.
+                className="group relative flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-left text-body font-medium text-ink-muted no-underline before:absolute before:inset-y-2 before:-left-4 before:w-0.5 hover:bg-button hover:text-ink data-[status=active]:font-semibold data-[status=active]:text-accent data-[status=active]:before:bg-accent rail:before:-left-2 rail:justify-center rail:px-0 rail:py-2"
                 activeOptions={item.exact ? { exact: true } : undefined}
                 onClick={onCloseMobile}
               >

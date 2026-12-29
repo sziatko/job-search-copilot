@@ -20,7 +20,7 @@ export function Tabs<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <fieldset className="flex flex-wrap gap-1 rounded-lg border border-border bg-surface-sunken p-1">
+    <fieldset className="flex flex-wrap gap-1 rounded-md border border-border bg-surface-sunken p-1">
       <legend className="sr-only">{legend}</legend>
       {options.map((option) => (
         <button

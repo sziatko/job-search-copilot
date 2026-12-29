@@ -20,8 +20,9 @@ const sources = import.meta.glob(['./**/*.{ts,tsx}', '!./**/*.test.{ts,tsx}'], {
  * colours. Anything new here is a decision — name it as a token first if it can be. */
 const ALLOWED_ARBITRARY = [
   /^transition-\[[a-z,-]+\]$/, // which properties animate
-  /^grid-cols-\[repeat\(auto-fit,minmax\(150px,1fr\)\)\]$/, // KpiRow's tiles
+  /^grid-cols-\[repeat\(auto-fit,minmax\(130px,1fr\)\)\]$/, // KpiRow's tiles
   /^grid-cols-\[minmax\(0,1\.3fr\)_minmax\(0,1fr\)\]$/, // SplitGrid's two columns
+  /^auto-cols-\[minmax\(0,max-content\)\]$/, // FilterBar's chips: the longest are cut first
   /^bg-size-\[200%_100%\]$/, // Skeleton's sweep
   /^bg-\[repeating-linear-gradient\(.*var\(--color-[a-z-]+\).*\)\]$/, // Timeline's dashes
   /^max-h-\[60vh\]$/, // a modal list, by the viewport

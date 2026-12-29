@@ -18,14 +18,14 @@ export const CARD_TITLES = {
   others: 'Other vacancies at',
 };
 
-const ROUND = 'overflow-hidden rounded-full';
+const LABEL = 'overflow-hidden rounded-xs';
 
 function factValue(key: string) {
   if (key === 'matchScore') {
-    return <InlineSkeleton className={`w-12 ${ROUND}`} bar="h-6.5" />;
+    return <InlineSkeleton className={`w-12 ${LABEL}`} bar="h-6.5" />;
   }
   if (key === 'recommendation') {
-    return <InlineSkeleton className={`w-20 ${ROUND}`} bar="h-6.5" />;
+    return <InlineSkeleton className="w-20 py-2" bar="h-2.5" />;
   }
   return <InlineSkeleton className="w-20" bar="h-3" />;
 }

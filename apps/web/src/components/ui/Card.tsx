@@ -2,19 +2,14 @@ import type { HTMLAttributes } from 'react';
 
 type Props = HTMLAttributes<HTMLElement>;
 
-/** A raised panel. A `section` when it is a region of its own (named by its title
- * through `aria-labelledby`), a `div` otherwise. */
+/** A block of a page, set off by a line on top: no fill, no frame. A `section` when it is a
+ * region of its own (named by its title through `aria-labelledby`), a `div` otherwise. */
 export function Card({
   as: Element = 'div',
   className = '',
   ...props
 }: Props & { as?: 'div' | 'section' }) {
-  return (
-    <Element
-      className={`rounded-xl border border-border bg-surface shadow-card ${className}`}
-      {...props}
-    />
-  );
+  return <Element className={`border-t border-border ${className}`} {...props} />;
 }
 
 /** A card's top row: its title (and sub-line) on the left, whatever else on the right. */

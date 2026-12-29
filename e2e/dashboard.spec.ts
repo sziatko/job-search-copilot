@@ -177,38 +177,13 @@ test('a row shows the focus ring on Tab', async ({ page }) => {
 });
 
 for (const card of ['Recent activity', 'Needs your review']) {
-  test(`the last "${card}" row shows a hover background inside the card's rounded corners`, async ({
-    page,
-  }) => {
-    const list = page.getByRole('list', { name: card });
-    const last = list.getByRole('listitem').last();
-    const scrollBox = card === 'Recent activity' ? list : list.locator('..');
+  test(`the last "${card}" row shows a hover background`, async ({ page }) => {
+    const last = page.getByRole('list', { name: card }).getByRole('listitem').last();
     await last.scrollIntoViewIfNeeded();
     const before = await last.evaluate((el) => getComputedStyle(el).backgroundColor);
 
     await last.hover();
     await expect(last).not.toHaveCSS('background-color', before);
-
-    const style = await scrollBox.evaluate((el) => {
-      const s = getComputedStyle(el);
-      // The card: the nearest box above that rounds its corners.
-      let card = el.parentElement;
-      while (card && getComputedStyle(card).borderBottomLeftRadius === '0px') {
-        card = card.parentElement;
-      }
-      if (!card) throw new Error('no rounded box above the list');
-      const cardStyle = getComputedStyle(card);
-      return {
-        left: s.borderBottomLeftRadius,
-        right: s.borderBottomRightRadius,
-        card: cardStyle.borderBottomLeftRadius,
-        overflowY: s.overflowY,
-      };
-    });
-    expect(parseFloat(style.card)).toBeGreaterThan(0);
-    expect(style.left).toBe(style.card);
-    expect(style.right).toBe(style.card);
-    expect(style.overflowY).not.toBe('visible');
   });
 }
 

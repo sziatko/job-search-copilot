@@ -166,4 +166,23 @@ describe('/settings: connected apps', () => {
     expect(await screen.findByText(/No apps connected/)).toBeVisible();
     expect(failed).not.toHaveBeenCalled();
   });
+
+  it('stops the moving background, and remembers it in this browser', async () => {
+    mswServer.use(...apiKeyHandlers());
+    const user = userEvent.setup();
+    renderAt('/settings');
+    const drifting = () => document.querySelectorAll('[class*="animate-drift"]').length;
+
+    const box = await screen.findByRole('checkbox', { name: 'Moving background' });
+    expect(box).toBeChecked();
+    expect(drifting()).toBeGreaterThan(0);
+
+    await user.click(box);
+    expect(drifting()).toBe(0);
+    expect(localStorage.getItem('jsc-background-motion')).toBe('off');
+
+    await user.click(box);
+    expect(drifting()).toBeGreaterThan(0);
+    expect(localStorage.getItem('jsc-background-motion')).toBeNull();
+  });
 });

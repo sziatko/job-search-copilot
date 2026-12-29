@@ -237,15 +237,14 @@ test.describe('at 1440 px wide', () => {
   });
 });
 
-test('at a desktop width the top bar buttons show their words, and the dialog fits', async ({
+test('at a desktop width the top bar buttons show an icon and their words, and the dialog fits', async ({
   page,
 }) => {
   await page.goto('/');
   for (const button of [searchButton(page), signOutButton(page)]) {
     expect((await boxOf(button)).width).toBeGreaterThan(30);
+    await expect(button.locator('svg')).toBeVisible();
   }
-  await expect(searchButton(page).locator('svg')).toBeVisible();
-  await expect(signOutButton(page).locator('svg')).toBeHidden();
   await searchButton(page).click();
   await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('dialog').getByLabel('Search in context')).toHaveCount(0);

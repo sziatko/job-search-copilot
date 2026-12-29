@@ -83,7 +83,6 @@ export function ApplicationsKpis({
       <KpiTile
         label={TOTAL_LABEL}
         value={stats.total}
-        tone="accent"
         selected={current.length === 0}
         onClick={() => onStatusChange([])}
       />

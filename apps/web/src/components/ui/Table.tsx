@@ -1,4 +1,5 @@
 import { type ReactNode, useRef } from 'react';
+import { BEHIND_GLOW, Glow } from '../Glow';
 import { IconSort } from '../icons';
 import { useVirtualRows } from '../useVirtualRows';
 
@@ -51,10 +52,12 @@ function nextSort<S extends string>(
 }
 
 const CELL = 'border-b border-border px-4 py-3 align-top text-body';
+// The rows scroll under the header, so it paints what is behind it: the page with its glow, or a
+// dialog.
+const HEAD = `${BEHIND_GLOW} z-10`;
 // `shadow-header`, not a bottom border: index.css says why. A header stays on one line:
 // it is the column's minimum width, and in a fixed layout `width` must leave it room.
-const HEADER =
-  'sticky top-0 z-10 bg-surface px-4 py-2 text-left text-overline text-ink-faint shadow-header whitespace-nowrap';
+const HEADER = 'px-4 py-2 text-left text-overline text-ink-faint shadow-header whitespace-nowrap';
 // A list page's box: it runs to the window's bottom (its card fills the view — see
 // `View`'s `fill`), 320px at the least. `contain-size` keeps the rows out of its intrinsic
 // height, so the card sizes to that floor rather than to every loaded row. The stable
@@ -74,14 +77,17 @@ const SORT_HINT =
 function HeaderCell<T, S extends string>({
   column,
   sort,
+  children,
 }: {
   column: Column<T, S>;
   sort: TableSort<S> | undefined;
+  children?: ReactNode;
 }) {
   const { header, width, sort: sides } = column;
   if (!sides || !sort) {
     return (
       <th className={HEADER} style={{ width }}>
+        {children}
         {header}
       </th>
     );
@@ -91,6 +97,7 @@ function HeaderCell<T, S extends string>({
   if (sort.current === sides.asc) direction = 'ascending';
   return (
     <th className={HEADER} style={{ width }} aria-sort={direction}>
+      {children}
       <button
         type="button"
         onClick={() => sort.onChange(nextSort(sides, sort))}
@@ -194,10 +201,13 @@ export function Table<T extends { id: number }, S extends string = never>({
         style={{ minWidth }}
         aria-busy={loading}
       >
-        <thead>
+        <thead className={HEAD}>
           <tr>
-            {columns.map((column) => (
-              <HeaderCell key={column.header} column={column} sort={sort} />
+            {columns.map((column, col) => (
+              <HeaderCell key={column.header} column={column} sort={sort}>
+                {/* A row holds only cells, so the row's glow lives in the first one. */}
+                {col === 0 && <Glow />}
+              </HeaderCell>
             ))}
           </tr>
         </thead>
@@ -224,7 +234,7 @@ export function Table<T extends { id: number }, S extends string = never>({
                 data-index={index}
                 ref={rowRef(current)}
                 aria-current={current || undefined}
-                className={current ? 'bg-accent-soft/50' : 'hover:bg-surface-alt/50'}
+                className={current ? 'bg-accent-soft/50' : 'hover:bg-hover'}
               >
                 {columns.map((column) => (
                   <td key={column.header} className={CELL}>

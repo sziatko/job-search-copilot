@@ -1,7 +1,9 @@
 import type { ComponentProps, KeyboardEvent, ReactNode } from 'react';
+import { IconCheck } from '../icons';
+import { CHIP_COLOR, type ChipColor, TONE, type Tone } from './tone';
 
 const CONTROL =
-  'w-full rounded-md border border-border-field bg-field px-3 py-2 text-body text-ink focus:outline-2 focus:outline-offset-0 focus:outline-accent';
+  'w-full rounded-sm border border-border-field bg-transparent px-3 py-2 text-body text-ink focus:outline-2 focus:outline-offset-0 focus:outline-accent';
 
 /** A form control's visible name, above it. */
 export function Label({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
@@ -38,7 +40,49 @@ export function Checkbox({
 }: Omit<ComponentProps<'input'>, 'type'> & { label: ReactNode; type?: 'checkbox' | 'radio' }) {
   return (
     <label className="flex items-center gap-2 text-body text-ink-soft has-disabled:opacity-50">
-      <input type={type} className="size-4 accent-accent" {...props} />
+      <span className="relative flex flex-none">
+        <input
+          type={type}
+          className={`peer size-4 appearance-none border border-border-field ${type === 'radio' ? 'rounded-full checked:border-5 checked:border-accent' : 'rounded-2xs checked:border-accent checked:bg-accent'}`}
+          {...props}
+        />
+        {type === 'checkbox' && (
+          <IconCheck className="pointer-events-none absolute inset-0 m-auto hidden size-3 text-bg peer-checked:block" />
+        )}
+      </span>
+      {label}
+    </label>
+  );
+}
+
+/** A checkbox, or a radio, drawn as a button that stays pressed: a filter's option. Pressed, it
+ * looks like what it picks: a status's `tone`, or the `color` of the user's own tag. The input
+ * covers the label, unseen, so it takes the click and the focus. */
+export function Toggle({
+  label,
+  tone,
+  color,
+  type = 'checkbox',
+  ...props
+}: Omit<ComponentProps<'input'>, 'type' | 'checked' | 'color'> & {
+  label: string;
+  type?: 'checkbox' | 'radio';
+  checked: boolean;
+} & ({ tone: Tone; color?: undefined } | { tone?: undefined; color: ChipColor })) {
+  const shape = color ? 'rounded-full' : 'rounded-sm';
+  const pressed = color ? CHIP_COLOR[color] : `${TONE[tone]} bg-current/10`;
+  const look = props.checked
+    ? pressed
+    : 'border-border-strong text-ink-muted not-has-disabled:hover:bg-hover';
+  return (
+    <label
+      className={`relative max-w-full border px-3 py-1 text-small font-medium wrap-anywhere has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${shape} ${look}`}
+    >
+      <input
+        type={type}
+        className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0 disabled:cursor-default"
+        {...props}
+      />
       {label}
     </label>
   );

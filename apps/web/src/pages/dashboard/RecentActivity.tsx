@@ -22,7 +22,7 @@ export function RecentActivity({ items }: { items: RecentMove[] }) {
 
   return (
     <ul
-      className={`flex flex-col ${LIST_HEIGHT} stacked:max-h-155 overflow-y-auto rounded-b-xl`}
+      className={`flex flex-col ${LIST_HEIGHT} stacked:max-h-155 overflow-y-auto`}
       aria-label="Recent activity"
     >
       {items.map((item) => (

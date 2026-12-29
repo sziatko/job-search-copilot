@@ -11,15 +11,19 @@ export function KpiRow({
 }: HTMLAttributes<HTMLDivElement> & { variant?: 'chips' }) {
   return (
     <div
-      className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 narrow:grid-cols-2 strip:flex strip:gap-2 strip:overflow-x-auto"
+      className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] narrow:grid-cols-2 strip:flex strip:gap-2 strip:overflow-x-auto strip:px-4"
       data-chips={variant === 'chips' ? '' : undefined}
       {...props}
     />
   );
 }
 
+// The bottom line is always there, so selecting a tile does not move its number.
 const BOX =
-  'rounded-lg border px-4 py-4 text-left shadow-card strip:flex strip:flex-none strip:items-baseline strip:gap-2 strip:rounded-full strip:px-3 strip:py-1';
+  'border-l border-b-2 first:border-l-0 narrow:odd:border-l-0 px-4 py-4 text-left strip:flex strip:flex-none strip:items-baseline strip:gap-2 strip:rounded-sm strip:border strip:px-3 strip:py-1';
+const IDLE = 'border-border border-b-transparent strip:border-border-strong';
+/** An accent line under the tile; a chip has the fill of a pressed `Tabs` button. */
+const SELECTED = 'border-border border-b-accent strip:border-transparent strip:bg-accent-soft';
 
 const LABEL = 'text-overline text-ink-muted';
 const VALUE = 'mt-2 text-display strip:mt-0 strip:text-title strip:tracking-normal';
@@ -41,17 +45,19 @@ export function KpiTile({
   value: number | string;
   note?: string;
   /** The value's colour, by what the number means — `warn` is the Timeout tile's,
-   * between good and bad. */
+   * between good and bad. A selected tile's is the accent. */
   tone?: keyof typeof TONE_TEXT;
   selected?: boolean;
   onClick?: () => void;
 }) {
-  const box = `${BOX} ${selected ? 'border-transparent bg-accent-soft' : 'border-border bg-surface'}`;
+  const box = `${BOX} ${selected ? SELECTED : IDLE}`;
+
+  const valueTone = selected ? 'accent' : tone;
 
   const body = (
     <>
       <div className={LABEL}>{label}</div>
-      <div className={`${VALUE} ${tone ? TONE_TEXT[tone] : ''}`} data-testid="kpi-value">
+      <div className={`${VALUE} ${valueTone ? TONE_TEXT[valueTone] : ''}`} data-testid="kpi-value">
         {value}
       </div>
       {note && <div className={`${NOTE} strip:hidden`}>{note}</div>}
@@ -69,7 +75,7 @@ export function KpiTile({
   return (
     <button
       type="button"
-      className={`${box} cursor-pointer transition-colors hover:border-border-strong`}
+      className={`${box} cursor-pointer transition-colors hover:bg-hover`}
       data-testid="kpi-tile"
       onClick={onClick}
       aria-pressed={!!selected}
@@ -86,7 +92,7 @@ export function KpiTile({
  * no note line. Each is as high as its text. */
 export function KpiTileSkeleton({ label, note }: { label?: string; note?: string | false }) {
   return (
-    <div className={`${BOX} border-border bg-surface`} data-testid="kpi-tile">
+    <div className={`${BOX} ${IDLE}`} data-testid="kpi-tile">
       <div className={LABEL}>{label ?? <InlineSkeleton className="w-16" bar="h-3" />}</div>
       <div className={VALUE}>
         <InlineSkeleton className="w-2/5 strip:w-6" bar="h-7 strip:h-4" />

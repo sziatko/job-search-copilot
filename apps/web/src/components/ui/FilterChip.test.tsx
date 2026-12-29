@@ -13,6 +13,8 @@ describe('FilterChip', () => {
       </FilterChip>,
     );
 
+    // The whole text, for when the chip is cut.
+    expect(screen.getByTitle('Score: from 70')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Score: from 70' }));
     expect(onOpen).toHaveBeenCalledOnce();
     expect(onRemove).not.toHaveBeenCalled();

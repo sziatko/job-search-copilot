@@ -25,12 +25,16 @@ export function RoundSkeleton({ className }: { className: string }) {
 
 /** A `ScorePill` while it loads. */
 export function PillSkeleton() {
-  return <RoundSkeleton className="h-6.5 w-12" />;
+  return (
+    <div className="w-12 overflow-hidden rounded-xs">
+      <Skeleton className="h-6.5" />
+    </div>
+  );
 }
 
 /** A `Tag` while it loads. */
 export function TagSkeleton() {
-  return <RoundSkeleton className="h-6.5 w-20" />;
+  return <LineSkeleton width="w-20" height="h-6.5" />;
 }
 
 /** `count` icon buttons while they load, on one line. */
@@ -48,7 +52,7 @@ export function IconsSkeleton({ count }: { count: number }) {
 /** A long comment while it loads: its two clamped lines and the "Show more" under them. */
 export function CommentSkeleton() {
   return (
-    <div className="max-w-85">
+    <div>
       <LineSkeleton width="w-full" />
       <LineSkeleton width="w-4/5" />
       <LineSkeleton width="w-16" height="h-5.5" />
@@ -120,7 +124,7 @@ export function RoleMeta({
  * which would stretch the row and push the line around as it appears. 24 px to hit; the
  * negative margin keeps the line's height. */
 const META_BUTTON =
-  'relative ml-2 -mb-1 inline-flex h-6 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-full bg-surface-alt px-1 align-middle text-caption font-semibold text-ink-muted hover:bg-button-border hover:text-ink aria-disabled:opacity-50 [&_svg]:size-3';
+  'relative ml-2 -mb-1 inline-flex h-6 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-sm bg-button px-1 align-middle text-caption font-semibold text-ink-muted hover:bg-button-hover hover:text-ink aria-disabled:opacity-50 [&_svg]:size-3';
 
 /** Opens the company's other vacancies; none when the row is its company's only one. */
 export function CompanyHistoryButton({

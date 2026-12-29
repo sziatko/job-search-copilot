@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { BEHIND_GLOW, Glow } from '@/components/Glow';
 import { IconLogOut, IconMenu, IconSearch } from '@/components/icons';
 import { IconTextButton } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -29,12 +30,7 @@ function SignOutButton() {
   }
   return (
     <>
-      <IconTextButton
-        icon={<IconLogOut />}
-        label="Sign out"
-        iconOnDesktop={false}
-        onClick={() => setAsking(true)}
-      />
+      <IconTextButton icon={<IconLogOut />} label="Sign out" onClick={() => setAsking(true)} />
       {asking && (
         <ConfirmDialog
           title="Sign out?"
@@ -77,11 +73,14 @@ export function Topbar({
   onOpenMobile: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-4 bg-bg bg-glow bg-fixed px-7 py-4 transition-[padding] narrow:px-4 compact:pt-2">
+    <header
+      className={`${BEHIND_GLOW} z-20 flex items-center justify-between gap-4 px-7 py-4 transition-[padding] narrow:px-4 compact:pt-2`}
+    >
+      <Glow />
       <div className="flex items-center gap-3">
         <button
           type="button"
-          className="hidden size-8.5 flex-none cursor-pointer items-center justify-center rounded-full border border-button-border bg-button text-ink narrow:inline-flex"
+          className="-ml-2 hidden size-8.5 flex-none cursor-pointer items-center justify-center rounded-sm text-ink hover:bg-button narrow:inline-flex"
           onClick={onOpenMobile}
           aria-label="Open navigation"
         >
@@ -92,7 +91,8 @@ export function Topbar({
           {title}
         </h1>
       </div>
-      <div className="flex items-center gap-4">
+      {/* The margin is the last button's padding: its word, not its box, ends at the page's edge. */}
+      <div className="-mr-2 flex items-center gap-4">
         <SearchButton context={searchContext} />
         <ThemeToggle />
         <SignOutButton />

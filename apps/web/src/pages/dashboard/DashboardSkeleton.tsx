@@ -39,7 +39,7 @@ export const DROPPED_LABELS = {
 
 /** The box of the review queue: as high as its list, or higher when the funnel card
  * beside it is. */
-export const REVIEW_BOX = 'min-h-0 flex-1 rounded-b-xl';
+export const REVIEW_BOX = 'min-h-0 flex-1';
 
 export function FunnelHead() {
   return (
@@ -145,7 +145,7 @@ export function DashboardSkeleton() {
               ))}
             </KpiRow>
           </div>
-          <div className={`${LIST_HEIGHT} overflow-hidden rounded-b-xl`}>
+          <div className={`${LIST_HEIGHT} overflow-hidden`}>
             <ListSkeleton
               trail={
                 <div className="w-28 flex-none">

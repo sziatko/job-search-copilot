@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Button } from '@/components/ui/Button';
-import { DialogActions, DialogSub, DialogTitle } from '@/components/ui/Dialog';
+import { DialogActions, DialogHead, DialogTitle } from '@/components/ui/Dialog';
 import { Modal } from '@/components/ui/Modal';
 
 /** A question before an action: a title, a line, and a cancel and a `danger` button. */
@@ -22,8 +22,10 @@ export function ConfirmDialog({
   const titleId = useId();
   return (
     <Modal onClose={onCancel} labelledBy={titleId}>
-      <DialogTitle id={titleId}>{title}</DialogTitle>
-      <DialogSub>{description}</DialogSub>
+      <DialogHead>
+        <DialogTitle id={titleId}>{title}</DialogTitle>
+      </DialogHead>
+      <p className="mt-4 text-body text-ink-soft">{description}</p>
       <DialogActions>
         <Button onClick={onCancel}>{cancelLabel}</Button>
         <Button variant="danger" onClick={onConfirm}>

@@ -150,6 +150,46 @@ test('filters the table by a tag', async ({ page, db }) => {
   await expect(page.getByRole('button', { name: 'Filters (2)', exact: true })).toBeVisible();
 });
 
+test.describe('at 1440 px wide', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('all the filters stay on one row; the longest chip is cut, Filters does not move', async ({
+    page,
+    db,
+  }) => {
+    const filters = page.getByRole('button', { name: /^Filters/ });
+    await page.goto('/vacancies?status=ALL');
+    await expect(rows(page).first()).toBeVisible();
+    const empty = await boxOf(filters);
+    const table = await boxOf(page.getByRole('table'));
+
+    const tags = await db.tag.findMany({ take: 3 });
+    const search = [
+      ...['NOT_REVIEWED', 'SAVED_FOR_LATER', 'DECLINED'].map((status) => `status=${status}`),
+      ...['APPLY', 'APPLY_WITH_CAVEATS', 'SKIP'].map((rec) => `recommendation=${rec}`),
+      ...tags.map(({ id }) => `tag=${id}`),
+      'minScore=10&from=2020-01-01',
+    ];
+    await page.goto(`/vacancies?${search.join('&')}`);
+    const chips = page.getByRole('list', { name: 'Filters in use' }).getByRole('listitem');
+    await expect(chips).toHaveCount(5);
+    await expect(rows(page).first()).toBeVisible();
+    expect(await boxOf(filters)).toEqual(empty);
+    expect((await boxOf(page.getByRole('table'))).y).toBe(table.y);
+
+    const isCut = (name: RegExp) =>
+      page.getByRole('button', { name }).evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(await isCut(/^Status: /)).toBe(true);
+    expect(await isCut(/^Score: /)).toBe(false);
+
+    // Beside an open sidebar in a smaller window there is no room: the number stands for them.
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect(page.getByRole('button', { name: 'Filters (5)', exact: true })).toBeVisible();
+    await expect(chips.first()).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Reset' })).toBeVisible();
+  });
+});
+
 test('on a phone: one toolbar row with the number of filters; the sort and Reset in the modal', async ({
   page,
 }) => {

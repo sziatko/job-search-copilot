@@ -1,10 +1,12 @@
 import { type FormEvent, type ReactNode, type RefObject, useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { DialogActions, DialogTitle } from '@/components/ui/Dialog';
-import { Checkbox, Input, Label } from '@/components/ui/Field';
+import { DialogActions, DialogHead, DialogTitle } from '@/components/ui/Dialog';
+import { Input, Label, Toggle } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { RoundSkeleton } from '@/components/ui/TableCells';
+import type { Tone } from '@/components/ui/tone';
 import {
   ADDED_PRESET_LABELS,
   type AddedPreset,
@@ -24,10 +26,11 @@ import {
   TAG_FILTER_MAX,
   toggleStatuses,
 } from '@/lib/filters';
+import { CHIP_TONE } from '@/lib/tags/constants';
 import { sortByUse } from '@/lib/tags/sortByUse';
 import { type TagRef, tagKey } from '@/lib/tags/types';
 import type { useTags } from '@/lib/tags/useTags';
-import { RECOMMENDATION_TAGS } from '@/lib/vacancies/constants';
+import { RECOMMENDATION_TAGS, STATUS_TAGS } from '@/lib/vacancies/constants';
 import { recommendationSchema, type VacancySort } from '@/lib/vacancies/types';
 
 type Period = 'any' | AddedPreset | 'custom';
@@ -43,34 +46,54 @@ function periodOf({ added, from, to }: Filters): Period {
   return from !== undefined || to !== undefined ? 'custom' : 'any';
 }
 
-function Group({ legend, children }: { legend: string; children: ReactNode }) {
+/** The tone of a picked status: its tag's. A tag with no colour looks like an option not
+ * picked, so it takes the strongest neutral; an application's state has no tag. */
+function statusTone(status: FilterStatus): Tone {
+  const tags: Partial<Record<FilterStatus, { tone: Tone }>> = STATUS_TAGS;
+  const tone = tags[status]?.tone ?? 'accent';
+  return tone === 'neutral' || tone === 'filtered' ? 'waiting' : tone;
+}
+
+/** A field of the form. Its legend stands on the line that parts it from the one above. */
+function Group({
+  legend,
+  className = '',
+  children,
+}: {
+  legend: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <fieldset>
-      <legend className="mb-2 text-small font-semibold text-ink-soft">{legend}</legend>
+    <fieldset className={`min-w-0 border-t border-border first:border-t-0 ${className}`}>
+      <legend className="mb-2 pr-2 text-small font-semibold text-ink-soft">{legend}</legend>
       {children}
     </fieldset>
   );
 }
 
-function CheckboxGroup<T extends string>({
+function ToggleGroup<T extends string>({
   legend,
   options,
   labelOf,
+  toneOf,
   value,
   onChange,
 }: {
   legend: string;
   options: readonly T[];
   labelOf: (option: T) => string;
+  toneOf: (option: T) => Tone;
   value: readonly T[];
   onChange: (value: T[]) => void;
 }) {
   return (
     <Group legend={legend}>
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
+      <div className="flex flex-wrap gap-2">
         {options.map((option) => (
-          <Checkbox
+          <Toggle
             key={option}
+            tone={toneOf(option)}
             label={labelOf(option)}
             checked={value.includes(option)}
             onChange={(e) =>
@@ -86,7 +109,7 @@ function CheckboxGroup<T extends string>({
 
 const SEARCH_TAGS = 'Search tags';
 
-/** `TagsField` while the tags load: its label, a bar for the box and three checkbox rows. */
+/** `TagsField` while the tags load: its label, a bar for the box and three tags. */
 function TagsFieldSkeleton() {
   const searchId = useId();
   return (
@@ -95,12 +118,11 @@ function TagsFieldSkeleton() {
       <div aria-hidden>
         <Label htmlFor={searchId}>{SEARCH_TAGS}</Label>
         <Skeleton className="h-9.5" />
-        <div className="mt-2 flex flex-col gap-2 py-1">
+        <div className="mt-2 flex flex-wrap gap-2 py-1">
           {Array.from({ length: 3 }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
-            <div key={i} className="flex h-5 items-center gap-2" data-testid="skeleton-row">
-              <Skeleton className="size-4" />
-              <Skeleton className="h-3 w-24" />
+            <div key={i} data-testid="skeleton-row">
+              <RoundSkeleton className="h-7 w-20" />
             </div>
           ))}
         </div>
@@ -109,7 +131,7 @@ function TagsFieldSkeleton() {
   );
 }
 
-/** A search box over a checkbox per tag. The search only hides: a hidden pick stays. */
+/** A search box over a toggle per tag. The search only hides: a hidden pick stays. */
 function TagsField({
   tags,
   value,
@@ -127,12 +149,13 @@ function TagsField({
     <>
       <Label htmlFor={searchId}>{SEARCH_TAGS}</Label>
       <Input id={searchId} value={text} onChange={(e) => setText(e.target.value)} />
-      {/* The padding is room for a checkbox's focus ring, which the scroll box would cut. */}
-      <div className="-mx-1 mt-2 flex max-h-48 flex-col gap-2 overflow-y-auto p-1">
-        {matches.map(({ id, name }) => (
-          <Checkbox
+      {/* The padding is room for a tag's focus ring, which the scroll box would cut. */}
+      <div className="-mx-1 mt-2 flex max-h-48 flex-wrap gap-2 overflow-y-auto p-1">
+        {matches.map(({ id, name, tone }) => (
+          <Toggle
             key={id}
-            label={<span className="min-w-0 wrap-anywhere">{name}</span>}
+            label={name}
+            color={CHIP_TONE[tone]}
             checked={value.includes(id)}
             disabled={full && !value.includes(id)}
             onChange={(e) =>
@@ -284,13 +307,16 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
       returnFocus={returnFocus}
     >
       <form onSubmit={handleSubmit}>
-        <DialogTitle id={titleId}>Filters</DialogTitle>
+        <DialogHead>
+          <DialogTitle id={titleId}>Filters</DialogTitle>
+        </DialogHead>
 
         {/* The side padding is room for a field's focus ring, which the scroll box would cut. */}
-        <div className="-mx-1 mt-4 grid max-h-[60vh] gap-5 overflow-y-auto px-1 pb-1">
+        <div className="-mx-1 mt-4 grid max-h-[60vh] gap-4 overflow-y-auto px-1 pb-1">
           {set.status && (
-            <CheckboxGroup
+            <ToggleGroup
               legend={labels.status}
+              toneOf={statusTone}
               options={[...(set.status.alone ?? []), ...set.status.options]}
               labelOf={(status) => FILTER_STATUS_LABELS[status]}
               value={draft.status}
@@ -301,8 +327,9 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
           )}
           {set.analysis && (
             <>
-              <CheckboxGroup
+              <ToggleGroup
                 legend={labels.recommendation}
+                toneOf={(recommendation) => RECOMMENDATION_TAGS[recommendation].tone}
                 options={recommendationSchema.options}
                 labelOf={(recommendation) => RECOMMENDATION_TAGS[recommendation].text}
                 value={draft.recommendation}
@@ -328,10 +355,11 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
             </>
           )}
           <Group legend={labels.added}>
-            <div className="mb-3 flex flex-wrap gap-x-4 gap-y-2">
+            <div className="flex flex-wrap gap-2">
               {PERIODS.map(({ value, label }) => (
-                <Checkbox
+                <Toggle
                   key={value}
+                  tone="accent"
                   type="radio"
                   name={periodName}
                   label={label}
@@ -341,30 +369,30 @@ export function FiltersModal<S extends FilterStatus, O extends VacancySort>({
               ))}
             </div>
             {period === 'custom' && (
-              <RangeFields
-                type="date"
-                bounds={DAY_BOUNDS}
-                from={draft.from}
-                to={draft.to}
-                onChange={(end, value) => change({ [end]: value })}
-                error={
-                  submitted && daysReversed ? 'The first day is after the last one.' : undefined
-                }
-              />
+              <div className="mt-3">
+                <RangeFields
+                  type="date"
+                  bounds={DAY_BOUNDS}
+                  from={draft.from}
+                  to={draft.to}
+                  onChange={(end, value) => change({ [end]: value })}
+                  error={
+                    submitted && daysReversed ? 'The first day is after the last one.' : undefined
+                  }
+                />
+              </div>
             )}
           </Group>
           {/* A user with no tags has no field. */}
           {tags?.length !== 0 && <Group legend={labels.tags}>{tagsContent()}</Group>}
-          <div className="hidden narrow:block">
-            <Group legend="Sort">
-              <Select
-                label="Sort by"
-                value={order}
-                options={sorts.map((value) => ({ value, label: orders[value] }))}
-                onChange={setOrder}
-              />
-            </Group>
-          </div>
+          <Group legend="Sort" className="hidden narrow:block">
+            <Select
+              label="Sort by"
+              value={order}
+              options={sorts.map((value) => ({ value, label: orders[value] }))}
+              onChange={setOrder}
+            />
+          </Group>
         </div>
 
         <DialogActions>

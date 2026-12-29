@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FormEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { Checkbox, Input, Label, Textarea } from './Field';
+import { Checkbox, Input, Label, Textarea, Toggle } from './Field';
 
 describe('Field', () => {
   it('names an input and a textarea by their labels', () => {
@@ -76,5 +76,23 @@ describe('Field', () => {
       await user.type(screen.getByRole('textbox', { name: 'Comment' }), 'one{Enter}two');
       expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('one\ntwo');
     });
+  });
+
+  it('Toggle is a checkbox or a radio that takes its colour only when picked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <>
+        <Toggle label="Saved for later" tone="saved" checked={false} onChange={onChange} />
+        <Toggle label="Remote" color="green" checked onChange={vi.fn()} />
+        <Toggle label="Today" type="radio" tone="accent" checked onChange={vi.fn()} />
+      </>,
+    );
+
+    expect(screen.getByText('Saved for later')).not.toHaveClass('text-blue-line');
+    expect(screen.getByText('Remote')).toHaveClass('bg-green-soft');
+    expect(screen.getByRole('radio', { name: 'Today' })).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: 'Saved for later' }));
+    expect(onChange).toHaveBeenCalledOnce();
   });
 });

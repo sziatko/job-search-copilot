@@ -40,13 +40,13 @@ describe('Button', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('IconTextButton is named by its word, with or without the icon on a desktop', async () => {
+  it('IconTextButton is named by its word', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     render(
       <>
         <IconTextButton icon={<svg />} label="Search" onClick={onClick} />
-        <IconTextButton icon={<svg />} label="Sign out" iconOnDesktop={false} />
+        <IconTextButton icon={<svg />} label="Sign out" />
       </>,
     );
 

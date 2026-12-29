@@ -32,7 +32,7 @@ export function ExpandableText({
   }, []);
 
   return (
-    <div className="max-w-85 text-small text-ink-soft">
+    <div className="text-small text-ink-soft">
       <div
         ref={measureRef}
         className={expanded ? 'whitespace-pre-line' : 'whitespace-pre-line line-clamp-2'}

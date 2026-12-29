@@ -1,7 +1,7 @@
 /** A tone is a hue with a meaning: good news, a caution, bad news, the accent, none, or a
  * stage of a vacancy. Each recipe below is one way to paint it from the colours in index.css. */
 
-/** An outlined label, its text and border in one hue: `Tag`, `Pill`. No fill: a table has many
+/** An outlined label, its text and border in one hue: `Tag`. No fill: a table has many
  * of them, and fills would draw the eye away from the titles. */
 export const TONE = {
   good: 'border-current/60 text-green-line',
@@ -40,19 +40,19 @@ export const TONE_TEXT = {
   offer: 'text-pink-ink',
 } as const satisfies Partial<Record<Tone, string>>;
 
-/** An outlined label in a colour with no meaning of its own, for a label the user owns: `Chip`.
+/** A tinted label in a colour with no meaning of its own, for a label the user owns: `Chip`.
  * A status takes a `Tone`, so it cannot take one of these. */
 export const CHIP_COLOR = {
-  grey: 'border-border-strong text-ink-muted',
-  green: 'border-current/60 text-green-line',
-  amber: 'border-amber-bright text-amber-line',
-  red: 'border-current/60 text-red-line',
-  blue: 'border-current/60 text-blue-line',
-  teal: 'border-current/60 text-teal-line',
-  violet: 'border-current/60 text-violet-line',
-  pink: 'border-current/60 text-pink-line',
-  orange: 'border-current/60 text-orange-line',
-  lime: 'border-current/60 text-lime-line',
+  grey: 'border-transparent bg-grey-soft text-grey-ink',
+  green: 'border-transparent bg-green-soft text-green-ink',
+  amber: 'border-transparent bg-amber-soft text-amber-ink',
+  red: 'border-transparent bg-red-soft text-red-ink',
+  blue: 'border-transparent bg-blue-soft text-blue-ink',
+  teal: 'border-transparent bg-teal-soft text-teal-ink',
+  violet: 'border-transparent bg-violet-soft text-violet-ink',
+  pink: 'border-transparent bg-pink-soft text-pink-ink',
+  orange: 'border-transparent bg-orange-soft text-orange-ink',
+  lime: 'border-transparent bg-lime-soft text-lime-ink',
 } as const;
 
 export type ChipColor = keyof typeof CHIP_COLOR;

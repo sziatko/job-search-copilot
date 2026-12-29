@@ -1,5 +1,6 @@
 import { View } from '@/components/ui/View';
 import { ApiKeysCard } from './ApiKeysCard';
+import { AppearanceCard } from './AppearanceCard';
 import { ConnectedAppsCard } from './ConnectedAppsCard';
 import { PasskeysCard } from './PasskeysCard';
 
@@ -10,6 +11,7 @@ export function SettingsPage() {
         <PasskeysCard />
         <ApiKeysCard />
         <ConnectedAppsCard />
+        <AppearanceCard />
       </div>
     </View>
   );

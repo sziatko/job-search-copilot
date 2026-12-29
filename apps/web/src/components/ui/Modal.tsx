@@ -107,7 +107,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={`relative w-full ${maxWidthClassName} rounded-xl border border-border bg-surface p-5 shadow-pop focus:outline-none`}
+        className={`relative w-full ${maxWidthClassName} rounded-md border border-border-strong bg-bg bg-glow-dialog p-5 shadow-pop focus:outline-none`}
       >
         {children}
       </div>

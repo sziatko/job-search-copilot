@@ -1,6 +1,6 @@
 import { type FormEvent, useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { DialogActions, DialogSub, DialogTitle } from '@/components/ui/Dialog';
+import { DialogActions, DialogHead, DialogSub, DialogTitle } from '@/components/ui/Dialog';
 import { Checkbox, Input, Label, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import type { ApplyDetails } from '@/lib/applications/types';
@@ -39,10 +39,12 @@ export function ApplyDialog({
   return (
     <Modal onClose={onCancel} labelledBy={titleId} maxWidthClassName="max-w-md">
       <form onSubmit={handleSubmit}>
-        <DialogTitle id={titleId}>{heading}</DialogTitle>
-        <DialogSub>
-          {title} — {company}
-        </DialogSub>
+        <DialogHead>
+          <DialogTitle id={titleId}>{heading}</DialogTitle>
+          <DialogSub>
+            {title} — {company}
+          </DialogSub>
+        </DialogHead>
 
         <div className="mt-4 space-y-4">
           <div>

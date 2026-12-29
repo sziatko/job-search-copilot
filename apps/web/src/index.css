@@ -21,7 +21,8 @@
    raw Tailwind palette name (bg-slate-50) or a raw colour in a component.
 --------------------------------------------------------------------------- */
 @theme {
-  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans:
+    "Google Sans Flex Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   --text-*: initial;
   /* A small label: a column header, a KPI's name, a nav section. */
@@ -59,41 +60,42 @@
   --text-display--font-weight: 500;
   --text-display--letter-spacing: -0.035em;
 
-  /* `rounded-full` is Tailwind's own and stays: the pills. */
+  /* `2xs`: a checkbox. `xs`: a score. `sm`: what the user
+     clicks or types in. `md`: a dialog, a box around controls. `rounded-full` is Tailwind's
+     own and stays: the user's own label (a vacancy's tag), a dot. */
   --radius-*: initial;
+  --radius-2xs: 4px;
+  --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-xl: 22px;
 
   --color-bg: light-dark(#f6f7f9, #131518);
   --color-surface: light-dark(#ffffff, #1b1e23);
   --color-surface-alt: light-dark(#eceef1, #2a2e35);
   --color-surface-sunken: light-dark(#e7eaee, #121417);
-  --color-border: light-dark(#e9ebef, #292d33);
+  --color-border: light-dark(#dde1e7, #2d3239);
   --color-border-strong: light-dark(#cdd2d9, #40454e);
-  /* A field the user types in. Its border is 3:1 on the page and on a card: it is all
-     that shows where the field is. */
-  --color-field: light-dark(#ffffff, #121417);
+  /* A field the user types in. It has no fill: its border, 3:1 on the page, is all
+     that shows where it is. */
   --color-border-field: light-dark(#80878f, #6f7682);
-  --color-button: light-dark(#ffffff, #2c3139);
-  --color-button-border: light-dark(#e0e3e8, #3a404a);
+  /* A button's fill, lighter than what is behind it, so it takes on the glow's colour. */
+  --color-button: light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.1));
+  --color-button-hover: light-dark(#ffffff, rgba(255, 255, 255, 0.2));
+  --color-button-border: light-dark(#cdd2d9, rgba(255, 255, 255, 0.75));
+  /* A row under the pointer. */
+  --color-hover: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.05));
   --color-ink: light-dark(#15181d, #f7f8fa);
   --color-ink-soft: light-dark(#3a4049, #d5d8de);
   --color-ink-muted: light-dark(#525963, #a9aeb8);
   --color-ink-faint: light-dark(#585f6a, #9ba1ac);
-  /* The current page's link in the sidebar, on `bg-nav`. */
-  --color-nav-ink: light-dark(#1a4aa0, #ffffff);
-  /* The palette. `{colour}-line`: the text of an outlined label (a tag, a status, a score),
-     4.5:1 on a card; its border is the same colour, lighter. A tag takes any of the ten:
-     `CHIP_COLOR` in `components/ui/tone.ts`. */
+  /* The palette. `{colour}-line`: the text of an outlined label (a status, a score), 4.5:1
+     on a card; its border is the same colour, lighter. */
   --color-green-line: light-dark(oklch(0.47 0.125 160), oklch(0.86 0.11 160));
   --color-amber-line: light-dark(oklch(0.5 0.11 88), oklch(0.88 0.155 97));
   /* The amber border: bright in both themes, as this is the one that asks for an action. */
   --color-amber-bright: light-dark(oklch(0.8 0.165 90), oklch(0.88 0.155 97));
   --color-red-line: light-dark(oklch(0.52 0.19 25), oklch(0.76 0.14 20));
   --color-blue-line: light-dark(oklch(0.47 0.125 252), oklch(0.86 0.11 252));
-  --color-teal-line: light-dark(oklch(0.47 0.125 205), oklch(0.86 0.11 205));
   --color-violet-line: light-dark(oklch(0.47 0.125 297), oklch(0.86 0.11 297));
   --color-pink-line: light-dark(oklch(0.47 0.125 343), oklch(0.86 0.11 343));
   --color-orange-line: light-dark(oklch(0.54 0.15 48), oklch(0.8 0.13 55));
@@ -102,7 +104,8 @@
   /* `{colour}-ink`: small text on the colour's own `{colour}-soft` fill (4.5:1, both
      themes), and a KPI's number. Green, amber and red carry a tone below, so they also have
      `{colour}` for a dot, a line, an icon, or text on a card. The dark theme's amber fill is
-     a bright yellow with dark text, so `amber-ink` works on that fill only. */
+     a bright yellow with dark text, so `amber-ink` works on that fill only.
+     A vacancy's tag takes any of the ten: `CHIP_COLOR` in `components/ui/tone.ts`. */
   --color-grey-ink: var(--color-ink-muted);
   --color-grey-soft: var(--color-surface-alt);
   --color-green: light-dark(#128a5f, #4cbb87);
@@ -116,9 +119,16 @@
   --color-red-soft: light-dark(oklch(0.87 0.085 20), oklch(0.38 0.125 20));
   --color-blue-ink: light-dark(oklch(0.36 0.08 250), oklch(0.92 0.1 252));
   --color-blue-soft: light-dark(oklch(0.9 0.06 250), oklch(0.4 0.1 252));
+  --color-teal-ink: light-dark(oklch(0.36 0.095 205), oklch(0.92 0.075 205));
+  --color-teal-soft: light-dark(oklch(0.9 0.075 205), oklch(0.42 0.075 205));
   --color-violet-ink: light-dark(oklch(0.36 0.095 297), oklch(0.92 0.1 297));
+  --color-violet-soft: light-dark(oklch(0.88 0.075 297), oklch(0.39 0.13 297));
   --color-pink-ink: light-dark(oklch(0.36 0.1 343), oklch(0.92 0.1 343));
+  --color-pink-soft: light-dark(oklch(0.89 0.085 343), oklch(0.4 0.125 343));
   --color-orange-ink: light-dark(oklch(0.36 0.1 58), oklch(0.92 0.1 50));
+  --color-orange-soft: light-dark(oklch(0.88 0.09 58), oklch(0.41 0.105 50));
+  --color-lime-ink: light-dark(oklch(0.36 0.1 125), oklch(0.92 0.1 128));
+  --color-lime-soft: light-dark(oklch(0.93 0.13 125), oklch(0.45 0.105 128));
   /* The tones, a colour with a meaning: `components/ui/tone.ts` combines them. */
   --color-accent: light-dark(#1f5cc4, #94c0ff);
   --color-accent-ink: light-dark(#1a4aa0, #d3e4ff);
@@ -136,30 +146,68 @@
   --color-scrim: light-dark(rgba(30, 36, 48, 0.38), rgba(8, 9, 11, 0.62));
   --color-scroll-thumb: light-dark(#c3cddc, #3f4757);
 
-  /* The light behind the top of the page. The page and the sticky top bar both paint it
-     with `bg-fixed`, so the bar hides what scrolls under it and still looks see-through. */
-  --background-image-glow:
+  /* The light behind the pages (`Glow`): three spots, each as big as the window and gone at its
+     own edge, so it is never cut. They drift apart, down the page and back, each in its own time. */
+  --background-image-glow-green: radial-gradient(
+    closest-side,
+    light-dark(rgba(124, 230, 200, 0.4), rgba(44, 212, 164, 0.34)),
+    transparent
+  );
+  --background-image-glow-blue: radial-gradient(
+    closest-side,
+    light-dark(rgba(136, 190, 252, 0.46), rgba(66, 138, 248, 0.4)),
+    transparent
+  );
+  --background-image-glow-violet: radial-gradient(
+    closest-side,
+    light-dark(rgba(184, 168, 250, 0.42), rgba(134, 100, 250, 0.4)),
+    transparent
+  );
+  --animate-drift-green: drift-green 26s ease-in-out infinite;
+  --animate-drift-blue: drift-blue 32s ease-in-out infinite;
+  --animate-drift-violet: drift-violet 38s ease-in-out infinite;
+  @keyframes drift-green {
+    33% {
+      transform: translate(45%, 45%) scale(1.15);
+    }
+    66% {
+      transform: translate(5%, 85%);
+    }
+  }
+  @keyframes drift-blue {
+    33% {
+      transform: translate(-35%, 70%);
+    }
+    66% {
+      transform: translate(35%, 40%) scale(1.2);
+    }
+  }
+  @keyframes drift-violet {
+    33% {
+      transform: translate(-15%, 40%) scale(1.1);
+    }
+    66% {
+      transform: translate(-50%, 80%);
+    }
+  }
+  /* The same light in a dialog: half as strong, and gone above a table's sticky header, which
+     paints the plain `bg`. */
+  --background-image-glow-dialog:
     radial-gradient(
-      700px 340px at 20% -50px,
-      light-dark(rgba(124, 230, 200, 0.4), rgba(44, 212, 164, 0.38)),
+      60% 170px at 15% -40px,
+      light-dark(rgba(124, 230, 200, 0.3), rgba(44, 212, 164, 0.2)),
       transparent 72%
     ),
     radial-gradient(
-      760px 370px at 52% -80px,
-      light-dark(rgba(136, 190, 252, 0.46), rgba(66, 138, 248, 0.44)),
+      60% 180px at 52% -45px,
+      light-dark(rgba(136, 190, 252, 0.34), rgba(66, 138, 248, 0.23)),
       transparent 72%
     ),
     radial-gradient(
-      700px 350px at 86% -50px,
-      light-dark(rgba(184, 168, 250, 0.4), rgba(134, 100, 250, 0.45)),
+      60% 170px at 90% -40px,
+      light-dark(rgba(184, 168, 250, 0.3), rgba(134, 100, 250, 0.24)),
       transparent 72%
     );
-  /* The current page's link in the sidebar. */
-  --background-image-nav: linear-gradient(
-    90deg,
-    light-dark(#ffffff, rgba(63, 214, 168, 0.3)),
-    light-dark(#ffffff, rgba(100, 140, 250, 0.42))
-  );
   /* A funnel bar, and the last stage's. */
   --background-image-funnel: linear-gradient(
     90deg,
@@ -179,12 +227,8 @@
 
   --default-transition-duration: 180ms;
 
-  /* Named -card/-pop rather than -sm/-md: those two are Tailwind's own theme
-     keys, and declaring them here would silently override shadow-sm/shadow-md. */
-  --shadow-card:
-    inset 0 1px 0 light-dark(transparent, rgba(255, 255, 255, 0.07)),
-    0 18px 36px -28px light-dark(rgba(30, 45, 75, 0.45), rgba(0, 0, 0, 0.6));
-  --shadow-nav: 0 1px 3px light-dark(rgba(25, 35, 55, 0.13), transparent);
+  /* Named -pop rather than -md: that one is Tailwind's own theme key, and declaring it
+     here would silently override it. */
   --shadow-pop: 0 8px 22px light-dark(rgba(18, 21, 30, 0.09), rgba(0, 0, 0, 0.4));
   /* A sticky table header's bottom line: a border would be painted with the table
      under `border-collapse` and detach from the header while scrolling. */
@@ -201,6 +245,11 @@
       background-position: -100% 0;
     }
   }
+}
+
+/* Cuts an element, its `fixed` children too, to its own box: `overflow` lets those out. */
+@utility clip-box {
+  clip-path: inset(0);
 }
 
 /* The width below which the sidebar becomes a drawer. */
@@ -240,7 +289,7 @@
 
 @layer base {
   body {
-    @apply bg-bg bg-glow bg-fixed text-ink antialiased font-sans;
+    @apply bg-bg text-ink antialiased font-sans;
   }
   h1,
   h2,

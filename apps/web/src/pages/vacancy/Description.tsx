@@ -27,13 +27,13 @@ export function Description({ text }: { text: string | null }) {
           {text}
         </div>
         {clampable && !expanded && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-b/srgb from-transparent to-surface" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-b/srgb from-transparent to-bg" />
         )}
       </div>
       {clampable && (
         <button
           type="button"
-          className="mx-4 mt-2 mb-4 inline-flex cursor-pointer items-center gap-1 rounded-full border border-button-border bg-button px-4 py-2 text-small font-semibold text-ink hover:bg-button-border"
+          className="mx-4 mt-2 mb-4 inline-flex cursor-pointer items-center gap-1 rounded-sm border border-button-border bg-button px-4 py-2 text-small font-medium text-ink hover:bg-button-hover"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >

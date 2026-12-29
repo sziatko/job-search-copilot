@@ -1,6 +1,6 @@
 import { type FormEvent, useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { DialogActions, DialogSub, DialogTitle } from '@/components/ui/Dialog';
+import { DialogActions, DialogHead, DialogSub, DialogTitle } from '@/components/ui/Dialog';
 import { Label, Textarea } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 
@@ -29,10 +29,12 @@ export function SaveForLaterDialog({
   return (
     <Modal onClose={onCancel} labelledBy={titleId} maxWidthClassName="max-w-md">
       <form onSubmit={handleSubmit}>
-        <DialogTitle id={titleId}>Save for later</DialogTitle>
-        <DialogSub>
-          {title} — {company}
-        </DialogSub>
+        <DialogHead>
+          <DialogTitle id={titleId}>Save for later</DialogTitle>
+          <DialogSub>
+            {title} — {company}
+          </DialogSub>
+        </DialogHead>
 
         <div className="mt-4">
           <Label htmlFor={commentId}>Comment</Label>

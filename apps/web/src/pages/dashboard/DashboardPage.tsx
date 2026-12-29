@@ -87,9 +87,8 @@ export function DashboardPage() {
         <Card className="flex flex-col" data-testid="review-card">
           <ReviewHead />
           {/* The grid stretches both cards to the height of the taller one, and the list
-              counts in it, so no row is ever cut. `overflow-y-auto` only clips a row's
-              hover to the card's round corners. */}
-          <div className={`${REVIEW_BOX} overflow-y-auto`}>
+              counts in it, so no row is ever cut. */}
+          <div className={REVIEW_BOX}>
             <ReviewQueue items={reviewQueue} />
           </div>
         </Card>

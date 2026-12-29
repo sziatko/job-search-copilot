@@ -2,9 +2,7 @@
 import './lib/zod-config';
 // Self-hosted, not Google Fonts: the same files on every machine, so the visual tests'
 // screenshots match (ADR-0037).
-import '@fontsource/geist/400.css';
-import '@fontsource/geist/500.css';
-import '@fontsource/geist/600.css';
+import '@fontsource-variable/google-sans-flex';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
