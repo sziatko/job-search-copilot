@@ -48,8 +48,7 @@ each with a one-line doc comment saying what it is for.
 What a primitive does not cover is styled from the tokens in `index.css` (its header
 comment has the details), and `src/styles.test.ts` fails on anything else:
 
-- **Text by role, not by size**: `text-overline` (a small uppercase label — add
-  `uppercase`), `text-caption` (meta, tags, tips), `text-small` (a sub-line),
+- **Text by role, not by size**: `text-overline` (a small label), `text-caption` (meta, tags, tips), `text-small` (a sub-line),
   `text-body` (the reading size), `text-title` (a card's), `text-heading` (a dialog's),
   `text-page` (the top bar's), `text-headline` (a page's subject), `text-display` (a
   KPI's number). A role brings its line height, weight and letter-spacing; a
@@ -60,9 +59,10 @@ comment has the details), and `src/styles.test.ts` fails on anything else:
   value (`w-[35%]` is `w-7/20`); the few CSS ones that stay are listed in the spec.
 - **Colour by meaning**: neutrals (`bg`, `surface*`, `border*`, `ink*` — `ink-faint` for
   secondary text only), and a tone from `tone.ts` for anything that says good, caution,
-  bad or accent: `TONE` (a tinted label), `TONE_FILL` (a badge), `TONE_TEXT` (a big
-  number), `TONE_DOT` (a dot, a bar). A status's tone is its `STATUS_TAGS` entry
+  bad or accent, or names a stage (`saved`, `interview`, `offer`, `closed`): `TONE` (a tinted label), `TONE_FILL` (a badge), `TONE_TEXT` (a big
+  number). A status's tone is its `STATUS_TAGS` entry
   (`lib/vacancies/constants.ts`) — one map, so a status looks the same everywhere.
+- **Numbers that line up or change in place** take `tabular-nums`; there is no mono face.
 - **Meta beside the content** (a date, a time ago, a ratio) is a `Meta`.
 - **A label the user owns** (a vacancy's tag, removable with an `onRemove`) is a `Chip`, `Tag`'s
   shape in a colour of `CHIP_COLOR`, which means nothing of its own; `Tag` stays a status label and
