@@ -59,7 +59,7 @@ comment has the details), and `src/styles.test.ts` fails on anything else:
   value (`w-[35%]` is `w-7/20`); the few CSS ones that stay are listed in the spec.
 - **Colour by meaning**: neutrals (`bg`, `surface*`, `border*`, `ink*` — `ink-faint` for
   secondary text only), and a tone from `tone.ts` for anything that says good, caution,
-  bad or accent, or names a stage (`saved`, `interview`, `offer`, `closed`): `TONE` (a tinted label), `TONE_FILL` (a badge), `TONE_TEXT` (a big
+  bad or accent, or names a stage (`fresh`, `saved`, `declined`…): `TONE` (a tinted label), `TONE_FILL` (a badge), `TONE_TEXT` (a big
   number). A status's tone is its `STATUS_TAGS` entry
   (`lib/vacancies/constants.ts`) — one map, so a status looks the same everywhere.
 - **Numbers that line up or change in place** take `tabular-nums`; there is no mono face.

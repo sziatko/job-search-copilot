@@ -5,16 +5,16 @@ describe('STATUS_TAGS', () => {
   it('gives every status its tone', () => {
     const tones = Object.entries(STATUS_TAGS).map(([status, { tone }]) => [status, tone]);
     expect(Object.fromEntries(tones)).toEqual({
-      NEW: 'neutral',
+      NEW: 'fresh',
       NOT_REVIEWED: 'neutral',
       SAVED_FOR_LATER: 'saved',
-      DECLINED: 'closed',
+      DECLINED: 'declined',
       UNAVAILABLE: 'closed',
-      FILTERED_OUT: 'closed',
+      FILTERED_OUT: 'filtered',
       APPLIED: 'good',
       ACTION_NEEDED: 'warn',
       INTERVIEW: 'interview',
-      AWAITING: 'neutral',
+      AWAITING: 'awaiting',
       OFFER: 'offer',
       REJECTED: 'bad',
     });

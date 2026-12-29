@@ -12,9 +12,6 @@ import {
 } from '@/lib/applications/types';
 import { STATUS_TAGS } from '@/lib/vacancies/constants';
 
-// Which tiles get a coloured value, in their status's tone.
-const TONED: ApplicationStatus[] = ['OFFER', 'INTERVIEW', 'ACTION_NEEDED', 'APPLIED', 'REJECTED'];
-
 // Always show these two; then any other status with a non-zero count, so an
 // empty pipeline doesn't render a row of zeros.
 const ALWAYS: ApplicationStatus[] = ['APPLIED', 'REJECTED'];
@@ -106,7 +103,7 @@ export function ApplicationsKpis({
           key={status}
           label={APPLICATION_STATUS_LABELS[status]}
           value={stats.byStatus[status] ?? 0}
-          tone={TONED.includes(status) ? STATUS_TAGS[status].tone : undefined}
+          tone={STATUS_TAGS[status].tone}
           {...quickFilter(status)}
         />
       ))}
