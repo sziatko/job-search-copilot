@@ -108,3 +108,71 @@ describe('styles', () => {
     ).toEqual([]);
   });
 });
+
+describe('text over the glow', () => {
+  const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const luminance = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const hex = (value: string) => [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
+
+  /** An `oklch()` as linear RGB: the CSS Color 4 matrices. */
+  function oklch(l: number, c: number, h: number): number[] {
+    const a = c * Math.cos((h * Math.PI) / 180);
+    const b = c * Math.sin((h * Math.PI) / 180);
+    const [x, y, z] = [
+      l + 0.3963377774 * a + 0.2158037573 * b,
+      l - 0.1055613458 * a - 0.0638541728 * b,
+      l - 0.0894841775 * a - 1.291485548 * b,
+    ].map((v) => v ** 3);
+    return [
+      4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z,
+      -1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z,
+      -0.0041960863 * x - 0.7034186147 * y + 1.707614701 * z,
+    ].map((v) => Math.min(1, Math.max(0, v)));
+  }
+
+  /** The two sides of a token's `light-dark()`, through any `var()`. */
+  function sides(token: string): string[] {
+    const value = new RegExp(`--color-${token}:\\s*([^;]+);`).exec(css)?.[1] ?? '';
+    const alias = /^var\(--color-([a-z-]+)\)$/.exec(value);
+    return alias ? sides(alias[1]) : (value.match(/#[0-9a-f]{6}|oklch\([^)]+\)/g) ?? []);
+  }
+
+  function textLuminance(value: string): number {
+    if (value.startsWith('#')) return luminance(hex(value).map((c) => linear(c / 255)));
+    const [l, c, h] = (value.match(/[\d.]+/g) ?? []).map(Number);
+    return luminance(oklch(l, c, h));
+  }
+
+  /** The page where all three spots meet at their full strength: the worst the drift gives. */
+  function brightestGlow(side: number): number {
+    const page = ['green', 'blue', 'violet'].reduce(
+      (under, spot) => {
+        const rule = new RegExp(`--background-image-glow-${spot}:[^;]+;`).exec(css)?.[0] ?? '';
+        const colour = rule.match(/rgba\([^)]+\)/g)?.[side] ?? '';
+        const [r, g, b, alpha] = (colour.match(/[\d.]+/g) ?? []).map(Number);
+        return [r, g, b].map((c, i) => c * alpha + under[i] * (1 - alpha));
+      },
+      hex(sides('bg')[side]),
+    );
+    return luminance(page.map((c) => linear(c / 255)));
+  }
+
+  const TEXT = [
+    ...['ink', 'ink-soft', 'ink-muted', 'ink-faint', 'accent', 'warn'],
+    ...['good-ink', 'bad-ink', 'violet-ink', 'orange-ink', 'pink-ink'],
+    ...COLOURS.filter((name) => name.endsWith('-line')),
+  ];
+
+  it.each([
+    ['light', 0],
+    ['dark', 1],
+  ] as const)('keeps 4.5:1 in the %s theme, wherever the spots drift', (_, side) => {
+    const page = brightestGlow(side);
+    const low = TEXT.flatMap((name) => {
+      const text = textLuminance(sides(name)[side]);
+      const ratio = (Math.max(text, page) + 0.05) / (Math.min(text, page) + 0.05);
+      return ratio >= 4.5 ? [] : [`${name} ${ratio.toFixed(2)}`];
+    });
+    expect(low).toEqual([]);
+  });
+});

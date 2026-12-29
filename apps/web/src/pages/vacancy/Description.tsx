@@ -19,16 +19,12 @@ export function Description({ text }: { text: string | null }) {
 
   return (
     <>
-      <div className="relative">
-        <div
-          ref={bodyRef}
-          className={`overflow-hidden whitespace-pre-line px-4 pb-4 text-body text-ink-soft ${expanded ? '' : 'max-h-55'}`}
-        >
-          {text}
-        </div>
-        {clampable && !expanded && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-b/srgb from-transparent to-bg" />
-        )}
+      {/* The last 64 px of the clamped 220 fade: the text itself, as the page behind it moves. */}
+      <div
+        ref={bodyRef}
+        className={`overflow-hidden whitespace-pre-line px-4 pb-4 text-body text-ink-soft ${expanded ? '' : 'max-h-55'} ${clampable && !expanded ? 'mask-b-from-39' : ''}`}
+      >
+        {text}
       </div>
       {clampable && (
         <button

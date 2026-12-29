@@ -124,7 +124,7 @@ export function RoleMeta({
  * which would stretch the row and push the line around as it appears. 24 px to hit; the
  * negative margin keeps the line's height. */
 const META_BUTTON =
-  'relative ml-2 -mb-1 inline-flex h-6 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-sm bg-button px-1 align-middle text-caption font-semibold text-ink-muted hover:bg-button-hover hover:text-ink aria-disabled:opacity-50 [&_svg]:size-3';
+  'relative ml-2 -mb-1 inline-flex h-6 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-sm bg-button px-1 align-middle text-caption font-semibold text-ink-soft hover:bg-button-hover hover:text-ink aria-disabled:opacity-50 [&_svg]:size-3';
 
 /** Opens the company's other vacancies; none when the row is its company's only one. */
 export function CompanyHistoryButton({

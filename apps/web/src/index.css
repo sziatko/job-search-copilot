@@ -22,7 +22,8 @@
 --------------------------------------------------------------------------- */
 @theme {
   --font-sans:
-    "Google Sans Flex Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    "Google Sans Flex Variable", "Onest Variable", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
 
   --text-*: initial;
   /* A small label: a column header, a KPI's name, a nav section. */
@@ -60,7 +61,7 @@
   --text-display--font-weight: 500;
   --text-display--letter-spacing: -0.035em;
 
-  /* `2xs`: a checkbox. `xs`: a score. `sm`: what the user
+  /* `2xs`: a checkbox. `xs`: a small label's placeholder. `sm`: what the user
      clicks or types in. `md`: a dialog, a box around controls. `rounded-full` is Tailwind's
      own and stays: the user's own label (a vacancy's tag), a dot. */
   --radius-*: initial;
@@ -86,21 +87,21 @@
   --color-hover: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.05));
   --color-ink: light-dark(#15181d, #f7f8fa);
   --color-ink-soft: light-dark(#3a4049, #d5d8de);
-  --color-ink-muted: light-dark(#525963, #a9aeb8);
-  --color-ink-faint: light-dark(#585f6a, #9ba1ac);
-  /* The palette. `{colour}-line`: the text of an outlined label (a status, a score), 4.5:1
-     on a card; its border is the same colour, lighter. */
-  --color-green-line: light-dark(oklch(0.47 0.125 160), oklch(0.86 0.11 160));
-  --color-amber-line: light-dark(oklch(0.5 0.11 88), oklch(0.88 0.155 97));
+  --color-ink-muted: light-dark(#525963, #b6bbc4);
+  --color-ink-faint: light-dark(#585f6a, #adb2bc);
+  /* The palette. `{colour}-line`: the text of a status or a score, 4.5:1 on the page
+     with the glow at its brightest (`styles.test.ts`); a border beside it is the same colour, lighter. */
+  --color-green-line: light-dark(oklch(0.46 0.125 160), oklch(0.86 0.11 160));
+  --color-amber-line: light-dark(oklch(0.48 0.11 88), oklch(0.88 0.155 97));
   /* The amber border: bright in both themes, as this is the one that asks for an action. */
   --color-amber-bright: light-dark(oklch(0.8 0.165 90), oklch(0.88 0.155 97));
-  --color-red-line: light-dark(oklch(0.52 0.19 25), oklch(0.76 0.14 20));
+  --color-red-line: light-dark(oklch(0.5 0.19 25), oklch(0.78 0.14 20));
   --color-blue-line: light-dark(oklch(0.47 0.125 252), oklch(0.86 0.11 252));
   --color-violet-line: light-dark(oklch(0.47 0.125 297), oklch(0.86 0.11 297));
   --color-pink-line: light-dark(oklch(0.47 0.125 343), oklch(0.86 0.11 343));
-  --color-orange-line: light-dark(oklch(0.54 0.15 48), oklch(0.8 0.13 55));
+  --color-orange-line: light-dark(oklch(0.49 0.15 48), oklch(0.8 0.13 55));
   --color-lime-line: light-dark(oklch(0.47 0.125 128), oklch(0.86 0.11 128));
-  --color-brown-line: light-dark(oklch(0.44 0.085 45), oklch(0.74 0.075 50));
+  --color-brown-line: light-dark(oklch(0.44 0.085 45), oklch(0.77 0.075 50));
   /* `{colour}-ink`: small text on the colour's own `{colour}-soft` fill (4.5:1, both
      themes), and a KPI's number. Green, amber and red carry a tone below, so they also have
      `{colour}` for a dot, a line, an icon, or text on a card. The dark theme's amber fill is
@@ -130,7 +131,7 @@
   --color-lime-ink: light-dark(oklch(0.36 0.1 125), oklch(0.92 0.1 128));
   --color-lime-soft: light-dark(oklch(0.93 0.13 125), oklch(0.45 0.105 128));
   /* The tones, a colour with a meaning: `components/ui/tone.ts` combines them. */
-  --color-accent: light-dark(#1f5cc4, #94c0ff);
+  --color-accent: light-dark(#1d57b9, #94c0ff);
   --color-accent-ink: light-dark(#1a4aa0, #d3e4ff);
   --color-accent-soft: light-dark(#d3e4ff, #29416b);
   --color-good: var(--color-green);
@@ -147,20 +148,20 @@
   --color-scroll-thumb: light-dark(#c3cddc, #3f4757);
 
   /* The light behind the pages (`Glow`): three spots, each as big as the window and gone at its
-     own edge, so it is never cut. They drift apart, down the page and back, each in its own time. */
+     own edge, so it is never cut. Text must pass over the three together (`styles.test.ts`). They drift apart, down the page and back, each in its own time. */
   --background-image-glow-green: radial-gradient(
     closest-side,
-    light-dark(rgba(124, 230, 200, 0.4), rgba(44, 212, 164, 0.34)),
+    light-dark(rgba(124, 230, 200, 0.2), rgba(44, 212, 164, 0.14)),
     transparent
   );
   --background-image-glow-blue: radial-gradient(
     closest-side,
-    light-dark(rgba(136, 190, 252, 0.46), rgba(66, 138, 248, 0.4)),
+    light-dark(rgba(136, 190, 252, 0.23), rgba(66, 138, 248, 0.16)),
     transparent
   );
   --background-image-glow-violet: radial-gradient(
     closest-side,
-    light-dark(rgba(184, 168, 250, 0.42), rgba(134, 100, 250, 0.4)),
+    light-dark(rgba(184, 168, 250, 0.21), rgba(134, 100, 250, 0.16)),
     transparent
   );
   --animate-drift-green: drift-green 26s ease-in-out infinite;
@@ -190,7 +191,7 @@
       transform: translate(-50%, 80%);
     }
   }
-  /* The same light in a dialog: half as strong, and gone above a table's sticky header, which
+  /* The same light in a dialog: it stands still, and is gone above a table's sticky header, which
      paints the plain `bg`. */
   --background-image-glow-dialog:
     radial-gradient(

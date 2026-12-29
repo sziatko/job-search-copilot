@@ -257,13 +257,36 @@ test('Show full description / Show less', async ({ page, db }) => {
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   const text = page.getByText(paragraph.trim());
   const clamped = await text.evaluate((el) => el.clientHeight);
+  // The text itself fades. A fade painted over it in the page's colour shows as a band on the glow.
+  await expect(text).not.toHaveCSS('mask-image', 'none');
   await more.click();
   const less = page.getByRole('button', { name: 'Show less' });
   await expect(less).toHaveAttribute('aria-expanded', 'true');
   expect(await text.evaluate((el) => el.clientHeight)).toBeGreaterThan(clamped);
+  await expect(text).toHaveCSS('mask-image', 'none');
 
   await less.click();
   await expect(more).toBeVisible();
+});
+
+test('Cyrillic text has a font of its own, not the system one', async ({ page, db }) => {
+  const { id } = await pick(db, { status: 'NOT_REVIEWED' });
+  await db.vacancy.update({ where: { id }, data: { title: 'Розробник React' } });
+  await page.goto(`/vacancies/${id}`);
+  await expect(page.getByRole('heading', { name: 'Розробник React' })).toBeVisible();
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  await expect(async () => {
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: 'main h1',
+    });
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    expect(fonts.map((font) => font.isCustomFont)).toEqual([true, true]);
+  }).toPass({ timeout: 5_000 });
 });
 
 test('Add comment', async ({ page, db }) => {
