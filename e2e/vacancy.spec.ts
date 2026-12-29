@@ -134,6 +134,29 @@ test('a plain status move, and the Status history timeline gains the step', asyn
   await expect(timeline(page).last()).toHaveText('Unavailable');
 });
 
+test('on a phone the keyboard reaches the status history and scrolls it', async ({ page, db }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { id } = await typicalVacancy(db);
+  await db.statusChange.createMany({
+    data: [
+      { vacancyId: id, status: 'SAVED_FOR_LATER', createdAt: new Date(Date.now() + 1000) },
+      { vacancyId: id, status: 'NOT_REVIEWED', createdAt: new Date(Date.now() + 2000) },
+    ],
+  });
+  await page.goto(`/vacancies/${id}`);
+  const history = page.getByRole('group', { name: 'Status history' });
+  await expect(history).toBeVisible();
+
+  await statusSelect(page).focus();
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(history).toBeFocused({ timeout: 100 });
+  }).toPass({ timeout: 5_000 });
+  expect(await history.evaluate((el) => el.scrollLeft)).toBe(0);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => history.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+});
+
 test('Save for later with a comment', async ({ page, db }) => {
   const comment = 'Check the on-call rota before applying.';
   const { id } = await pick(db, { status: 'NOT_REVIEWED' });

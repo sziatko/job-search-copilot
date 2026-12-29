@@ -7,6 +7,10 @@ export function tagClass(dense: boolean): string {
   return `inline-flex items-center whitespace-nowrap rounded-full border px-2 ${dense ? 'py-0' : 'py-1'} font-sans text-caption font-semibold`;
 }
 
+/** The × of a chip: 24 px to hit, with margins that keep the chip's own height. */
+export const CHIP_REMOVE =
+  'flex size-6 -my-1 -mr-1 flex-none cursor-pointer items-center justify-center hover:opacity-70 [&_svg]:size-3';
+
 /** A word-sized status label: a vacancy's status, the analyzer's recommendation. */
 export function Tag({
   tone,

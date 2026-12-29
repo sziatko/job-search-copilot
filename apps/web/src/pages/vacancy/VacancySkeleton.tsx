@@ -67,9 +67,9 @@ function TimelineSkeleton() {
     </div>
   );
   return (
-    <div className="flex items-center overflow-hidden px-4 py-4">
+    <div className="flex items-start overflow-hidden px-4 py-4">
       {step}
-      <Skeleton className="mb-5 h-0.5 w-15" />
+      <Skeleton className="mt-3 h-0.5 w-15" />
       {step}
     </div>
   );

@@ -1,6 +1,6 @@
 import { SEED_VACANCIES } from '@job-search-copilot/core';
 import type { Locator, Page } from '@playwright/test';
-import { expectRowHeight, holdRequest } from './boxes';
+import { boxOf, expectRowHeight, holdRequest } from './boxes';
 import { expect, test } from './fixtures';
 import { expectOneRow } from './phone';
 import { seedCount, seedStatus } from './seed';
@@ -471,3 +471,51 @@ test('the meta buttons are one size', async ({ page }) => {
   expect(Math.abs(history.height - addTag.height), sizes).toBeLessThanOrEqual(1);
   expect(Math.abs(history.width - addTag.width), sizes).toBeLessThanOrEqual(1);
 });
+
+for (const width of [1440, 390]) {
+  test(`a row's small buttons are easy to hit and apart from each other, ${width} px wide`, async ({
+    page,
+    db,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/vacancies');
+    const row = rows(page)
+      .filter({ has: page.getByRole('button', { name: /other vacanc/ }) })
+      .first();
+    const vacancyId = Number((await row.getByText(ID).textContent())?.slice(1));
+    const tags = await db.tag.findMany();
+    await db.vacancyTag.deleteMany({ where: { vacancyId } });
+    await db.vacancyTag.createMany({
+      data: tags.map(({ id: tagId, userId }) => ({ vacancyId, tagId, userId })),
+    });
+    await page.reload();
+
+    const tagged = rowOf(page, String(vacancyId));
+    const removes = tagged.getByRole('button', { name: /^Remove tag/ });
+    await expect(removes).toHaveCount(tags.length);
+    const buttons = [
+      tagged.getByRole('button', { name: /other vacanc/ }),
+      tagged.getByRole('button', { name: 'Add tag' }),
+      ...(await removes.all()),
+    ];
+    const boxes = await Promise.all(buttons.map(boxOf));
+    for (const box of boxes) {
+      expect(Math.min(box.width, box.height), JSON.stringify(box)).toBeGreaterThanOrEqual(24);
+    }
+    // The title is a link of its own, right above them.
+    boxes.push(await boxOf(tagged.getByRole('link').first()));
+    const overlaps = boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height,
+        )
+        .map((b) => [a, b]),
+    );
+    expect(overlaps).toEqual([]);
+  });
+}

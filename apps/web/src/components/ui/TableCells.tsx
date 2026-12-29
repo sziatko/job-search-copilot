@@ -117,9 +117,10 @@ export function RoleMeta({
 }
 
 /** A button on the meta line, shaped for its text rather than an icon button's 30px square,
- * which would stretch the row and push the line around as it appears. */
+ * which would stretch the row and push the line around as it appears. 24 px to hit; the
+ * negative margin keeps the line's height. */
 const META_BUTTON =
-  'relative ml-2 inline-flex h-5 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-full bg-surface-alt px-1 align-middle text-caption font-semibold text-ink-muted hover:bg-accent-soft hover:text-accent-ink aria-disabled:opacity-50 [&_svg]:size-3';
+  'relative ml-2 -mb-1 inline-flex h-6 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-full bg-surface-alt px-1 align-middle text-caption font-semibold text-ink-muted hover:bg-accent-soft hover:text-accent-ink aria-disabled:opacity-50 [&_svg]:size-3';
 
 /** Opens the company's other vacancies; none when the row is its company's only one. */
 export function CompanyHistoryButton({

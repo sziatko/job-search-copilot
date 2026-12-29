@@ -3,6 +3,7 @@ import { Meta } from '@/components/ui/Meta';
 import { date } from '@/lib/dates';
 import { STATUS_LABELS } from '@/lib/vacancies/constants';
 import type { VacancyDetail, VacancyStatus } from '@/lib/vacancies/types';
+import { CARD_TITLES } from './VacancySkeleton';
 
 /** The statuses that end a vacancy: a bad one, and the good one. */
 const CLOSED_BAD: readonly VacancyStatus[] = [
@@ -54,7 +55,7 @@ const CONNECTOR = {
 /** Fixed, not flex-1: a short timeline stays compact at the left edge, and a long one
  * lays its steps out evenly (the card scrolls sideways). */
 function Connector({ kind }: { kind: keyof typeof CONNECTOR }) {
-  return <div className={`mb-5 h-0.5 w-15 ${CONNECTOR[kind]}`} />;
+  return <div className={`mt-3 h-0.5 w-15 ${CONNECTOR[kind]}`} />;
 }
 
 /** Every `StatusChange`, oldest first. The last step is where the vacancy is now:
@@ -64,7 +65,14 @@ export function Timeline({ steps }: { steps: VacancyDetail['timeline'] }) {
   const open = last !== undefined && closedAs(last) === 'open';
 
   return (
-    <div className="flex items-center overflow-x-auto px-4 py-4">
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
+    <div
+      role="group"
+      aria-label={CARD_TITLES.history}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it only when it has focus
+      tabIndex={0}
+      className="flex items-start overflow-x-auto px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    >
       {steps.map((step, i) => {
         const closed = closedAs(step.status);
         const isLast = i === steps.length - 1;

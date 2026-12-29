@@ -30,7 +30,7 @@ export function VacancyTags({
   const list = useRef<HTMLUListElement>(null);
   if (tags.length === 0) return null;
   return (
-    <ul ref={list} aria-label="Tags" className={`${dense ? 'mt-1' : 'mt-2'} flex flex-wrap gap-1`}>
+    <ul ref={list} aria-label="Tags" className="mt-2 flex flex-wrap gap-x-1 gap-y-2">
       {tags.map((tag, index) => (
         <li key={tag.id} className="max-w-full">
           {edit ? (
