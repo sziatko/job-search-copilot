@@ -49,10 +49,11 @@ export function IconsSkeleton({ count }: { count: number }) {
   );
 }
 
-/** A long comment while it loads: its two clamped lines and the "Show more" under them. */
+/** A long comment while it loads: its three clamped lines and the "Show more" under them. */
 export function CommentSkeleton() {
   return (
     <div>
+      <LineSkeleton width="w-full" />
       <LineSkeleton width="w-full" />
       <LineSkeleton width="w-4/5" />
       <LineSkeleton width="w-16" height="h-5.5" />

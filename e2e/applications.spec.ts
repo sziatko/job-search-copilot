@@ -327,7 +327,7 @@ test('a longer table shrinks the tiles, and the top brings them back', async ({ 
 });
 
 test("the merged comment's Show more / Show less", async ({ page, db }) => {
-  // An interview row: the analysis, the applying note and two rounds — past two lines.
+  // An interview row: the analysis, the applying note and two rounds — past three lines.
   const { id } = await db.vacancy.findFirstOrThrow({
     where: { status: 'INTERVIEW' },
     orderBy: { id: 'asc' },

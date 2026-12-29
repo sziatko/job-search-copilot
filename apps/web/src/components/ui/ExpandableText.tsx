@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { Button } from './Button';
 
 /**
- * A table cell's long text, clamped to two lines, with a "Show more" toggle that
+ * A table cell's long text, clamped to three lines, with a "Show more" toggle that
  * appears only when the text actually overflows — a comment that already fits would
  * otherwise get a button that does nothing. Line breaks count in both states: clamped
  * too, or `a\nb\nc` would fit on one line and never offer the button. `children` as a
@@ -35,7 +35,7 @@ export function ExpandableText({
     <div className="text-small text-ink-soft">
       <div
         ref={measureRef}
-        className={expanded ? 'whitespace-pre-line' : 'whitespace-pre-line line-clamp-2'}
+        className={expanded ? 'whitespace-pre-line' : 'whitespace-pre-line line-clamp-3'}
       >
         {typeof children === 'function' ? children(expanded) : children}
       </div>

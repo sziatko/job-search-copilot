@@ -41,11 +41,11 @@ describe('ExpandableText', () => {
   it('keeps line breaks both clamped and expanded', () => {
     render(<ExpandableText>{`First line\n${LONG}`}</ExpandableText>);
     const block = screen.getByText(/first line/i);
-    expect(block).toHaveClass('whitespace-pre-line', 'line-clamp-2');
+    expect(block).toHaveClass('whitespace-pre-line', 'line-clamp-3');
 
     fireEvent.click(screen.getByRole('button', { name: /show more/i }));
     expect(block).toHaveClass('whitespace-pre-line');
-    expect(block).not.toHaveClass('line-clamp-2');
+    expect(block).not.toHaveClass('line-clamp-3');
   });
 
   it('shows no control when the text fits', () => {
