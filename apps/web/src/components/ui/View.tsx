@@ -1,6 +1,7 @@
 import type { HTMLAttributes } from 'react';
 
-const PAD = 'px-7 pt-4 narrow:px-4 narrow:pt-3';
+// No padding on top: the top bar's own 16 px is the gap, the same as between two cards.
+const PAD = 'px-7 narrow:px-4';
 
 /**
  * A page's body, under the topbar, and its `main` landmark: a page renders one.

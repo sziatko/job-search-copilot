@@ -17,9 +17,10 @@ const VARIANTS = {
   danger: `${TEXT} border-transparent bg-bad text-bg hover:bg-bad-ink`,
   /** Text only, for a toggle inside other text ("Show more"). */
   ghost: 'pt-1 text-small text-accent',
-  icon: `${ICON} hover:bg-accent-soft hover:text-accent-ink`,
-  /** Keeps the red on hover: turning accent would read as harmless on the one
-   * control in a row that is not. */
+  icon: `${ICON} hover:bg-button-border hover:text-ink`,
+  /** An icon button that sets a status: on hover, that status's colour. */
+  iconGood: `${ICON} hover:bg-good-soft hover:text-good-ink`,
+  iconSaved: `${ICON} hover:bg-blue-soft hover:text-blue-ink`,
   iconDanger: `${ICON} hover:bg-bad-soft hover:text-bad-ink`,
 } as const;
 
@@ -44,7 +45,7 @@ export function Button({
 // One rule in two places: this is ICON and `icon`'s hover, behind `narrow:`. Tailwind finds
 // only class names written out in full, so it cannot be built from them.
 const PHONE_ICON_LOOK =
-  'narrow:size-7.5 narrow:justify-center narrow:p-0 narrow:border-transparent narrow:bg-transparent narrow:text-ink-muted narrow:hover:bg-accent-soft narrow:hover:text-accent-ink';
+  'narrow:size-7.5 narrow:justify-center narrow:p-0 narrow:border-transparent narrow:bg-transparent narrow:text-ink-muted narrow:hover:bg-button-border narrow:hover:text-ink';
 
 /**
  * A button that is the `secondary` look with an icon before its word on a desktop, and the

@@ -77,7 +77,7 @@ export function Topbar({
   onOpenMobile: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-4 bg-bg bg-glow bg-fixed px-7 py-4 transition-[padding] narrow:px-4 narrow:py-4 compact:py-2">
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-4 bg-bg bg-glow bg-fixed px-7 py-4 transition-[padding] narrow:px-4 compact:pt-2">
       <div className="flex items-center gap-3">
         <button
           type="button"

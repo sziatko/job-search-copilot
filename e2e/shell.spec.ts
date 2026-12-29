@@ -72,6 +72,23 @@ test('the theme toggle survives a reload', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Dark theme/ })).toBeVisible();
 });
 
+for (const width of [1440, 390]) {
+  test(`the page starts 16 px under the top bar's buttons, ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/', '/vacancies', '/settings']) {
+      await page.goto(path);
+      const bar = await boxOf(topbar(page));
+      const padding = await topbar(page).evaluate((el) => getComputedStyle(el).paddingBottom);
+      const top = await boxOf(page.getByRole('main').locator(':scope > *').first());
+      expect({ path, padding, gap: top.y - (bar.y + bar.height) }).toEqual({
+        path,
+        padding: '16px',
+        gap: 0,
+      });
+    }
+  });
+}
+
 test('the topbar goes compact on scroll, and back at the top', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 500 }); // the dashboard runs past it
   await page.goto('/');
