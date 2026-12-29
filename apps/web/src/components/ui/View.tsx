@@ -8,7 +8,7 @@ const PAD = 'px-3 narrow:px-0';
 /**
  * A page's body, under the topbar, and its `main` landmark: a page renders one.
  * `fill` is a list page's: a flex column that runs to the window's bottom, so
- * `ListFrame`'s card and `Table`'s box can fill it and the page itself does not
+ * `ListFrame` and `Table`'s box can fill it and the page itself does not
  * scroll (RootLayout's column reads `data-view` for the height).
  */
 export function View({ fill, ...props }: HTMLAttributes<HTMLElement> & { fill?: boolean }) {

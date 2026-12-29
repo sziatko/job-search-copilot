@@ -70,7 +70,11 @@ export function Toggle({
   checked: boolean;
 } & ({ tone: Tone; color?: undefined } | { tone?: undefined; color: ChipColor })) {
   const shape = color ? 'rounded-full' : 'rounded-sm';
-  const pressed = color ? CHIP_COLOR[color] : `${TONE[tone]} bg-current/10`;
+  // A grey tag's own look is close to an option not picked, so it is pressed as a neutral status is.
+  const pressed =
+    color && color !== 'grey'
+      ? CHIP_COLOR[color]
+      : `${TONE[color ? 'waiting' : tone]} bg-current/10`;
   const look = props.checked
     ? pressed
     : 'border-border-strong text-ink-muted not-has-disabled:hover:bg-hover';

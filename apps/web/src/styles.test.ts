@@ -166,13 +166,16 @@ describe('text over the glow', () => {
   it.each([
     ['light', 0],
     ['dark', 1],
-  ] as const)('keeps 4.5:1 in the %s theme, wherever the spots drift', (_, side) => {
-    const page = brightestGlow(side);
-    const low = TEXT.flatMap((name) => {
-      const text = textLuminance(sides(name)[side]);
-      const ratio = (Math.max(text, page) + 0.05) / (Math.min(text, page) + 0.05);
-      return ratio >= 4.5 ? [] : [`${name} ${ratio.toFixed(2)}`];
-    });
-    expect(low).toEqual([]);
-  });
+  ] as const)(
+    'keeps 4.5:1 in the %s theme, and a field its 3:1, wherever the spots drift',
+    (_, side) => {
+      const page = brightestGlow(side);
+      const low = [...TEXT, 'border-field'].flatMap((name) => {
+        const text = textLuminance(sides(name)[side]);
+        const ratio = (Math.max(text, page) + 0.05) / (Math.min(text, page) + 0.05);
+        return ratio >= (name === 'border-field' ? 3 : 4.5) ? [] : [`${name} ${ratio.toFixed(2)}`];
+      });
+      expect(low).toEqual([]);
+    },
+  );
 });

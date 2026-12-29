@@ -137,14 +137,12 @@ export function DashboardSkeleton() {
 
         <Card className="mt-4" data-testid="activity-card">
           <RecentActivityHead />
-          <div className="px-4">
-            <KpiRow variant="chips">
-              {Array.from({ length: 4 }, (_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
-                <Skeleton key={i} className="h-8 w-16 flex-none" />
-              ))}
-            </KpiRow>
-          </div>
+          <KpiRow variant="chips">
+            {Array.from({ length: 4 }, (_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
+              <Skeleton key={i} className="h-8 w-16 flex-none" />
+            ))}
+          </KpiRow>
           <div className={`${LIST_HEIGHT} overflow-hidden`}>
             <ListSkeleton
               trail={

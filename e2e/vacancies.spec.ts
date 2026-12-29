@@ -190,6 +190,19 @@ test.describe('at 1440 px wide', () => {
   });
 });
 
+test('focus goes to Filters when the window got too narrow for the chip that opened them', async ({
+  page,
+}) => {
+  for (const button of ['Cancel', 'Apply']) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/vacancies');
+    await page.getByRole('button', { name: 'Status: Not reviewed' }).click();
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.getByRole('dialog').getByRole('button', { name: button, exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Filters (1)', exact: true })).toBeFocused();
+  }
+});
+
 test('on a phone: one toolbar row with the number of filters; the sort and Reset in the modal', async ({
   page,
 }) => {

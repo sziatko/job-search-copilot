@@ -1,8 +1,8 @@
 /** A tone is a hue with a meaning: good news, a caution, bad news, the accent, none, or a
  * stage of a vacancy. Each recipe below is one way to paint it from the colours in index.css. */
 
-/** An outlined label, its text and border in one hue: `Tag`. No fill: a table has many
- * of them, and fills would draw the eye away from the titles. */
+/** Text and, where there is a frame, its border, in one hue: a `Tag` (no frame), a `Select`, a
+ * pressed `Toggle`. No fill: a table has many tags, and fills would draw the eye from the titles. */
 export const TONE = {
   good: 'border-current/60 text-green-line',
   warn: 'border-amber-bright text-amber-line',

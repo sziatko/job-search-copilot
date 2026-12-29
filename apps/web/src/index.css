@@ -78,7 +78,7 @@
   --color-border-strong: light-dark(#cdd2d9, #40454e);
   /* A field the user types in. It has no fill: its border, 3:1 on the page, is all
      that shows where it is. */
-  --color-border-field: light-dark(#80878f, #6f7682);
+  --color-border-field: light-dark(#737a82, #8d94a0);
   /* A button's fill, lighter than what is behind it, so it takes on the glow's colour. */
   --color-button: light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.1));
   --color-button-hover: light-dark(#ffffff, rgba(255, 255, 255, 0.2));

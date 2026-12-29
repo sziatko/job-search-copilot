@@ -58,9 +58,9 @@ const HEAD = `${BEHIND_GLOW} z-10`;
 // `shadow-header`, not a bottom border: index.css says why. A header stays on one line:
 // it is the column's minimum width, and in a fixed layout `width` must leave it room.
 const HEADER = 'px-4 py-2 text-left text-overline text-ink-faint shadow-header whitespace-nowrap';
-// A list page's box: it runs to the window's bottom (its card fills the view — see
+// A list page's box: it runs to the window's bottom (its frame fills the view — see
 // `View`'s `fill`), 320px at the least. `contain-size` keeps the rows out of its intrinsic
-// height, so the card sizes to that floor rather than to every loaded row. The stable
+// height, so the frame sizes to that floor rather than to every loaded row. The stable
 // gutter keeps the columns from widening by a scrollbar when a filter leaves too few
 // rows to scroll.
 // overscroll-contain: a list scrolled to its end does not hand the swipe on to the
@@ -116,7 +116,7 @@ function HeaderCell<T, S extends string>({
 /**
  * A list of rows under a sticky header: skeleton rows under the real header while the
  * first page loads, and — `virtual` — only the rows in and near the window in the DOM
- * (`useVirtualRows`), in a box that fills a list page's card. An empty list is the caller's
+ * (`useVirtualRows`), in a box that fills a list page's frame. An empty list is the caller's
  * to say (`TableOrState`).
  */
 export function Table<T extends { id: number }, S extends string = never>({

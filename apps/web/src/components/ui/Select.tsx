@@ -5,8 +5,8 @@ export interface SelectOption<T extends string> {
   label: string;
 }
 
-/** Native `<select>` wrapper. Disabled while its row saves. With a `tone` it is outlined in the
- * colour of its value, as a `Tag` is. */
+/** Native `<select>` wrapper. Disabled while its row saves. With a `tone` its text and
+ * border take the colour of its value. */
 export function Select<T extends string>({
   label,
   value,

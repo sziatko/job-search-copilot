@@ -398,3 +398,16 @@ test.describe('on a phone', () => {
     await expect(first.getByText(time, { exact: true })).toBeHidden();
   });
 });
+
+test('the status chips load where they will stand', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const release = await holdRequest(page, (url) => url.pathname === '/api/v1/stats');
+  await page.reload();
+  await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+  const first = page.getByTestId('activity-card').locator('[data-chips] > *').first();
+  const { x } = await boxOf(first);
+
+  release();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  expect((await boxOf(first)).x).toBe(x);
+});

@@ -85,12 +85,15 @@ describe('Field', () => {
       <>
         <Toggle label="Saved for later" tone="saved" checked={false} onChange={onChange} />
         <Toggle label="Remote" color="green" checked onChange={vi.fn()} />
+        <Toggle label="Contract" color="grey" checked onChange={vi.fn()} />
         <Toggle label="Today" type="radio" tone="accent" checked onChange={vi.fn()} />
       </>,
     );
 
     expect(screen.getByText('Saved for later')).not.toHaveClass('text-blue-line');
     expect(screen.getByText('Remote')).toHaveClass('bg-green-soft');
+    // Grey on grey would look like an option not picked.
+    expect(screen.getByText('Contract')).toHaveClass('border-ink-muted', 'text-ink');
     expect(screen.getByRole('radio', { name: 'Today' })).toBeChecked();
     await user.click(screen.getByRole('checkbox', { name: 'Saved for later' }));
     expect(onChange).toHaveBeenCalledOnce();

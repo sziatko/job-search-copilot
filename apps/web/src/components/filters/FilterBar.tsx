@@ -67,17 +67,18 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
     return buttons?.[button === 'text' ? 0 : 1] ?? filtersButton.current;
   }
 
-  function open(from: FilterField | 'button') {
-    returnFocus.current = null;
-    setOpener(from);
+  /** Closes the modal. Focus goes to `to`, else back to the opener; to Filters when the window got
+   * too narrow for the chips meanwhile, as a hidden button cannot take it. */
+  function close(to: HTMLElement | null = null) {
+    const hidden = list.current && getComputedStyle(list.current).display === 'none';
+    returnFocus.current = hidden ? filtersButton.current : to;
+    setOpener(null);
   }
 
   function apply(next: Filters<S>, order: O) {
     const stays = chipsOf(next).some((chip) => chip.field === opener);
-    if (opener && opener !== 'button' && !stays) {
-      returnFocus.current = afterChip(opener, next, 'text');
-    }
-    setOpener(null);
+    const leaves = opener && opener !== 'button' && !stays;
+    close(leaves ? afterChip(opener, next, 'text') : null);
     onChange(next, { sort: order === sort.initial ? undefined : order });
   }
 
@@ -103,7 +104,7 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
           {chips.map(({ field, text }) => (
             <li key={field} className="flex min-w-0">
               <FilterChip
-                onOpen={() => open(field)}
+                onOpen={() => setOpener(field)}
                 onRemove={() => remove(field)}
                 removeLabel={`Remove filter ${labels[field]}`}
               >
@@ -122,7 +123,7 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
       )}
       {/* The margin is the button's padding: its word ends at the page's edge, under Sign out's. */}
       <div className="-mr-2 flex-none">
-        <Button ref={filtersButton} variant="quiet" onClick={() => open('button')}>
+        <Button ref={filtersButton} variant="quiet" onClick={() => setOpener('button')}>
           <IconFilterLines />
           <span>
             Filters {chips.length > 0 && <span className={NO_ROOM.show}>({chips.length})</span>}
@@ -137,7 +138,7 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
           sorts={sorts}
           tagsQuery={tagsQuery}
           onApply={apply}
-          onClose={() => setOpener(null)}
+          onClose={() => close()}
           returnFocus={returnFocus}
         />
       )}

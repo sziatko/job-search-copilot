@@ -269,3 +269,21 @@ test('a 401 mid-session lands on /login', async ({ page, db }) => {
   await page.getByRole('searchbox', { name: 'Search company, role or #id' }).fill('Engineer');
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test('the moving light: every copy keeps one clock, and none moves when the system asks', async ({
+  page,
+}) => {
+  const drifting = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSAnimation && a.animationName.startsWith('drift'))
+        .map((a) => a.startTime),
+    );
+  // A page, its top bar and its table's header: three copies of three spots.
+  await page.goto('/vacancies');
+  await expect.poll(drifting).toEqual(Array(9).fill(0));
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(drifting).toEqual([]);
+});
