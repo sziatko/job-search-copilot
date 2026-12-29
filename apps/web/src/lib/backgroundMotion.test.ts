@@ -1,7 +1,11 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-afterEach(() => localStorage.clear());
+// Test files share loaded modules: without the reset, the next file gets a copy that is off.
+afterEach(() => {
+  localStorage.clear();
+  vi.resetModules();
+});
 
 describe('useBackgroundMotion', () => {
   // The choice is read once, when the module loads: a fresh copy is a page load.

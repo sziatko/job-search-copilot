@@ -67,6 +67,12 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
     return buttons?.[button === 'text' ? 0 : 1] ?? filtersButton.current;
   }
 
+  /** Forgets the last close's target: in dev, StrictMode runs the modal's cleanup on open too. */
+  function open(from: FilterField | 'button') {
+    returnFocus.current = null;
+    setOpener(from);
+  }
+
   /** Closes the modal. Focus goes to `to`, else back to the opener; to Filters when the window got
    * too narrow for the chips meanwhile, as a hidden button cannot take it. */
   function close(to: HTMLElement | null = null) {
@@ -104,7 +110,7 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
           {chips.map(({ field, text }) => (
             <li key={field} className="flex min-w-0">
               <FilterChip
-                onOpen={() => setOpener(field)}
+                onOpen={() => open(field)}
                 onRemove={() => remove(field)}
                 removeLabel={`Remove filter ${labels[field]}`}
               >
@@ -123,7 +129,7 @@ export function FilterBar<S extends FilterStatus, O extends VacancySort>({
       )}
       {/* The margin is the button's padding: its word ends at the page's edge, under Sign out's. */}
       <div className="-mr-2 flex-none">
-        <Button ref={filtersButton} variant="quiet" onClick={() => setOpener('button')}>
+        <Button ref={filtersButton} variant="quiet" onClick={() => open('button')}>
           <IconFilterLines />
           <span>
             Filters {chips.length > 0 && <span className={NO_ROOM.show}>({chips.length})</span>}
