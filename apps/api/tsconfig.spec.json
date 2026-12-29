@@ -6,6 +6,9 @@
     "noEmit": true,
     "incremental": false,
     "declaration": false,
+    // test/contract.e2e.spec.ts imports the web app's code, which does not pass this
+    // option yet. `src` is still checked with it by tsconfig.build.json.
+    "noUncheckedIndexedAccess": false,
     "module": "preserve",
     "moduleResolution": "bundler",
     // test/contract.e2e.spec.ts imports the web's schemas, and through them the web app:

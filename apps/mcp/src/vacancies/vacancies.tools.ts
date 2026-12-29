@@ -74,7 +74,9 @@ export function registerVacancyTools(
       const { results } = await vacancies.saveMany(userId, items);
       const compact = results.map((r, index) => {
         if ('error' in r) {
-          const { company, title } = items[index];
+          const item = items[index];
+          if (item === undefined) throw new Error(`No input for the result at index ${index}`);
+          const { company, title } = item;
           return { success: false, error: r.error.message, vacancy: { company, title } };
         }
         return { success: r.created || r.attached, vacancy: ref(r.vacancy) };

@@ -172,7 +172,7 @@ describe('job-search-copilot MCP server', () => {
       });
 
     expect(referenced.length).toBeGreaterThan(0);
-    expect(referenced.filter((ref) => !registered.has(ref.split(': ')[1]))).toEqual([]);
+    expect(referenced.filter((ref) => !registered.has(ref.split(': ')[1] ?? ''))).toEqual([]);
   });
 
   // The email sync maps each Gmail label to a status in a table (`| label | \`STATUS\` |`):
@@ -190,7 +190,7 @@ describe('job-search-copilot MCP server', () => {
         .filter((entry) => existsSync(path.join(skillsDir, entry.name, 'SKILL.md')))
         .flatMap((entry) => {
           const text = readFileSync(path.join(skillsDir, entry.name, 'SKILL.md'), 'utf8');
-          return [...text.matchAll(/\| `([A-Z_]+)`/g)].map((m) => m[1]);
+          return [...text.matchAll(/\| `([A-Z_]+)`/g)].map((m) => m[1] ?? '');
         });
 
       expect(mapped).toContain('AWAITING');
