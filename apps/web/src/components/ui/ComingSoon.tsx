@@ -1,6 +1,6 @@
 import type { ComponentType, SVGProps } from 'react';
 import { CenterColumn } from './CenterColumn';
-import { TONE } from './tone';
+import { TONE_FILL } from './tone';
 
 /** What a feature with no backend behind it yet will be: its icon, a line, a list. */
 export function ComingSoon({
@@ -16,7 +16,7 @@ export function ComingSoon({
 }) {
   return (
     <CenterColumn>
-      <div className={`flex size-13 items-center justify-center rounded-xl border ${TONE.accent}`}>
+      <div className={`flex size-13 items-center justify-center rounded-xl ${TONE_FILL.accent}`}>
         <Icon className="size-6" />
       </div>
       <h2>{title}</h2>

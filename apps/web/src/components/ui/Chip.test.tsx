@@ -51,7 +51,7 @@ describe('Chip', () => {
   it('takes a colour no tone has', () => {
     render(<Chip color="violet">Dream</Chip>);
 
-    expect(screen.getByText('Dream').parentElement).toHaveClass('text-violet-ink');
+    expect(screen.getByText('Dream').parentElement).toHaveClass('text-violet-line');
   });
 
   it('has no button without onRemove', () => {

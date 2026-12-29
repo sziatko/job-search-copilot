@@ -84,11 +84,25 @@
   --color-ink-faint: light-dark(#585f6a, #9ba1ac);
   /* The current page's link in the sidebar, on `bg-nav`. */
   --color-nav-ink: light-dark(#1a4aa0, #ffffff);
-  /* The palette, by colour: `{colour}-ink` for small text on the colour's own
-     `{colour}-soft` fill (4.5:1, both themes). Green, amber and red carry a tone below, so
-     they also have `{colour}` for a dot, a line, an icon, or text on a card. The dark
-     theme's amber fill is a bright yellow with dark text, so `amber-ink` works on that fill
-     only. A tag takes any of the ten: `CHIP_COLOR` in `components/ui/tone.ts`. */
+  /* The palette. `{colour}-line`: the text of an outlined label (a tag, a status, a score),
+     4.5:1 on a card; its border is the same colour, lighter. A tag takes any of the ten:
+     `CHIP_COLOR` in `components/ui/tone.ts`. */
+  --color-green-line: light-dark(oklch(0.47 0.125 160), oklch(0.86 0.11 160));
+  --color-amber-line: light-dark(oklch(0.5 0.11 88), oklch(0.88 0.155 97));
+  /* The amber border: bright in both themes, as this is the one that asks for an action. */
+  --color-amber-bright: light-dark(oklch(0.8 0.165 90), oklch(0.88 0.155 97));
+  --color-red-line: light-dark(oklch(0.52 0.19 25), oklch(0.76 0.14 20));
+  --color-blue-line: light-dark(oklch(0.47 0.125 252), oklch(0.86 0.11 252));
+  --color-teal-line: light-dark(oklch(0.47 0.125 205), oklch(0.86 0.11 205));
+  --color-violet-line: light-dark(oklch(0.47 0.125 297), oklch(0.86 0.11 297));
+  --color-pink-line: light-dark(oklch(0.47 0.125 343), oklch(0.86 0.11 343));
+  --color-orange-line: light-dark(oklch(0.54 0.15 48), oklch(0.8 0.13 55));
+  --color-lime-line: light-dark(oklch(0.47 0.125 128), oklch(0.86 0.11 128));
+  --color-brown-line: light-dark(oklch(0.44 0.085 45), oklch(0.74 0.075 50));
+  /* `{colour}-ink`: small text on the colour's own `{colour}-soft` fill (4.5:1, both
+     themes), and a KPI's number. Green, amber and red carry a tone below, so they also have
+     `{colour}` for a dot, a line, an icon, or text on a card. The dark theme's amber fill is
+     a bright yellow with dark text, so `amber-ink` works on that fill only. */
   --color-grey-ink: var(--color-ink-muted);
   --color-grey-soft: var(--color-surface-alt);
   --color-green: light-dark(#128a5f, #4cbb87);
@@ -102,16 +116,9 @@
   --color-red-soft: light-dark(oklch(0.87 0.085 20), oklch(0.38 0.125 20));
   --color-blue-ink: light-dark(oklch(0.36 0.08 250), oklch(0.92 0.1 252));
   --color-blue-soft: light-dark(oklch(0.9 0.06 250), oklch(0.4 0.1 252));
-  --color-teal-ink: light-dark(oklch(0.36 0.095 205), oklch(0.92 0.075 205));
-  --color-teal-soft: light-dark(oklch(0.9 0.075 205), oklch(0.42 0.075 205));
   --color-violet-ink: light-dark(oklch(0.36 0.095 297), oklch(0.92 0.1 297));
-  --color-violet-soft: light-dark(oklch(0.88 0.075 297), oklch(0.39 0.13 297));
   --color-pink-ink: light-dark(oklch(0.36 0.1 343), oklch(0.92 0.1 343));
-  --color-pink-soft: light-dark(oklch(0.89 0.085 343), oklch(0.4 0.125 343));
   --color-orange-ink: light-dark(oklch(0.36 0.1 58), oklch(0.92 0.1 50));
-  --color-orange-soft: light-dark(oklch(0.88 0.09 58), oklch(0.41 0.105 50));
-  --color-lime-ink: light-dark(oklch(0.36 0.1 125), oklch(0.92 0.1 128));
-  --color-lime-soft: light-dark(oklch(0.93 0.13 125), oklch(0.45 0.105 128));
   /* The tones, a colour with a meaning: `components/ui/tone.ts` combines them. */
   --color-accent: light-dark(#1f5cc4, #94c0ff);
   --color-accent-ink: light-dark(#1a4aa0, #d3e4ff);

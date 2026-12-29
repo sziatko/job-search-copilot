@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react';
 import { InlineSkeleton } from './SkeletonCard';
-import { TONE_TEXT, type Tone } from './tone';
+import { TONE_TEXT } from './tone';
 
 /** A row of `KpiTile`s: a grid that fits as many as the width takes (two on a narrow
  * screen) — and, on the table pages, the `strip` of chips. `variant="chips"` gives the
@@ -42,7 +42,7 @@ export function KpiTile({
   note?: string;
   /** The value's colour, by what the number means — `warn` is the Timeout tile's,
    * between good and bad. */
-  tone?: Tone;
+  tone?: keyof typeof TONE_TEXT;
   selected?: boolean;
   onClick?: () => void;
 }) {

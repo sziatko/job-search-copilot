@@ -1,8 +1,8 @@
 import type { SelectOption } from './Select';
-import { TONE } from './tone';
+import { TONE_FILL } from './tone';
 
 const TAB = 'cursor-pointer rounded-sm border px-3 py-1 text-small font-semibold';
-const PRESSED = `${TAB} ${TONE.accent}`;
+const PRESSED = `${TAB} border-transparent ${TONE_FILL.accent}`;
 const IDLE = `${TAB} border-transparent bg-transparent text-ink-muted hover:text-ink`;
 
 /** A segmented control: which of a few views of a list is shown, the pressed one tinted
