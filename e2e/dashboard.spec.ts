@@ -317,9 +317,32 @@ async function expectNoMove(page: Page, cut?: number) {
   expectSameBoxes(loading, await measure());
 }
 
+/** All ten rows of the review queue show without a scroll, in a card as high as the funnel's. */
+async function expectQueueFits(page: Page) {
+  const list = page.getByRole('list', { name: 'Needs your review' });
+  await expect(list.getByRole('listitem')).toHaveCount(10);
+  const cut = await list
+    .locator('..')
+    .evaluate((scrollBox) => scrollBox.scrollHeight - scrollBox.clientHeight);
+  expect(cut).toBe(0);
+  const review = await boxOf(page.getByTestId('review-card'));
+  const funnel = await boxOf(page.getByTestId('funnel-card'));
+  expect(review.height).toBe(funnel.height);
+}
+
 for (const width of [1440, 1100, 981]) {
   test.describe(`at ${width} px wide`, () => {
     test.use({ viewport: { width, height: 900 } });
+
+    test('the review queue shows its ten rows, as high as the funnel', async ({ page }) => {
+      await expectQueueFits(page);
+    });
+
+    test('the review queue shows its ten rows beside a shorter funnel', async ({ page }) => {
+      await expect(page.getByTestId('fact-row').first()).toBeVisible();
+      await page.addStyleTag({ content: '[data-testid="fact-row"] { display: none }' });
+      await expectQueueFits(page);
+    });
 
     test('nothing moves when the data comes', async ({ page }) => {
       await expectNoMove(page);
@@ -327,7 +350,7 @@ for (const width of [1440, 1100, 981]) {
   });
 }
 
-for (const width of [900, 390]) {
+for (const width of [1440, 900, 390]) {
   test.describe(`at ${width} px wide`, () => {
     test.use({ viewport: { width, height: 900 } });
 

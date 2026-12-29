@@ -37,9 +37,9 @@ export const DROPPED_LABELS = {
   timedOut: `Timed out (no move for ${TIMEOUT_DAYS}+ days)`,
 };
 
-/** The box of the review queue: it fills the card under its heading, and on a
- * stacked screen sizes to its list. */
-export const REVIEW_BOX = 'min-h-0 flex-1 rounded-b-xl contain-size stacked:contain-none';
+/** The box of the review queue: as high as its list, or higher when the funnel card
+ * beside it is. */
+export const REVIEW_BOX = 'min-h-0 flex-1 rounded-b-xl';
 
 export function FunnelHead() {
   return (

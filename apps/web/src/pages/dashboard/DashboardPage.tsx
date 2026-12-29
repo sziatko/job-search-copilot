@@ -86,10 +86,9 @@ export function DashboardPage() {
 
         <Card className="flex flex-col" data-testid="review-card">
           <ReviewHead />
-          {/* The grid stretches both cards to one row height. `contain-size` keeps the
-              list out of that height, so the funnel card alone sets it, and the list
-              fills what is left under its heading and scrolls. Stacked, the card is a
-              row of its own and sizes to its list again. */}
+          {/* The grid stretches both cards to the height of the taller one, and the list
+              counts in it, so no row is ever cut. `overflow-y-auto` only clips a row's
+              hover to the card's round corners. */}
           <div className={`${REVIEW_BOX} overflow-y-auto`}>
             <ReviewQueue items={reviewQueue} />
           </div>

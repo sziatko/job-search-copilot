@@ -10,10 +10,10 @@ export const FUNNEL_LABELS = {
   interview: 'Interview',
 };
 
-const LIST = 'flex flex-col gap-3 px-4 pt-2 pb-4';
+const LIST = 'flex flex-col gap-7 px-4 pt-2 pb-8';
 const ROW = 'flex flex-wrap items-baseline gap-2';
 const LABEL = 'whitespace-nowrap text-small font-semibold text-ink-soft';
-const BAR_BOX = 'order-1 h-7 basis-full';
+const BAR_BOX = 'order-1 h-3 basis-full';
 const VALUE = 'tabular-nums text-body font-semibold';
 
 export interface FunnelStep {
@@ -47,9 +47,9 @@ export function Funnel({ steps }: { steps: FunnelStep[] }) {
         return (
           <div className={ROW} data-testid="funnel-row" key={step.label}>
             <div className={LABEL}>{step.label}</div>
-            <div className={`${BAR_BOX} overflow-hidden rounded-sm bg-surface-sunken`}>
+            <div className={`${BAR_BOX} overflow-hidden rounded-full bg-surface-sunken`}>
               <div
-                className={`h-full min-w-[3%] rounded-sm ${i === steps.length - 1 ? 'bg-funnel-last' : 'bg-funnel'}`}
+                className={`h-full min-w-[3%] rounded-full ${i === steps.length - 1 ? 'bg-funnel-last' : 'bg-funnel'}`}
                 style={{ width: `${width}%` }}
               />
             </div>

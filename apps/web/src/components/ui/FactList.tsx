@@ -5,9 +5,7 @@ export function FactList(props: HTMLAttributes<HTMLDivElement>) {
   return <div className="flex flex-col" {...props} />;
 }
 
-/** One row of a `FactList`, whatever it holds — a skeleton's bars, say. `py-3`, not the
- * even `py-2`: the dashboard's review queue scrolls to the height of the column these
- * rows fill, and keeps its ten rows in view only at this height. */
+/** One row of a `FactList`, whatever it holds — a skeleton's bars, say. */
 export function FactRow({ children }: { children: ReactNode }) {
   return (
     <div
