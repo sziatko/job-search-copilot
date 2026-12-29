@@ -91,13 +91,13 @@
      only. A tag takes any of the ten: `CHIP_COLOR` in `components/ui/tone.ts`. */
   --color-grey-ink: var(--color-ink-muted);
   --color-grey-soft: var(--color-surface-alt);
-  --color-green: light-dark(#17a874, #4cbb87);
+  --color-green: light-dark(#128a5f, #4cbb87);
   --color-green-ink: light-dark(oklch(0.36 0.1 160), oklch(0.92 0.085 160));
   --color-green-soft: light-dark(oklch(0.88 0.1 160), oklch(0.38 0.085 160));
   --color-amber: light-dark(oklch(0.36 0.1 98), oklch(0.88 0.155 97));
   --color-amber-ink: light-dark(oklch(0.36 0.1 98), #1f1a04);
   --color-amber-soft: light-dark(oklch(0.93 0.115 98), oklch(0.84 0.155 97));
-  --color-red: light-dark(#dc3d3d, #e17575);
+  --color-red: light-dark(#cc3333, #e17575);
   --color-red-ink: light-dark(oklch(0.36 0.1 20), oklch(0.92 0.1 20));
   --color-red-soft: light-dark(oklch(0.87 0.085 20), oklch(0.38 0.125 20));
   --color-blue-ink: light-dark(oklch(0.36 0.08 250), oklch(0.92 0.1 252));
