@@ -19,21 +19,17 @@ export function Description({ text }: { text: string | null }) {
 
   return (
     <>
-      <div className="relative">
-        <div
-          ref={bodyRef}
-          className={`overflow-hidden whitespace-pre-line px-4 pb-4 text-body text-ink-soft ${expanded ? '' : 'max-h-55'}`}
-        >
-          {text}
-        </div>
-        {clampable && !expanded && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-b/srgb from-transparent to-surface" />
-        )}
+      {/* The last 64 px of the clamped 220 fade: the text itself, as the page behind it moves. */}
+      <div
+        ref={bodyRef}
+        className={`overflow-hidden whitespace-pre-line px-4 pb-4 text-body text-ink-soft ${expanded ? '' : 'max-h-55'} ${clampable && !expanded ? 'mask-b-from-39' : ''}`}
+      >
+        {text}
       </div>
       {clampable && (
         <button
           type="button"
-          className="mx-4 mt-2 mb-4 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border-strong bg-surface px-2 py-2 text-small font-bold text-accent-ink hover:border-accent-soft-border hover:bg-accent-soft"
+          className="mx-4 mt-2 mb-4 inline-flex cursor-pointer items-center gap-1 rounded-sm border border-button-border bg-button px-4 py-2 text-small font-medium text-ink hover:bg-button-hover"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >

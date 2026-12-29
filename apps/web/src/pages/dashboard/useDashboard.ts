@@ -4,7 +4,7 @@ import { fetchStats } from '@/lib/stats/api';
 import { listVacanciesPage } from '@/lib/vacancies/api';
 import { VACANCY_ACTION } from '@/lib/vacancies/types';
 
-/** Enough to fill the funnel card's height on a desktop; the rest scrolls in the card. */
+/** About the funnel card's height on a desktop. The card shows them all, without a scroll. */
 const REVIEW_QUEUE_SIZE = 10;
 
 /** Two requests: the numbers, and the top of the triage queue in the server's order. */

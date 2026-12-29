@@ -1,8 +1,15 @@
-import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  redirect,
+} from '@tanstack/react-router';
 import { z } from 'zod';
 import { applicationSortSchema, applicationStatusFilterSchema } from '@/lib/applications/types';
 import { filterSearchSchema, oneOrMore } from '@/lib/filters';
 import { STATUS_CONTEXT, STATUS_FILTER_ALL, vacancySortSchema } from '@/lib/vacancies/types';
+import { Glow } from './components/Glow';
 import { RootLayout } from './components/RootLayout';
 import { authClient } from './lib/auth';
 import type { RouteMeta } from './lib/routeMeta';
@@ -17,7 +24,14 @@ import { VacanciesPage } from './pages/vacancies/VacanciesPage';
 import { VacancyPage } from './pages/vacancy/VacancyPage';
 
 // The root renders only its <Outlet />: /login has no shell around it.
-const rootRoute = createRootRoute();
+const rootRoute = createRootRoute({
+  component: () => (
+    <>
+      <Glow />
+      <Outlet />
+    </>
+  ),
+});
 
 /**
  * Every page but /login: the shell, behind a session. A pathless layout route, so the

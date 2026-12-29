@@ -6,7 +6,7 @@ import { ApplyDialog } from '@/components/vacancies/ApplyDialog';
 import { SaveForLaterDialog } from '@/components/vacancies/SaveForLaterDialog';
 import { actionsFor } from '@/components/vacancies/VacancyTable';
 import { isPipelineStatus } from '@/lib/applications/types';
-import { STATUS_LABELS } from '@/lib/vacancies/constants';
+import { STATUS_LABELS, STATUS_TAGS } from '@/lib/vacancies/constants';
 import {
   type DialogAction,
   isDialogAction,
@@ -68,6 +68,7 @@ export function StatusControl({
         label="Status"
         value={status}
         options={options}
+        tone={STATUS_TAGS[status].tone}
         disabled={page.statusSaving}
         onChange={change}
       />

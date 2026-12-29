@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
-import { Card } from './Card';
 
-/** A list page's card (/vacancies, /applications, /inbox): it fills the view down to the
+/** A list page's frame, with no line or fill of its own (/vacancies, /applications, /inbox): it fills the view down to the
  * window's bottom, `toolbar` on top — no head, the page's title is the shell's — and
  * `children` (the list, a virtualized `Table` taking what is left) under it. */
 export function ListFrame({ toolbar, children }: { toolbar: ReactNode; children: ReactNode }) {
   return (
-    <Card className="flex flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-2">{toolbar}</div>
+    <div className="flex flex-1 flex-col">
+      <div className="@container flex items-center gap-2 px-4 narrow:flex-wrap pt-3 pb-2">
+        {toolbar}
+      </div>
       {children}
-    </Card>
+    </div>
   );
 }
 

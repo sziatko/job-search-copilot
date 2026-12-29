@@ -177,38 +177,13 @@ test('a row shows the focus ring on Tab', async ({ page }) => {
 });
 
 for (const card of ['Recent activity', 'Needs your review']) {
-  test(`the last "${card}" row shows a hover background inside the card's rounded corners`, async ({
-    page,
-  }) => {
-    const list = page.getByRole('list', { name: card });
-    const last = list.getByRole('listitem').last();
-    const scrollBox = card === 'Recent activity' ? list : list.locator('..');
+  test(`the last "${card}" row shows a hover background`, async ({ page }) => {
+    const last = page.getByRole('list', { name: card }).getByRole('listitem').last();
     await last.scrollIntoViewIfNeeded();
     const before = await last.evaluate((el) => getComputedStyle(el).backgroundColor);
 
     await last.hover();
     await expect(last).not.toHaveCSS('background-color', before);
-
-    const style = await scrollBox.evaluate((el) => {
-      const s = getComputedStyle(el);
-      // The card: the nearest box above that rounds its corners.
-      let card = el.parentElement;
-      while (card && getComputedStyle(card).borderBottomLeftRadius === '0px') {
-        card = card.parentElement;
-      }
-      if (!card) throw new Error('no rounded box above the list');
-      const cardStyle = getComputedStyle(card);
-      return {
-        left: s.borderBottomLeftRadius,
-        right: s.borderBottomRightRadius,
-        card: cardStyle.borderBottomLeftRadius,
-        overflowY: s.overflowY,
-      };
-    });
-    expect(parseFloat(style.card)).toBeGreaterThan(0);
-    expect(style.left).toBe(style.card);
-    expect(style.right).toBe(style.card);
-    expect(style.overflowY).not.toBe('visible');
   });
 }
 
@@ -317,9 +292,32 @@ async function expectNoMove(page: Page, cut?: number) {
   expectSameBoxes(loading, await measure());
 }
 
+/** All ten rows of the review queue show without a scroll, in a card as high as the funnel's. */
+async function expectQueueFits(page: Page) {
+  const list = page.getByRole('list', { name: 'Needs your review' });
+  await expect(list.getByRole('listitem')).toHaveCount(10);
+  const cut = await list
+    .locator('..')
+    .evaluate((scrollBox) => scrollBox.scrollHeight - scrollBox.clientHeight);
+  expect(cut).toBe(0);
+  const review = await boxOf(page.getByTestId('review-card'));
+  const funnel = await boxOf(page.getByTestId('funnel-card'));
+  expect(review.height).toBe(funnel.height);
+}
+
 for (const width of [1440, 1100, 981]) {
   test.describe(`at ${width} px wide`, () => {
     test.use({ viewport: { width, height: 900 } });
+
+    test('the review queue shows its ten rows, as high as the funnel', async ({ page }) => {
+      await expectQueueFits(page);
+    });
+
+    test('the review queue shows its ten rows beside a shorter funnel', async ({ page }) => {
+      await expect(page.getByTestId('fact-row').first()).toBeVisible();
+      await page.addStyleTag({ content: '[data-testid="fact-row"] { display: none }' });
+      await expectQueueFits(page);
+    });
 
     test('nothing moves when the data comes', async ({ page }) => {
       await expectNoMove(page);
@@ -327,7 +325,7 @@ for (const width of [1440, 1100, 981]) {
   });
 }
 
-for (const width of [900, 390]) {
+for (const width of [1440, 900, 390]) {
   test.describe(`at ${width} px wide`, () => {
     test.use({ viewport: { width, height: 900 } });
 
@@ -399,4 +397,17 @@ test.describe('on a phone', () => {
     expect(time).not.toBe('');
     await expect(first.getByText(time, { exact: true })).toBeHidden();
   });
+});
+
+test('the status chips load where they will stand', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const release = await holdRequest(page, (url) => url.pathname === '/api/v1/stats');
+  await page.reload();
+  await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+  const first = page.getByTestId('activity-card').locator('[data-chips] > *').first();
+  const { x } = await boxOf(first);
+
+  release();
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  expect((await boxOf(first)).x).toBe(x);
 });

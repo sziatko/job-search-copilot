@@ -40,7 +40,7 @@ export function RootLayout() {
   // the browser moves the box to 0, the shell grows back, and the end is never
   // reached. So the shell measures what is left and stays full-size if it is too
   // little. The limit is 24, not 0: the top bar shrinks with a transition, so it
-  // gives the box up to 16px more after the measurement.
+  // gives the box a few px more after the measurement.
   useEffect(() => {
     const threshold = 24;
     const onScroll = (event: Event) => {

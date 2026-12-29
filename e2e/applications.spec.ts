@@ -300,13 +300,13 @@ test('a table just taller than its box scrolls to its end under full-size tiles'
   page,
 }) => {
   // Less than the compact tiles and top bar would give the box: compact, nothing would scroll.
-  const { box, top } = await openWithHidden(page, 100);
+  const { box, top } = await openWithHidden(page, 60);
   const pressed = tile(page, 'Timeout', timedOut);
   const { height } = await boxOf(pressed);
 
   await box.hover();
   for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 40);
-  await expect.poll(top).toBe(100);
+  await expect.poll(top).toBe(60);
   expect((await boxOf(pressed)).height).toBe(height);
 });
 
@@ -349,4 +349,25 @@ test("the merged comment's Show more / Show less", async ({ page, db }) => {
 
   await less.click();
   await expect(more).toBeVisible();
+});
+
+test('at 1440 px the tiles are one row with no gaps, and the selected one has the line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/applications');
+  const tiles = page.getByTestId('kpi-tile');
+  await expect(page.getByRole('button', { name: /^Rejected: / })).toBeVisible(); // loaded
+  const boxes = await Promise.all((await tiles.all()).map(boxOf));
+  expect(new Set(boxes.map((box) => box.y)).size).toBe(1);
+  for (const [i, box] of boxes.slice(1).entries()) {
+    expect(Math.abs(box.x - (boxes[i].x + boxes[i].width))).toBeLessThan(0.5);
+  }
+
+  const lineOf = (name: RegExp) =>
+    page.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).borderBottomColor);
+  const total = await lineOf(/^Total: /);
+  expect(await lineOf(/^Offer: /)).not.toBe(total);
+  await page.getByRole('button', { name: /^Offer: / }).click();
+  await expect.poll(() => lineOf(/^Offer: /)).toBe(total);
 });

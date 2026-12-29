@@ -3,6 +3,7 @@ import { Meta } from '@/components/ui/Meta';
 import { date } from '@/lib/dates';
 import { STATUS_LABELS } from '@/lib/vacancies/constants';
 import type { VacancyDetail, VacancyStatus } from '@/lib/vacancies/types';
+import { CARD_TITLES } from './VacancySkeleton';
 
 /** The statuses that end a vacancy: a bad one, and the good one. */
 const CLOSED_BAD: readonly VacancyStatus[] = [
@@ -29,10 +30,10 @@ const NODE = {
   },
   current: {
     dot: 'border-accent bg-accent-soft text-accent-ink ring-3 ring-accent-soft',
-    label: 'font-bold text-ink',
+    label: 'font-semibold text-ink',
   },
-  bad: { dot: 'border-bad bg-bad-soft text-bad', label: 'font-bold text-ink' },
-  good: { dot: 'border-good bg-good-soft text-good', label: 'font-bold text-ink' },
+  bad: { dot: 'border-bad bg-bad-soft text-bad-ink', label: 'font-semibold text-ink' },
+  good: { dot: 'border-good bg-good-soft text-good-ink', label: 'font-semibold text-ink' },
 };
 
 /** Every step but the last is done; the last is where the vacancy is now. */
@@ -54,7 +55,7 @@ const CONNECTOR = {
 /** Fixed, not flex-1: a short timeline stays compact at the left edge, and a long one
  * lays its steps out evenly (the card scrolls sideways). */
 function Connector({ kind }: { kind: keyof typeof CONNECTOR }) {
-  return <div className={`mb-5 h-0.5 w-15 ${CONNECTOR[kind]}`} />;
+  return <div className={`mt-3 h-0.5 w-15 ${CONNECTOR[kind]}`} />;
 }
 
 /** Every `StatusChange`, oldest first. The last step is where the vacancy is now:
@@ -64,7 +65,14 @@ export function Timeline({ steps }: { steps: VacancyDetail['timeline'] }) {
   const open = last !== undefined && closedAs(last) === 'open';
 
   return (
-    <div className="flex items-center overflow-x-auto px-4 py-4">
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields
+    <div
+      role="group"
+      aria-label={CARD_TITLES.history}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard scrolls it only when it has focus
+      tabIndex={0}
+      className="flex items-start overflow-x-auto px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    >
       {steps.map((step, i) => {
         const closed = closedAs(step.status);
         const isLast = i === steps.length - 1;
@@ -75,7 +83,7 @@ export function Timeline({ steps }: { steps: VacancyDetail['timeline'] }) {
             {i > 0 && <Connector kind={closed === 'open' ? 'plain' : closed} />}
             <div className="flex w-27 flex-none flex-col items-center gap-2 text-center">
               <div
-                className={`flex size-6.5 flex-none items-center justify-center rounded-full border-2 text-caption font-bold [&_svg]:size-3 ${node.dot}`}
+                className={`flex size-6.5 flex-none items-center justify-center rounded-full border-2 text-caption font-semibold [&_svg]:size-3 ${node.dot}`}
               >
                 {isLast && closed === 'bad' && <IconCross />}
                 {isLast && closed === 'good' && <IconCheck />}

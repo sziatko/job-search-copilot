@@ -128,7 +128,7 @@ export function ApplicationsTable({
       width: 120,
       skeleton: <LineSkeleton width="w-16" />,
       cell: (item) => (
-        <div className="font-mono text-small tabular-nums">{item.salaryInApplication ?? '—'}</div>
+        <div className="text-small tabular-nums">{item.salaryInApplication ?? '—'}</div>
       ),
     },
     {

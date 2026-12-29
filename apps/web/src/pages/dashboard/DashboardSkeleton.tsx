@@ -37,9 +37,9 @@ export const DROPPED_LABELS = {
   timedOut: `Timed out (no move for ${TIMEOUT_DAYS}+ days)`,
 };
 
-/** The box of the review queue: it fills the card under its heading, and on a
- * stacked screen sizes to its list. */
-export const REVIEW_BOX = 'min-h-0 flex-1 rounded-b-xl contain-size stacked:contain-none';
+/** The box of the review queue: as high as its list, or higher when the funnel card
+ * beside it is. */
+export const REVIEW_BOX = 'min-h-0 flex-1';
 
 export function FunnelHead() {
   return (
@@ -137,15 +137,13 @@ export function DashboardSkeleton() {
 
         <Card className="mt-4" data-testid="activity-card">
           <RecentActivityHead />
-          <div className="px-4">
-            <KpiRow variant="chips">
-              {Array.from({ length: 4 }, (_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
-                <Skeleton key={i} className="h-8 w-16 flex-none" />
-              ))}
-            </KpiRow>
-          </div>
-          <div className={`${LIST_HEIGHT} overflow-hidden rounded-b-xl`}>
+          <KpiRow variant="chips">
+            {Array.from({ length: 4 }, (_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholders, never reordered
+              <Skeleton key={i} className="h-8 w-16 flex-none" />
+            ))}
+          </KpiRow>
+          <div className={`${LIST_HEIGHT} overflow-hidden`}>
             <ListSkeleton
               trail={
                 <div className="w-28 flex-none">

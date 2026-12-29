@@ -1,7 +1,7 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
-import { DialogActions, DialogTitle } from '@/components/ui/Dialog';
+import { DialogActions, DialogHead, DialogTitle } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input, Label } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -111,7 +111,9 @@ export function AddTagModal({
       initialFocus={nameRef}
     >
       <form onSubmit={handleSubmit}>
-        <DialogTitle id={titleId}>Add a tag</DialogTitle>
+        <DialogHead>
+          <DialogTitle id={titleId}>Add a tag</DialogTitle>
+        </DialogHead>
 
         <div className="mt-4">
           <Label htmlFor={nameId}>Tag name</Label>

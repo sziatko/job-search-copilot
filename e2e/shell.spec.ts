@@ -72,16 +72,33 @@ test('the theme toggle survives a reload', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Dark theme/ })).toBeVisible();
 });
 
+for (const width of [1440, 390]) {
+  test(`the page starts 16 px under the top bar's buttons, ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/', '/vacancies', '/settings']) {
+      await page.goto(path);
+      const bar = await boxOf(topbar(page));
+      const padding = await topbar(page).evaluate((el) => getComputedStyle(el).paddingBottom);
+      const top = await boxOf(page.getByRole('main').locator(':scope > *').first());
+      expect({ path, padding, gap: top.y - (bar.y + bar.height) }).toEqual({
+        path,
+        padding: '16px',
+        gap: 0,
+      });
+    }
+  });
+}
+
 test('the topbar goes compact on scroll, and back at the top', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 500 }); // the dashboard runs past it
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Pipeline funnel' })).toBeVisible();
 
   await page.evaluate(() => window.scrollTo(0, 200));
-  await expect(title(page)).toHaveCSS('font-size', '15px');
+  await expect(title(page)).toHaveCSS('font-size', '17px');
 
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(title(page)).toHaveCSS('font-size', '20px');
+  await expect(title(page)).toHaveCSS('font-size', '24px');
 });
 
 test.describe('at 390px', () => {
@@ -220,15 +237,14 @@ test.describe('at 1440 px wide', () => {
   });
 });
 
-test('at a desktop width the top bar buttons show their words, and the dialog fits', async ({
+test('at a desktop width the top bar buttons show an icon and their words, and the dialog fits', async ({
   page,
 }) => {
   await page.goto('/');
   for (const button of [searchButton(page), signOutButton(page)]) {
     expect((await boxOf(button)).width).toBeGreaterThan(30);
+    await expect(button.locator('svg')).toBeVisible();
   }
-  await expect(searchButton(page).locator('svg')).toBeVisible();
-  await expect(signOutButton(page).locator('svg')).toBeHidden();
   await searchButton(page).click();
   await expect(page.getByRole('dialog')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('dialog').getByLabel('Search in context')).toHaveCount(0);
@@ -252,4 +268,22 @@ test('a 401 mid-session lands on /login', async ({ page, db }) => {
   // A request, not a navigation: the router guard checks only on navigation.
   await page.getByRole('searchbox', { name: 'Search company, role or #id' }).fill('Engineer');
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test('the moving light: every copy keeps one clock, and none moves when the system asks', async ({
+  page,
+}) => {
+  const drifting = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSAnimation && a.animationName.startsWith('drift'))
+        .map((a) => a.startTime),
+    );
+  // A page, its top bar and its table's header: three copies of three spots.
+  await page.goto('/vacancies');
+  await expect.poll(drifting).toEqual(Array(9).fill(0));
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(drifting).toEqual([]);
 });

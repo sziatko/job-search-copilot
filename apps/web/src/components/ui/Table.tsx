@@ -1,4 +1,5 @@
 import { type ReactNode, useRef } from 'react';
+import { BEHIND_GLOW, Glow } from '../Glow';
 import { IconSort } from '../icons';
 import { useVirtualRows } from '../useVirtualRows';
 
@@ -51,13 +52,15 @@ function nextSort<S extends string>(
 }
 
 const CELL = 'border-b border-border px-4 py-3 align-top text-body';
+// The rows scroll under the header, so it paints what is behind it: the page with its glow, or a
+// dialog.
+const HEAD = `${BEHIND_GLOW} z-10`;
 // `shadow-header`, not a bottom border: index.css says why. A header stays on one line:
 // it is the column's minimum width, and in a fixed layout `width` must leave it room.
-const HEADER =
-  'sticky top-0 z-10 bg-surface px-4 py-2 text-left text-overline uppercase text-ink-faint shadow-header whitespace-nowrap';
-// A list page's box: it runs to the window's bottom (its card fills the view — see
+const HEADER = 'px-4 py-2 text-left text-overline text-ink-faint shadow-header whitespace-nowrap';
+// A list page's box: it runs to the window's bottom (its frame fills the view — see
 // `View`'s `fill`), 320px at the least. `contain-size` keeps the rows out of its intrinsic
-// height, so the card sizes to that floor rather than to every loaded row. The stable
+// height, so the frame sizes to that floor rather than to every loaded row. The stable
 // gutter keeps the columns from widening by a scrollbar when a filter leaves too few
 // rows to scroll.
 // overscroll-contain: a list scrolled to its end does not hand the swipe on to the
@@ -65,9 +68,7 @@ const HEADER =
 const FILL = 'min-h-80 flex-1 contain-size overscroll-contain scrollbar-gutter-stable';
 
 // `-my-2 py-2`: the button fills the header's height, a bigger target for a finger.
-// `uppercase` again: a browser resets it on a button.
-const SORT_BUTTON =
-  'group -my-2 flex cursor-pointer items-center gap-1 py-2 uppercase hover:text-ink-soft';
+const SORT_BUTTON = 'group -my-2 flex cursor-pointer items-center gap-1 py-2 hover:text-ink-soft';
 // Where nothing hovers, the icon is the only sign that a column sorts.
 const SORT_HINT =
   'opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100';
@@ -76,14 +77,17 @@ const SORT_HINT =
 function HeaderCell<T, S extends string>({
   column,
   sort,
+  children,
 }: {
   column: Column<T, S>;
   sort: TableSort<S> | undefined;
+  children?: ReactNode;
 }) {
   const { header, width, sort: sides } = column;
   if (!sides || !sort) {
     return (
       <th className={HEADER} style={{ width }}>
+        {children}
         {header}
       </th>
     );
@@ -93,6 +97,7 @@ function HeaderCell<T, S extends string>({
   if (sort.current === sides.asc) direction = 'ascending';
   return (
     <th className={HEADER} style={{ width }} aria-sort={direction}>
+      {children}
       <button
         type="button"
         onClick={() => sort.onChange(nextSort(sides, sort))}
@@ -111,7 +116,7 @@ function HeaderCell<T, S extends string>({
 /**
  * A list of rows under a sticky header: skeleton rows under the real header while the
  * first page loads, and — `virtual` — only the rows in and near the window in the DOM
- * (`useVirtualRows`), in a box that fills a list page's card. An empty list is the caller's
+ * (`useVirtualRows`), in a box that fills a list page's frame. An empty list is the caller's
  * to say (`TableOrState`).
  */
 export function Table<T extends { id: number }, S extends string = never>({
@@ -196,10 +201,13 @@ export function Table<T extends { id: number }, S extends string = never>({
         style={{ minWidth }}
         aria-busy={loading}
       >
-        <thead>
+        <thead className={HEAD}>
           <tr>
-            {columns.map((column) => (
-              <HeaderCell key={column.header} column={column} sort={sort} />
+            {columns.map((column, col) => (
+              <HeaderCell key={column.header} column={column} sort={sort}>
+                {/* A row holds only cells, so the row's glow lives in the first one. */}
+                {col === 0 && <Glow />}
+              </HeaderCell>
             ))}
           </tr>
         </thead>
@@ -226,7 +234,7 @@ export function Table<T extends { id: number }, S extends string = never>({
                 data-index={index}
                 ref={rowRef(current)}
                 aria-current={current || undefined}
-                className={current ? 'bg-accent-soft/50' : 'hover:bg-surface-alt'}
+                className={current ? 'bg-accent-soft/50' : 'hover:bg-hover'}
               >
                 {columns.map((column) => (
                   <td key={column.header} className={CELL}>

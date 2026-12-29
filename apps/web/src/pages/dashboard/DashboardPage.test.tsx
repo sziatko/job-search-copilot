@@ -141,7 +141,7 @@ describe('DashboardPage', () => {
   });
 
   it('lists ten of a longer queue', async () => {
-    // Ten fill the funnel card's height on a desktop; the card scrolls past that.
+    // Ten are about as high as the funnel card on a desktop.
     renderDashboard(
       fakeStats(),
       Array.from({ length: 12 }, (_, i) => fakeVacancy({ id: i + 1, title: `Role ${i + 1}` })),

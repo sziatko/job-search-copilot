@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { DialogActions, DialogSub, DialogTitle } from '@/components/ui/Dialog';
+import { DialogActions, DialogHead, DialogSub, DialogTitle } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Checkbox } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
@@ -104,7 +104,9 @@ export function SearchModal({
       maxWidthClassName={MODAL_TABLE_WIDTH}
       initialFocus={searchRef}
     >
-      <DialogTitle id={titleId}>Search vacancies</DialogTitle>
+      <DialogHead>
+        <DialogTitle id={titleId}>Search vacancies</DialogTitle>
+      </DialogHead>
 
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <SearchInput value={text} onChange={setText} inputRef={searchRef} />

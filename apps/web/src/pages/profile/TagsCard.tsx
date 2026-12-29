@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHead, CardTitle } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { DialogActions, DialogTitle } from '@/components/ui/Dialog';
+import { DialogActions, DialogHead, DialogTitle } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { SkeletonList } from '@/components/ui/SkeletonCard';
@@ -37,7 +37,9 @@ function EditTagDialog({ tag, onClose }: { tag: TagRef; onClose: () => void }) {
           update.mutate({ id: tag.id, name, tone }, { onSuccess: onClose });
         }}
       >
-        <DialogTitle id={titleId}>Edit the tag</DialogTitle>
+        <DialogHead>
+          <DialogTitle id={titleId}>Edit the tag</DialogTitle>
+        </DialogHead>
         <div className="mt-4">
           <Label htmlFor={nameId}>Tag name</Label>
           <Input
@@ -99,7 +101,7 @@ export function TagsCard() {
               <li key={tag.id} className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 flex-wrap items-center gap-2">
                   <Chip color={CHIP_TONE[tag.tone]}>{tag.name}</Chip>
-                  <span className="text-ink-muted">{vacancies(tag.vacancyCount)}</span>
+                  <span className="text-small text-ink-muted">{vacancies(tag.vacancyCount)}</span>
                 </span>
                 <span className="flex flex-none gap-2">
                   <Button

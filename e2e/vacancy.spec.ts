@@ -134,6 +134,29 @@ test('a plain status move, and the Status history timeline gains the step', asyn
   await expect(timeline(page).last()).toHaveText('Unavailable');
 });
 
+test('on a phone the keyboard reaches the status history and scrolls it', async ({ page, db }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { id } = await typicalVacancy(db);
+  await db.statusChange.createMany({
+    data: [
+      { vacancyId: id, status: 'SAVED_FOR_LATER', createdAt: new Date(Date.now() + 1000) },
+      { vacancyId: id, status: 'NOT_REVIEWED', createdAt: new Date(Date.now() + 2000) },
+    ],
+  });
+  await page.goto(`/vacancies/${id}`);
+  const history = page.getByRole('group', { name: 'Status history' });
+  await expect(history).toBeVisible();
+
+  await statusSelect(page).focus();
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(history).toBeFocused({ timeout: 100 });
+  }).toPass({ timeout: 5_000 });
+  expect(await history.evaluate((el) => el.scrollLeft)).toBe(0);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => history.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+});
+
 test('Save for later with a comment', async ({ page, db }) => {
   const comment = 'Check the on-call rota before applying.';
   const { id } = await pick(db, { status: 'NOT_REVIEWED' });
@@ -234,13 +257,36 @@ test('Show full description / Show less', async ({ page, db }) => {
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   const text = page.getByText(paragraph.trim());
   const clamped = await text.evaluate((el) => el.clientHeight);
+  // The text itself fades. A fade painted over it in the page's colour shows as a band on the glow.
+  await expect(text).not.toHaveCSS('mask-image', 'none');
   await more.click();
   const less = page.getByRole('button', { name: 'Show less' });
   await expect(less).toHaveAttribute('aria-expanded', 'true');
   expect(await text.evaluate((el) => el.clientHeight)).toBeGreaterThan(clamped);
+  await expect(text).toHaveCSS('mask-image', 'none');
 
   await less.click();
   await expect(more).toBeVisible();
+});
+
+test('Cyrillic text has a font of its own, not the system one', async ({ page, db }) => {
+  const { id } = await pick(db, { status: 'NOT_REVIEWED' });
+  await db.vacancy.update({ where: { id }, data: { title: 'Розробник React' } });
+  await page.goto(`/vacancies/${id}`);
+  await expect(page.getByRole('heading', { name: 'Розробник React' })).toBeVisible();
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  await expect(async () => {
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: 'main h1',
+    });
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    expect(fonts.map((font) => font.isCustomFont)).toEqual([true, true]);
+  }).toPass({ timeout: 5_000 });
 });
 
 test('Add comment', async ({ page, db }) => {

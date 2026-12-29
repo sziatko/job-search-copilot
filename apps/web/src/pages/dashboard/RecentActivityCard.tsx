@@ -35,25 +35,23 @@ export function RecentActivityCard({ items }: { items: RecentMove[] }) {
     <Card className="mt-4" data-testid="activity-card">
       <RecentActivityHead />
       {items.length > 0 && (
-        <div className="px-4">
-          <KpiRow variant="chips" role="group" aria-label="Filter by status">
+        <KpiRow variant="chips" role="group" aria-label="Filter by status">
+          <KpiTile
+            label="All"
+            value={items.length}
+            selected={chosen === null}
+            onClick={() => setChosen(null)}
+          />
+          {counts.map(({ status, count }) => (
             <KpiTile
-              label="All"
-              value={items.length}
-              selected={chosen === null}
-              onClick={() => setChosen(null)}
+              key={status}
+              label={STATUS_LABELS[status]}
+              value={count}
+              selected={chosen === status}
+              onClick={() => setChosen(status)}
             />
-            {counts.map(({ status, count }) => (
-              <KpiTile
-                key={status}
-                label={STATUS_LABELS[status]}
-                value={count}
-                selected={chosen === status}
-                onClick={() => setChosen(status)}
-              />
-            ))}
-          </KpiRow>
-        </div>
+          ))}
+        </KpiRow>
       )}
       <RecentActivity items={shown} />
     </Card>

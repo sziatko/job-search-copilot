@@ -1,6 +1,6 @@
 import { SEED_VACANCIES } from '@job-search-copilot/core';
 import type { Locator, Page } from '@playwright/test';
-import { expectRowHeight, holdRequest } from './boxes';
+import { boxOf, expectRowHeight, holdRequest } from './boxes';
 import { expect, test } from './fixtures';
 import { expectOneRow } from './phone';
 import { seedCount, seedStatus } from './seed';
@@ -148,6 +148,59 @@ test('filters the table by a tag', async ({ page, db }) => {
   // The default status and the tags.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Filters (2)', exact: true })).toBeVisible();
+});
+
+test.describe('at 1440 px wide', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('all the filters stay on one row; the longest chip is cut, Filters does not move', async ({
+    page,
+    db,
+  }) => {
+    const filters = page.getByRole('button', { name: /^Filters/ });
+    await page.goto('/vacancies?status=ALL');
+    await expect(rows(page).first()).toBeVisible();
+    const empty = await boxOf(filters);
+    const table = await boxOf(page.getByRole('table'));
+
+    const tags = await db.tag.findMany({ take: 3 });
+    const search = [
+      ...['NOT_REVIEWED', 'SAVED_FOR_LATER', 'DECLINED'].map((status) => `status=${status}`),
+      ...['APPLY', 'APPLY_WITH_CAVEATS', 'SKIP'].map((rec) => `recommendation=${rec}`),
+      ...tags.map(({ id }) => `tag=${id}`),
+      'minScore=10&from=2020-01-01',
+    ];
+    await page.goto(`/vacancies?${search.join('&')}`);
+    const chips = page.getByRole('list', { name: 'Filters in use' }).getByRole('listitem');
+    await expect(chips).toHaveCount(5);
+    await expect(rows(page).first()).toBeVisible();
+    expect(await boxOf(filters)).toEqual(empty);
+    expect((await boxOf(page.getByRole('table'))).y).toBe(table.y);
+
+    const isCut = (name: RegExp) =>
+      page.getByRole('button', { name }).evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(await isCut(/^Status: /)).toBe(true);
+    expect(await isCut(/^Score: /)).toBe(false);
+
+    // Beside an open sidebar in a smaller window there is no room: the number stands for them.
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect(page.getByRole('button', { name: 'Filters (5)', exact: true })).toBeVisible();
+    await expect(chips.first()).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Reset' })).toBeVisible();
+  });
+});
+
+test('focus goes to Filters when the window got too narrow for the chip that opened them', async ({
+  page,
+}) => {
+  for (const button of ['Cancel', 'Apply']) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/vacancies');
+    await page.getByRole('button', { name: 'Status: Not reviewed' }).click();
+    await page.setViewportSize({ width: 768, height: 900 });
+    await page.getByRole('dialog').getByRole('button', { name: button, exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Filters (1)', exact: true })).toBeFocused();
+  }
 });
 
 test('on a phone: one toolbar row with the number of filters; the sort and Reset in the modal', async ({
@@ -471,3 +524,51 @@ test('the meta buttons are one size', async ({ page }) => {
   expect(Math.abs(history.height - addTag.height), sizes).toBeLessThanOrEqual(1);
   expect(Math.abs(history.width - addTag.width), sizes).toBeLessThanOrEqual(1);
 });
+
+for (const width of [1440, 390]) {
+  test(`a row's small buttons are easy to hit and apart from each other, ${width} px wide`, async ({
+    page,
+    db,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/vacancies');
+    const row = rows(page)
+      .filter({ has: page.getByRole('button', { name: /other vacanc/ }) })
+      .first();
+    const vacancyId = Number((await row.getByText(ID).textContent())?.slice(1));
+    const tags = await db.tag.findMany();
+    await db.vacancyTag.deleteMany({ where: { vacancyId } });
+    await db.vacancyTag.createMany({
+      data: tags.map(({ id: tagId, userId }) => ({ vacancyId, tagId, userId })),
+    });
+    await page.reload();
+
+    const tagged = rowOf(page, String(vacancyId));
+    const removes = tagged.getByRole('button', { name: /^Remove tag/ });
+    await expect(removes).toHaveCount(tags.length);
+    const buttons = [
+      tagged.getByRole('button', { name: /other vacanc/ }),
+      tagged.getByRole('button', { name: 'Add tag' }),
+      ...(await removes.all()),
+    ];
+    const boxes = await Promise.all(buttons.map(boxOf));
+    for (const box of boxes) {
+      expect(Math.min(box.width, box.height), JSON.stringify(box)).toBeGreaterThanOrEqual(24);
+    }
+    // The title is a link of its own, right above them.
+    boxes.push(await boxOf(tagged.getByRole('link').first()));
+    const overlaps = boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height,
+        )
+        .map((b) => [a, b]),
+    );
+    expect(overlaps).toEqual([]);
+  });
+}

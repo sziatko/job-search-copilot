@@ -1,11 +1,14 @@
 import type { HTMLAttributes } from 'react';
 
-const PAD = 'px-7 pt-4 narrow:px-4 narrow:pt-3';
+// No padding on top: the top bar's own 16 px is the gap, the same as between two cards.
+// On the sides every block adds its own `px-4`, and the two make the top bar's padding: text
+// lines up with the page's title, while a table's lines and hover run wider.
+const PAD = 'px-3 narrow:px-0';
 
 /**
  * A page's body, under the topbar, and its `main` landmark: a page renders one.
  * `fill` is a list page's: a flex column that runs to the window's bottom, so
- * `ListFrame`'s card and `Table`'s box can fill it and the page itself does not
+ * `ListFrame` and `Table`'s box can fill it and the page itself does not
  * scroll (RootLayout's column reads `data-view` for the height).
  */
 export function View({ fill, ...props }: HTMLAttributes<HTMLElement> & { fill?: boolean }) {

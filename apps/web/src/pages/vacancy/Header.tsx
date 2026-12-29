@@ -16,7 +16,7 @@ import type { useVacancyPage } from './useVacancyPage';
 
 /** The header row, here and in the skeleton: who and what on the left, the controls
  * on the right — under it, full width, on a phone. */
-export const HEADER_ROW = 'mb-5 flex flex-wrap items-start justify-between gap-4';
+export const HEADER_ROW = 'mb-5 px-4 flex flex-wrap items-start justify-between gap-4';
 
 /** The company, the title, the id, score, verdict and tags; the status control and the
  * posting's links. */
@@ -40,7 +40,7 @@ export function Header({
         </div>
         <h1 className="text-headline">{vacancy.title}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-small text-ink-muted">
-          <span className="font-mono font-semibold">#{vacancy.id}</span>
+          <span className="tabular-nums font-semibold">#{vacancy.id}</span>
           {!analysed && <Tag tone="neutral">Not analysed yet</Tag>}
           {analysed && <ScorePill score={vacancy.matchScore} />}
           {analysed &&

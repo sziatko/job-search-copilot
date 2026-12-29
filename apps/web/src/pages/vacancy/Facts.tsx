@@ -42,7 +42,7 @@ export function Facts({ vacancy }: { vacancy: VacancyDetail }) {
       <Fact label={FACT_LABELS.statusChanged}>{dateTime(vacancy.statusChangedAt)}</Fact>
       <Fact label={FACT_LABELS.updated}>{dateTime(vacancy.updatedAt)}</Fact>
       <Fact label={FACT_LABELS.id}>
-        <span className="font-mono tabular-nums">#{vacancy.id}</span>
+        <span className="tabular-nums">#{vacancy.id}</span>
       </Fact>
     </FactList>
   );

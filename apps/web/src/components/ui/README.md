@@ -22,13 +22,18 @@ each with a one-line doc comment saying what it is for.
   `onSubmit` is the one place for the work and its guards, never a key handler.
 - **A button with an icon and a word on a desktop, an icon alone on a phone** is
   `IconTextButton` (`Button.tsx`): one element, named by its word at every width.
+- **A sticky bar** takes `BEHIND_GLOW` and holds a `Glow` (`components/Glow.tsx`), so it hides what
+  scrolls under it and shows the same moving light as the page.
 - **A question before an action** is a `ConfirmDialog`.
+- **A dialog's content** is a `DialogHead`, the body and `DialogActions` (`Dialog.tsx`): the lines
+  between them are theirs.
+- **A filter's option** is a `Toggle`; a yes or no in a form is a `Checkbox` (`Field.tsx`).
 - **A link that looks like a button** takes `buttonClass(variant)` (`Button.tsx`).
 - **A list row that opens a page is a `LinkRow`**: its title link takes `rowLinkClass` and
   covers the row.
 - **A list is a `Table` of column definitions** — each a header, a width and a `cell`
   — never a `<table>` by hand; its cells come from `TableCells.tsx` where one fits. A
-  list page puts it in a `ListFrame`, which owns the card, the toolbar and the fill
+  list page puts it in a `ListFrame`, which owns the toolbar and the fill
   down to the window's bottom, and inside it in a `TableOrState`: the error and empty lines
   stand outside the table, where a phone sees them.
 - **A column has a `skeleton`** too: what its cell shows while the first page loads, bars in the
@@ -37,9 +42,9 @@ each with a one-line doc comment saying what it is for.
 - **A column that sorts** has a `sort` (its two orders), and the table a `sort` with the current
   one. `Table` only asks for an order; the server sorts.
 - **A table's filters** are `components/filters`' `FilterBar`, the last of the toolbar's items,
-  over a page's `FilterSet` (`lib/filters.ts`). On a narrow screen it keeps to the toolbar's one
-  row, so it has no chips there: the number on its button is how many there would be. What the
-  headers and the chips do on a wide screen, the modal does there.
+  over a page's `FilterSet` (`lib/filters.ts`). It keeps to the toolbar's one row: long chips are
+  cut, and where there is no room for chips the number on its button is how many there would be.
+  What the headers and the chips do on a wide screen, the modal does on a narrow one.
 - **A cell that changes the text size wraps it in a block** (`<div className="text-small">`),
   not a `<span>`: inline, the smaller text still sits on the cell's own taller line.
 
@@ -48,8 +53,7 @@ each with a one-line doc comment saying what it is for.
 What a primitive does not cover is styled from the tokens in `index.css` (its header
 comment has the details), and `src/styles.test.ts` fails on anything else:
 
-- **Text by role, not by size**: `text-overline` (a small uppercase label — add
-  `uppercase`), `text-caption` (meta, tags, tips), `text-small` (a sub-line),
+- **Text by role, not by size**: `text-overline` (a small label), `text-caption` (meta, tags, tips), `text-small` (a sub-line),
   `text-body` (the reading size), `text-title` (a card's), `text-heading` (a dialog's),
   `text-page` (the top bar's), `text-headline` (a page's subject), `text-display` (a
   KPI's number). A role brings its line height, weight and letter-spacing; a
@@ -60,12 +64,16 @@ comment has the details), and `src/styles.test.ts` fails on anything else:
   value (`w-[35%]` is `w-7/20`); the few CSS ones that stay are listed in the spec.
 - **Colour by meaning**: neutrals (`bg`, `surface*`, `border*`, `ink*` — `ink-faint` for
   secondary text only), and a tone from `tone.ts` for anything that says good, caution,
-  bad or accent: `TONE` (a tinted label), `TONE_FILL` (a badge), `TONE_TEXT` (a big
-  number), `TONE_DOT` (a dot, a bar). A status's tone is its `STATUS_TAGS` entry
+  bad or accent, or names a stage (`fresh`, `saved`, `declined`…): `TONE` (a status's
+  text, and its border where it has one), `TONE_FILL` (a badge), `TONE_TEXT` (a big number). A status's tone is its `STATUS_TAGS` entry
   (`lib/vacancies/constants.ts`) — one map, so a status looks the same everywhere.
+- **Numbers that line up or change in place** take `tabular-nums`; there is no mono face.
+- **Corners say what a thing is**: `rounded-sm` for what the user clicks or types in,
+  `rounded-full` for the user's
+  own (a tag), `rounded-md` for a dialog.
 - **Meta beside the content** (a date, a time ago, a ratio) is a `Meta`.
-- **A label the user owns** (a vacancy's tag, removable with an `onRemove`) is a `Chip`, `Tag`'s
-  shape in a colour of `CHIP_COLOR`, which means nothing of its own; `Tag` stays a status label and
+- **A label the user owns** (a vacancy's tag, removable with an `onRemove`) is a `Chip`, a round
+  `Tag` in a colour of `CHIP_COLOR`, which means nothing of its own; `Tag` stays a status label and
   takes a tone. In a table row, `dense`: rows carry several, and the status beside them keeps its
   size. A filter in use is a `FilterChip`, a button that opens the filters and a ×.
 

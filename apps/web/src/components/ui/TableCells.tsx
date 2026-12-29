@@ -25,12 +25,16 @@ export function RoundSkeleton({ className }: { className: string }) {
 
 /** A `ScorePill` while it loads. */
 export function PillSkeleton() {
-  return <RoundSkeleton className="h-6.5 w-12" />;
+  return (
+    <div className="w-12 overflow-hidden rounded-xs">
+      <Skeleton className="h-6.5" />
+    </div>
+  );
 }
 
 /** A `Tag` while it loads. */
 export function TagSkeleton() {
-  return <RoundSkeleton className="h-6.5 w-20" />;
+  return <LineSkeleton width="w-20" height="h-6.5" />;
 }
 
 /** `count` icon buttons while they load, on one line. */
@@ -48,7 +52,7 @@ export function IconsSkeleton({ count }: { count: number }) {
 /** A long comment while it loads: its two clamped lines and the "Show more" under them. */
 export function CommentSkeleton() {
   return (
-    <div className="max-w-85">
+    <div>
       <LineSkeleton width="w-full" />
       <LineSkeleton width="w-4/5" />
       <LineSkeleton width="w-16" height="h-5.5" />
@@ -89,12 +93,12 @@ export function RoleTitle({ title, href }: { title: string; href: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="text-body font-bold text-ink no-underline hover:text-accent-ink hover:underline"
+      className="text-body font-semibold text-ink no-underline hover:text-accent-ink hover:underline"
     >
       {title}
     </a>
   ) : (
-    <span className="text-body font-bold text-ink">{title}</span>
+    <span className="text-body font-semibold text-ink">{title}</span>
   );
 }
 
@@ -117,9 +121,10 @@ export function RoleMeta({
 }
 
 /** A button on the meta line, shaped for its text rather than an icon button's 30px square,
- * which would stretch the row and push the line around as it appears. */
+ * which would stretch the row and push the line around as it appears. 24 px to hit; the
+ * negative margin keeps the line's height. */
 const META_BUTTON =
-  'relative ml-2 inline-flex h-5 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-sm border border-border-strong px-1 align-middle text-caption font-bold text-ink-muted hover:border-accent-soft-border hover:bg-accent-soft hover:text-accent-ink aria-disabled:opacity-50 [&_svg]:size-3';
+  'relative ml-2 -mb-1 inline-flex h-6 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-sm bg-button px-1 align-middle text-caption font-semibold text-ink-soft hover:bg-button-hover hover:text-ink aria-disabled:opacity-50 [&_svg]:size-3';
 
 /** Opens the company's other vacancies; none when the row is its company's only one. */
 export function CompanyHistoryButton({

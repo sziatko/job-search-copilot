@@ -1,6 +1,6 @@
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Meta } from '@/components/ui/Meta';
-import { TONE_FILL, type Tone } from '@/components/ui/tone';
+import { TONE_FILL } from '@/components/ui/tone';
 import { AnalysisComment } from '@/components/vacancies/AnalysisComment';
 import { dateTime } from '@/lib/dates';
 import { COMMENT_SOURCE, type CommentSource, type VacancyComment } from '@/lib/vacancies/types';
@@ -10,7 +10,7 @@ const SOURCE_META = {
   ANALYZER: { label: 'LLM analysis', tone: 'accent' },
   USER: { label: 'You', tone: 'neutral' },
   AGENT: { label: 'Agent', tone: 'warn' },
-} satisfies Record<CommentSource, { label: string; tone: Tone }>;
+} satisfies Record<CommentSource, { label: string; tone: keyof typeof TONE_FILL }>;
 
 /** Every comment, oldest first, each with its source's badge and its time. */
 export function Comments({ comments }: { comments: VacancyComment[] }) {
@@ -34,7 +34,7 @@ export function Comments({ comments }: { comments: VacancyComment[] }) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-small font-bold text-ink">{source.label}</span>
+                <span className="text-small font-semibold text-ink">{source.label}</span>
                 <Meta as="time" dateTime={comment.createdAt} className="flex-none">
                   {dateTime(comment.createdAt)}
                 </Meta>

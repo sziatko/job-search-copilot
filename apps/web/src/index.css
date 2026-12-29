@@ -6,9 +6,9 @@
 
    Text: Tailwind's scale is cleared; a component names the role of its text
    (`text-body`, `text-title`…), and the role carries the size, the line height
-   (1.5× the size, a whole pixel: a fractional one puts text on sub-pixels, which
-   Chromium rasterises differently from run to run) and, where it has one, the
-   weight and letter-spacing. A `font-*` beside a role overrides its weight.
+   (a whole pixel: a fractional one puts text on sub-pixels, which Chromium
+   rasterises differently from run to run) and, where it has one, the weight and
+   letter-spacing. A `font-*` beside a role overrides its weight.
 
    Spacing: Tailwind's 4px scale. Padding, margin, gap and offsets take whole steps
    (`px-4`, 16px); a size (`size-*`, `w-*`, `h-*`, `leading-*`) may take a half step
@@ -21,133 +21,206 @@
    raw Tailwind palette name (bg-slate-50) or a raw colour in a component.
 --------------------------------------------------------------------------- */
 @theme {
-  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans:
+    "Google Sans Flex Variable", "Onest Variable", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
 
   --text-*: initial;
-  /* A small uppercase label: a column header, a KPI's name, a nav section. The
-     markup adds `uppercase`. */
-  --text-overline: 11px;
+  /* A small label: a column header, a KPI's name, a nav section. */
+  --text-overline: 12px;
   --text-overline--line-height: 16px;
-  --text-overline--font-weight: 700;
-  --text-overline--letter-spacing: 0.06em;
+  --text-overline--font-weight: 500;
   /* Meta beside the content: a date, an id, a tip, a tag. */
-  --text-caption: 11px;
+  --text-caption: 12px;
   --text-caption--line-height: 16px;
   /* Secondary text: a sub-line, a filter, a cell's long text. */
-  --text-small: 12px;
+  --text-small: 13px;
   --text-small--line-height: 18px;
   /* The reading size: table cells, form controls, body copy. */
-  --text-body: 13px;
+  --text-body: 14px;
   --text-body--line-height: 20px;
   /* A card's title, the brand. */
-  --text-title: 15px;
+  --text-title: 17px;
   --text-title--line-height: 22px;
-  --text-title--font-weight: 800;
+  --text-title--font-weight: 600;
   /* A dialog's title, an empty state's. */
-  --text-heading: 17px;
+  --text-heading: 19px;
   --text-heading--line-height: 26px;
-  --text-heading--font-weight: 800;
+  --text-heading--font-weight: 600;
   /* The page's name, in the top bar. */
-  --text-page: 20px;
+  --text-page: 24px;
   --text-page--line-height: 30px;
-  --text-page--font-weight: 800;
-  --text-page--letter-spacing: -0.01em;
-  /* The subject of a page — a vacancy's title — one step above the page's name. Its
-     line height is tighter than 1.5× on purpose: a long title wraps into a block. */
-  --text-headline: 22px;
-  --text-headline--line-height: 26px;
-  --text-headline--font-weight: 800;
-  --text-headline--letter-spacing: -0.01em;
+  --text-page--font-weight: 600;
+  /* The subject of a page: a vacancy's title, one step above the page's name. */
+  --text-headline: 26px;
+  --text-headline--line-height: 32px;
+  --text-headline--font-weight: 600;
   /* A KPI's number. */
-  --text-display: 25px;
-  --text-display--line-height: 38px;
-  --text-display--font-weight: 600;
-  --text-display--letter-spacing: -0.01em;
+  --text-display: 38px;
+  --text-display--line-height: 44px;
+  --text-display--font-weight: 500;
+  --text-display--letter-spacing: -0.035em;
 
-  /* `rounded-full` is Tailwind's own and stays: the pills. */
+  /* `2xs`: a checkbox. `xs`: a small label's placeholder. `sm`: what the user
+     clicks or types in. `md`: a dialog, a box around controls. `rounded-full` is Tailwind's
+     own and stays: the user's own label (a vacancy's tag), a dot. */
   --radius-*: initial;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
+  --radius-2xs: 4px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
 
-  --color-bg: light-dark(#f5f7fb, #12151c);
-  --color-surface: light-dark(#ffffff, #1a1e27);
-  --color-surface-alt: light-dark(#eef2fa, #21262f);
-  --color-surface-sunken: light-dark(#e7edf7, #0f1218);
-  --color-border: light-dark(#dae3f0, #2c3240);
-  --color-border-strong: light-dark(#becde3, #3b4252);
-  --color-ink: light-dark(#12151e, #eaedf2);
-  --color-ink-soft: light-dark(#3a4252, #c2c9d6);
-  --color-ink-muted: light-dark(#69738a, #8b93a3);
-  --color-ink-faint: light-dark(#99a2b4, #5e6577);
-  /* The palette, by colour: `{colour}-ink` for small text (4.5:1 on its soft fill, both
-     themes); `{colour}-soft` and `{colour}-soft-border` for a tinted box. Green, amber, red
-     and blue carry a tone below, so they also have `{colour}` for a dot, a bar, an icon, a
-     big number. A tag takes any of the ten: `CHIP_COLOR` in `components/ui/tone.ts`. */
-  --color-grey-ink: light-dark(#5b6472, #aab2bf);
-  --color-grey-soft: light-dark(#f1f3f6, #272b33);
-  --color-grey-soft-border: light-dark(#dfe3ea, #3c424d);
-  --color-green: light-dark(#17a874, #4cbb87);
-  --color-green-ink: light-dark(#0b7a52, #4cbb87);
-  --color-green-soft: light-dark(#e2f6ec, #17301f);
-  --color-green-soft-border: light-dark(#bae9d1, #275639);
-  --color-amber: light-dark(#b4780a, #dcab3f);
-  --color-amber-ink: light-dark(#946200, #dcab3f);
-  --color-amber-soft: light-dark(#fbf0da, #362a0e);
-  --color-amber-soft-border: light-dark(#efd79c, #5c481b);
-  --color-red: light-dark(#dc3d3d, #e17575);
-  --color-red-ink: light-dark(#b32b2b, #eb9a9a);
-  --color-red-soft: light-dark(#fbeaea, #3a1d1d);
-  --color-red-soft-border: light-dark(#f2c3c3, #5e2e2e);
-  --color-blue: light-dark(#2e5cd6, #6e9ee8);
-  --color-blue-ink: light-dark(#1f45b0, #9bbef2);
-  --color-blue-soft: light-dark(#e6edfc, #22304a);
-  --color-blue-soft-border: light-dark(#c2d3f5, #35456a);
-  --color-teal-ink: light-dark(#0b6e7a, #58c6d2);
-  --color-teal-soft: light-dark(#dff4f6, #12303a);
-  --color-teal-soft-border: light-dark(#b3e3e9, #24545b);
-  --color-violet-ink: light-dark(#6b3fc4, #bda4f2);
-  --color-violet-soft: light-dark(#f0eafc, #2c2145);
-  --color-violet-soft-border: light-dark(#d8c9f5, #483a6e);
-  --color-pink-ink: light-dark(#b02a78, #f09cc9);
-  --color-pink-soft: light-dark(#fbe9f3, #3a1c2e);
-  --color-pink-soft-border: light-dark(#f3c4de, #5e2f4a);
-  --color-orange-ink: light-dark(#b4500a, #f0a066);
-  --color-orange-soft: light-dark(#fdeee0, #3a2312);
-  --color-orange-soft-border: light-dark(#f7d0ad, #5e3a1e);
-  --color-lime-ink: light-dark(#56720a, #b4d455);
-  --color-lime-soft: light-dark(#f0f6d8, #29310f);
-  --color-lime-soft-border: light-dark(#dbe8a6, #454f1b);
+  --color-bg: light-dark(#f6f7f9, #131518);
+  --color-surface: light-dark(#ffffff, #1b1e23);
+  --color-surface-alt: light-dark(#eceef1, #2a2e35);
+  --color-surface-sunken: light-dark(#e7eaee, #121417);
+  --color-border: light-dark(#dde1e7, #2d3239);
+  --color-border-strong: light-dark(#cdd2d9, #40454e);
+  /* A field the user types in. It has no fill: its border, 3:1 on the page, is all
+     that shows where it is. */
+  --color-border-field: light-dark(#737a82, #8d94a0);
+  /* A button's fill, lighter than what is behind it, so it takes on the glow's colour. */
+  --color-button: light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.1));
+  --color-button-hover: light-dark(#ffffff, rgba(255, 255, 255, 0.2));
+  --color-button-border: light-dark(#cdd2d9, rgba(255, 255, 255, 0.75));
+  /* A row under the pointer. */
+  --color-hover: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.05));
+  --color-ink: light-dark(#15181d, #f7f8fa);
+  --color-ink-soft: light-dark(#3a4049, #d5d8de);
+  --color-ink-muted: light-dark(#525963, #b6bbc4);
+  --color-ink-faint: light-dark(#585f6a, #adb2bc);
+  /* The palette. `{colour}-line`: the text of a status or a score, 4.5:1 on the page
+     with the glow at its brightest (`styles.test.ts`); a border beside it is the same colour, lighter. */
+  --color-green-line: light-dark(oklch(0.46 0.125 160), oklch(0.86 0.11 160));
+  --color-amber-line: light-dark(oklch(0.48 0.11 88), oklch(0.88 0.155 97));
+  /* The amber border: bright in both themes, as this is the one that asks for an action. */
+  --color-amber-bright: light-dark(oklch(0.8 0.165 90), oklch(0.88 0.155 97));
+  --color-red-line: light-dark(oklch(0.5 0.19 25), oklch(0.78 0.14 20));
+  --color-blue-line: light-dark(oklch(0.47 0.125 252), oklch(0.86 0.11 252));
+  --color-violet-line: light-dark(oklch(0.47 0.125 297), oklch(0.86 0.11 297));
+  --color-pink-line: light-dark(oklch(0.47 0.125 343), oklch(0.86 0.11 343));
+  --color-orange-line: light-dark(oklch(0.49 0.15 48), oklch(0.8 0.13 55));
+  --color-lime-line: light-dark(oklch(0.47 0.125 128), oklch(0.86 0.11 128));
+  --color-brown-line: light-dark(oklch(0.44 0.085 45), oklch(0.77 0.075 50));
+  /* `{colour}-ink`: small text on the colour's own `{colour}-soft` fill (4.5:1, both
+     themes), and a KPI's number. Green, amber and red carry a tone below, so they also have
+     `{colour}` for a dot, a line, an icon, or text on a card. The dark theme's amber fill is
+     a bright yellow with dark text, so `amber-ink` works on that fill only.
+     A vacancy's tag takes any of the ten: `CHIP_COLOR` in `components/ui/tone.ts`. */
+  --color-grey-ink: var(--color-ink-muted);
+  --color-grey-soft: var(--color-surface-alt);
+  --color-green: light-dark(#128a5f, #4cbb87);
+  --color-green-ink: light-dark(oklch(0.36 0.1 160), oklch(0.92 0.085 160));
+  --color-green-soft: light-dark(oklch(0.88 0.1 160), oklch(0.38 0.085 160));
+  --color-amber: light-dark(oklch(0.36 0.1 98), oklch(0.88 0.155 97));
+  --color-amber-ink: light-dark(oklch(0.36 0.1 98), #1f1a04);
+  --color-amber-soft: light-dark(oklch(0.93 0.115 98), oklch(0.84 0.155 97));
+  --color-red: light-dark(#cc3333, #e17575);
+  --color-red-ink: light-dark(oklch(0.36 0.1 20), oklch(0.92 0.1 20));
+  --color-red-soft: light-dark(oklch(0.87 0.085 20), oklch(0.38 0.125 20));
+  --color-blue-ink: light-dark(oklch(0.36 0.08 250), oklch(0.92 0.1 252));
+  --color-blue-soft: light-dark(oklch(0.9 0.06 250), oklch(0.4 0.1 252));
+  --color-teal-ink: light-dark(oklch(0.36 0.095 205), oklch(0.92 0.075 205));
+  --color-teal-soft: light-dark(oklch(0.9 0.075 205), oklch(0.42 0.075 205));
+  --color-violet-ink: light-dark(oklch(0.36 0.095 297), oklch(0.92 0.1 297));
+  --color-violet-soft: light-dark(oklch(0.88 0.075 297), oklch(0.39 0.13 297));
+  --color-pink-ink: light-dark(oklch(0.36 0.1 343), oklch(0.92 0.1 343));
+  --color-pink-soft: light-dark(oklch(0.89 0.085 343), oklch(0.4 0.125 343));
+  --color-orange-ink: light-dark(oklch(0.36 0.1 58), oklch(0.92 0.1 50));
+  --color-orange-soft: light-dark(oklch(0.88 0.09 58), oklch(0.41 0.105 50));
+  --color-lime-ink: light-dark(oklch(0.36 0.1 125), oklch(0.92 0.1 128));
+  --color-lime-soft: light-dark(oklch(0.93 0.13 125), oklch(0.45 0.105 128));
   /* The tones, a colour with a meaning: `components/ui/tone.ts` combines them. */
-  --color-accent: var(--color-blue);
-  --color-accent-ink: var(--color-blue-ink);
-  --color-accent-soft: var(--color-blue-soft);
-  --color-accent-soft-border: var(--color-blue-soft-border);
+  --color-accent: light-dark(#1d57b9, #94c0ff);
+  --color-accent-ink: light-dark(#1a4aa0, #d3e4ff);
+  --color-accent-soft: light-dark(#d3e4ff, #29416b);
   --color-good: var(--color-green);
   --color-good-ink: var(--color-green-ink);
   --color-good-soft: var(--color-green-soft);
-  --color-good-soft-border: var(--color-green-soft-border);
   --color-warn: var(--color-amber);
   --color-warn-ink: var(--color-amber-ink);
   --color-warn-soft: var(--color-amber-soft);
-  --color-warn-soft-border: var(--color-amber-soft-border);
   --color-bad: var(--color-red);
   --color-bad-ink: var(--color-red-ink);
   --color-bad-soft: var(--color-red-soft);
-  --color-bad-soft-border: var(--color-red-soft-border);
   /* Behind a dialog, and behind the phone's open sidebar. */
-  --color-scrim: rgba(10, 12, 16, 0.4);
+  --color-scrim: light-dark(rgba(30, 36, 48, 0.38), rgba(8, 9, 11, 0.62));
   --color-scroll-thumb: light-dark(#c3cddc, #3f4757);
-  /* The funnel's five stages, one hue each: the dataviz skill's categorical slots
-     1–5 (blue, orange, aqua, yellow, magenta), validated for adjacent-pair
-     colour-blind separation on the funnel track. */
-  --color-funnel-1: light-dark(#2a78d6, #3987e5);
-  --color-funnel-2: light-dark(#eb6834, #d95926);
-  --color-funnel-3: light-dark(#1baf7a, #199e70);
-  --color-funnel-4: light-dark(#eda100, #c98500);
-  --color-funnel-5: light-dark(#e87ba4, #d55181);
+
+  /* The light behind the pages (`Glow`): three spots, each as big as the window and gone at its
+     own edge, so it is never cut. Text must pass over the three together (`styles.test.ts`). They drift apart, down the page and back, each in its own time. */
+  --background-image-glow-green: radial-gradient(
+    closest-side,
+    light-dark(rgba(124, 230, 200, 0.2), rgba(44, 212, 164, 0.14)),
+    transparent
+  );
+  --background-image-glow-blue: radial-gradient(
+    closest-side,
+    light-dark(rgba(136, 190, 252, 0.23), rgba(66, 138, 248, 0.16)),
+    transparent
+  );
+  --background-image-glow-violet: radial-gradient(
+    closest-side,
+    light-dark(rgba(184, 168, 250, 0.21), rgba(134, 100, 250, 0.16)),
+    transparent
+  );
+  --animate-drift-green: drift-green 26s ease-in-out infinite;
+  --animate-drift-blue: drift-blue 32s ease-in-out infinite;
+  --animate-drift-violet: drift-violet 38s ease-in-out infinite;
+  @keyframes drift-green {
+    33% {
+      transform: translate(45%, 45%) scale(1.15);
+    }
+    66% {
+      transform: translate(5%, 85%);
+    }
+  }
+  @keyframes drift-blue {
+    33% {
+      transform: translate(-35%, 70%);
+    }
+    66% {
+      transform: translate(35%, 40%) scale(1.2);
+    }
+  }
+  @keyframes drift-violet {
+    33% {
+      transform: translate(-15%, 40%) scale(1.1);
+    }
+    66% {
+      transform: translate(-50%, 80%);
+    }
+  }
+  /* The same light in a dialog: it stands still, and is gone above a table's sticky header, which
+     paints the plain `bg`. */
+  --background-image-glow-dialog:
+    radial-gradient(
+      60% 170px at 15% -40px,
+      light-dark(rgba(124, 230, 200, 0.3), rgba(44, 212, 164, 0.2)),
+      transparent 72%
+    ),
+    radial-gradient(
+      60% 180px at 52% -45px,
+      light-dark(rgba(136, 190, 252, 0.34), rgba(66, 138, 248, 0.23)),
+      transparent 72%
+    ),
+    radial-gradient(
+      60% 170px at 90% -40px,
+      light-dark(rgba(184, 168, 250, 0.3), rgba(134, 100, 250, 0.24)),
+      transparent 72%
+    );
+  /* A funnel bar, and the last stage's. */
+  --background-image-funnel: linear-gradient(
+    90deg,
+    light-dark(#17a783, #3fd6a8),
+    light-dark(#3a7fe6, #5a9ff5) 55%,
+    light-dark(#7a62e4, #9a86f7)
+  );
+  --background-image-funnel-last: linear-gradient(
+    90deg,
+    light-dark(#17a783, #3fd6a8),
+    light-dark(#66d6b6, #97f0d3)
+  );
 
   /* The sidebar's two widths: open, and folded to its icon rail. */
   --spacing-sidebar: 244px;
@@ -155,9 +228,8 @@
 
   --default-transition-duration: 180ms;
 
-  /* Named -card/-pop rather than -sm/-md: those two are Tailwind's own theme
-     keys, and declaring them here would silently override shadow-sm/shadow-md. */
-  --shadow-card: 0 1px 2px light-dark(rgba(18, 21, 30, 0.06), rgba(0, 0, 0, 0.3));
+  /* Named -pop rather than -md: that one is Tailwind's own theme key, and declaring it
+     here would silently override it. */
   --shadow-pop: 0 8px 22px light-dark(rgba(18, 21, 30, 0.09), rgba(0, 0, 0, 0.4));
   /* A sticky table header's bottom line: a border would be painted with the table
      under `border-collapse` and detach from the header while scrolling. */
@@ -174,6 +246,11 @@
       background-position: -100% 0;
     }
   }
+}
+
+/* Cuts an element, its `fixed` children too, to its own box: `overflow` lets those out. */
+@utility clip-box {
+  clip-path: inset(0);
 }
 
 /* The width below which the sidebar becomes a drawer. */

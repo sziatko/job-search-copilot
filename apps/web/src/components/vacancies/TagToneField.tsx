@@ -28,7 +28,7 @@ export function TagToneField({
   const name = useId();
   return (
     <fieldset className="mt-4">
-      <legend className="mb-2 text-small font-bold text-ink-soft">Colour</legend>
+      <legend className="mb-2 text-small font-semibold text-ink-soft">Colour</legend>
       <div className="flex flex-wrap gap-3">
         {tagToneSchema.options.map((tone) => (
           <Checkbox

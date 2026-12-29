@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { Button } from '@/components/ui/Button';
-import { DialogActions, DialogSub, DialogTitle } from '@/components/ui/Dialog';
+import { DialogActions, DialogHead, DialogSub, DialogTitle } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
 import { queryKeys } from '@/lib/queryKeys';
@@ -42,8 +42,10 @@ export function CompanyHistoryModal({
 
   return (
     <Modal onClose={onClose} labelledBy={titleId} maxWidthClassName={MODAL_TABLE_WIDTH}>
-      <DialogTitle id={titleId}>All vacancies at {company}</DialogTitle>
-      <DialogSub>{isPending ? 'Loading…' : countLine(items.length, data?.total ?? 0)}</DialogSub>
+      <DialogHead>
+        <DialogTitle id={titleId}>All vacancies at {company}</DialogTitle>
+        <DialogSub>{isPending ? 'Loading…' : countLine(items.length, data?.total ?? 0)}</DialogSub>
+      </DialogHead>
 
       {error ? (
         <EmptyState>Failed to load this company: {error.message}</EmptyState>

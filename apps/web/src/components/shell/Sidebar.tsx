@@ -79,7 +79,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex w-sidebar flex-none flex-col gap-4 overflow-y-auto overflow-x-hidden border-r border-border bg-surface px-4 py-4 transition-[width,translate] rail:w-rail rail:px-2 narrow:shadow-pop ${mobileOpen ? '' : 'narrow:-translate-x-full'}`}
+      className={`fixed inset-y-0 left-0 z-40 flex w-sidebar flex-none flex-col gap-4 overflow-y-auto overflow-x-hidden px-4 py-4 transition-[width,translate] rail:w-rail rail:px-2 narrow:bg-bg narrow:bg-glow-dialog narrow:shadow-pop ${mobileOpen ? '' : 'narrow:-translate-x-full'}`}
     >
       <div className="flex items-center gap-2 px-2 py-1 rail:justify-center rail:px-0">
         <JscLogo className="flex-none" />
@@ -88,7 +88,7 @@ export function Sidebar({
 
       <button
         type="button"
-        className="flex w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-alt px-2 py-2 text-small font-bold text-ink-muted hover:border-border-strong hover:text-ink rail:justify-center narrow:hidden"
+        className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-small font-medium text-ink-muted hover:bg-button hover:text-ink rail:justify-center narrow:hidden"
         onClick={onToggleRail}
         title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
       >
@@ -99,7 +99,7 @@ export function Sidebar({
       <nav className="flex flex-col gap-1">
         {NAV_SECTIONS.map((section) => (
           <div key={section.label}>
-            <div className="px-2 pt-2 pb-1 text-overline uppercase text-ink-faint rail:hidden">
+            <div className="px-2 pt-2 pb-1 text-overline text-ink-faint rail:hidden">
               {section.label}
             </div>
             {section.items.map((item) => (
@@ -108,7 +108,8 @@ export function Sidebar({
                 to={item.to}
                 title={item.title}
                 // The router marks the current page's link `data-status="active"`.
-                className="group flex w-full cursor-pointer items-center gap-2 rounded-md border border-transparent bg-transparent px-2 py-2 text-left text-body font-semibold text-ink-soft no-underline hover:bg-surface-alt hover:text-ink data-[status=active]:border-accent-soft-border data-[status=active]:bg-accent-soft data-[status=active]:text-accent-ink rail:justify-center rail:px-0 rail:py-2"
+                // An accent line at the sidebar's edge, as a selected `KpiTile` has one under it.
+                className="group relative flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-2 text-left text-body font-medium text-ink-muted no-underline before:absolute before:inset-y-2 before:-left-4 before:w-0.5 hover:bg-button hover:text-ink data-[status=active]:font-semibold data-[status=active]:text-accent data-[status=active]:before:bg-accent rail:before:-left-2 rail:justify-center rail:px-0 rail:py-2"
                 activeOptions={item.exact ? { exact: true } : undefined}
                 onClick={onCloseMobile}
               >
@@ -121,11 +122,11 @@ export function Sidebar({
       </nav>
 
       <div className="mt-auto flex items-center gap-2 border-t border-border px-2 pt-2 pb-1 rail:justify-center rail:px-0">
-        <div className="flex size-7 flex-none items-center justify-center rounded-full border border-border bg-surface-sunken text-caption font-bold text-ink-muted">
+        <div className="flex size-7 flex-none items-center justify-center rounded-full border border-border bg-surface-sunken text-caption font-semibold text-ink-muted">
           {initials}
         </div>
         <div className="flex flex-col rail:hidden">
-          <div className="text-small font-bold leading-3.5">{name}</div>
+          <div className="text-small font-semibold leading-3.5">{name}</div>
           {/* Only an image build has a version (the Dockerfile requires one); dev and e2e
               run the dev server, so no line — the visual baselines stay as they are. */}
           {import.meta.env.VITE_APP_VERSION && (

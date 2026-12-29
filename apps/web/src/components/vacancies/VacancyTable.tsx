@@ -6,7 +6,7 @@ import {
   IconFilter,
   IconUndo,
 } from '@/components/icons';
-import { Button } from '@/components/ui/Button';
+import { Button, type ButtonVariant } from '@/components/ui/Button';
 import { DetailsLink } from '@/components/ui/DetailsLink';
 import { ExpandableText } from '@/components/ui/ExpandableText';
 import { ScorePill } from '@/components/ui/ScorePill';
@@ -46,14 +46,18 @@ import { VacancyTags } from './VacancyTags';
 /** One button per action, in the order they render. Total over `RowAction`, so a
  * new action cannot ship without a control. A status's *tag*
  * text ("Applied") is a state, not an instruction — hence separate verbs. Which ones
- * confirm first is `useVacancyRows`' call, not this map's. */
-const ROW_BUTTONS: Record<RowAction, { verb: string; Icon: typeof IconCheck; danger?: boolean }> = {
-  APPLIED: { verb: 'Apply', Icon: IconCheck },
-  DECLINED: { verb: 'Decline', Icon: IconCross, danger: true },
-  SAVED_FOR_LATER: { verb: 'Save for later', Icon: IconBookmark },
+ * confirm first is `useVacancyRows`' call, not this map's. `variant` is the hover: the colour of
+ * the status the action gives, grey where that status is grey. */
+const ROW_BUTTONS: Record<
+  RowAction,
+  { verb: string; Icon: typeof IconCheck; variant?: ButtonVariant }
+> = {
+  APPLIED: { verb: 'Apply', Icon: IconCheck, variant: 'iconGood' },
+  DECLINED: { verb: 'Decline', Icon: IconCross, variant: 'iconDanger' },
+  SAVED_FOR_LATER: { verb: 'Save for later', Icon: IconBookmark, variant: 'iconSaved' },
   UNAVAILABLE: { verb: 'Mark unavailable', Icon: IconBan },
   NOT_REVIEWED: { verb: 'Mark not reviewed', Icon: IconUndo },
-  FILTERED_OUT: { verb: 'Filter out', Icon: IconFilter, danger: true },
+  FILTERED_OUT: { verb: 'Filter out', Icon: IconFilter },
   NEW: { verb: 'Back to queue', Icon: IconUndo },
 };
 /** The /vacancies actions, in ROW_BUTTONS' order. */
@@ -247,11 +251,11 @@ export function VacancyTable({
                 disabled={saving}
               />
               {actionsFor(item).map((action) => {
-                const { verb, Icon, danger } = ROW_BUTTONS[action];
+                const { verb, Icon, variant = 'icon' } = ROW_BUTTONS[action];
                 return (
                   <Button
                     key={action}
-                    variant={danger ? 'iconDanger' : 'icon'}
+                    variant={variant}
                     disabled={saving || applied}
                     onClick={() => onActionChange(item.id, action)}
                   >

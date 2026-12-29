@@ -1,6 +1,7 @@
 import { Select, type SelectOption } from '@/components/ui/Select';
 import { APPLICATION_STATUS_LABELS } from '@/lib/applications/constants';
 import { type ApplicationStatus, applicationStatusSchema } from '@/lib/applications/types';
+import { STATUS_TAGS } from '@/lib/vacancies/constants';
 
 // Schema order, which is pipeline order: Applied → Action needed → Interview →
 // Awaiting → Offer → Rejected.
@@ -22,6 +23,13 @@ export function ApplicationStatusSelect({
   onChange: (value: ApplicationStatus) => void;
 }) {
   return (
-    <Select label={label} value={value} options={OPTIONS} disabled={disabled} onChange={onChange} />
+    <Select
+      label={label}
+      value={value}
+      options={OPTIONS}
+      tone={STATUS_TAGS[value].tone}
+      disabled={disabled}
+      onChange={onChange}
+    />
   );
 }

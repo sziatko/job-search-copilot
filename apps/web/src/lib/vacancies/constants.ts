@@ -36,17 +36,17 @@ export function toastMoved(status: VacancyStatus, row: { title: string; company:
  * `text` reuses the labels so a tag can never disagree with the filter entry that
  * selects the same state. */
 export const STATUS_TAGS = {
-  NEW: { text: STATUS_LABELS.NEW, tone: 'neutral' },
-  NOT_REVIEWED: { text: STATUS_LABELS.NOT_REVIEWED, tone: 'neutral' },
-  SAVED_FOR_LATER: { text: STATUS_LABELS.SAVED_FOR_LATER, tone: 'accent' },
-  DECLINED: { text: STATUS_LABELS.DECLINED, tone: 'bad' },
-  UNAVAILABLE: { text: STATUS_LABELS.UNAVAILABLE, tone: 'bad' },
-  FILTERED_OUT: { text: STATUS_LABELS.FILTERED_OUT, tone: 'bad' },
+  NEW: { text: STATUS_LABELS.NEW, tone: 'fresh' },
+  NOT_REVIEWED: { text: STATUS_LABELS.NOT_REVIEWED, tone: 'waiting' },
+  SAVED_FOR_LATER: { text: STATUS_LABELS.SAVED_FOR_LATER, tone: 'saved' },
+  DECLINED: { text: STATUS_LABELS.DECLINED, tone: 'declined' },
+  UNAVAILABLE: { text: STATUS_LABELS.UNAVAILABLE, tone: 'neutral' },
+  FILTERED_OUT: { text: STATUS_LABELS.FILTERED_OUT, tone: 'filtered' },
   APPLIED: { text: STATUS_LABELS.APPLIED, tone: 'good' },
-  ACTION_NEEDED: { text: STATUS_LABELS.ACTION_NEEDED, tone: 'good' },
-  INTERVIEW: { text: STATUS_LABELS.INTERVIEW, tone: 'good' },
-  AWAITING: { text: STATUS_LABELS.AWAITING, tone: 'good' },
-  OFFER: { text: STATUS_LABELS.OFFER, tone: 'good' },
+  ACTION_NEEDED: { text: STATUS_LABELS.ACTION_NEEDED, tone: 'warn' },
+  INTERVIEW: { text: STATUS_LABELS.INTERVIEW, tone: 'interview' },
+  AWAITING: { text: STATUS_LABELS.AWAITING, tone: 'awaiting' },
+  OFFER: { text: STATUS_LABELS.OFFER, tone: 'offer' },
   REJECTED: { text: STATUS_LABELS.REJECTED, tone: 'bad' },
 } satisfies Record<VacancyStatus, { text: string; tone: Tone }>;
 
