@@ -21,7 +21,9 @@ light / dark theme. Several of these are agreements between files that no compil
 2. **The shell is a parent route**, `RootLayout` (sidebar, topbar), around every
    signed-in page.
 3. **Route chrome is declared on the route**: `staticData` of type `RouteMeta`
-   (`title`, `rail`, `searchContext`). `rail` starts the table-heavy pages with the sidebar
+   (`title`, `rail`, `searchContext`, `namesItsTab`). `title` is the top bar's and the
+   browser tab's; `namesItsTab` is set where the page names the tab itself, so the shell
+   does not. `rail` starts the table-heavy pages with the sidebar
    collapsed to an icon rail. `searchContext` is the statuses the top bar's search can be
    limited to on that page, or null.
 4. **`/` is the dashboard**, counted by `GET /stats` ([ADR-0031](0031-stats-endpoint.md)).

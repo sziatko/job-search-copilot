@@ -63,6 +63,7 @@ describe('router', () => {
   it.each(['/nope', '/settings/nope', '/vacancies/1/nope'])(
     'shows a page with a way back at %s',
     async (path) => {
+      document.title = '';
       renderAt(path);
       await expectNotFoundPage();
     },
@@ -70,6 +71,7 @@ describe('router', () => {
 
   it('shows the same page without a session', async () => {
     mswServer.use(sessionHandler(false));
+    document.title = '';
     const { router } = renderAt('/nope');
     await expectNotFoundPage();
     expect(router.state.location.pathname).toBe('/nope');
