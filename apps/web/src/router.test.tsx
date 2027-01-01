@@ -49,6 +49,7 @@ describe('router', () => {
     const main = screen.getByRole('main');
     expect(main).toContainElement(heading);
     expect(main).toHaveTextContent('There is nothing at this address.');
+    expect(within(main).getByRole('img', { name: 'Job Search Copilot' })).toBeInTheDocument();
     expect(within(main).getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute(
       'href',
       '/',
