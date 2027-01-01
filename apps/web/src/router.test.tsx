@@ -1,8 +1,15 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { FILTERS_BUTTON, filterChipTexts } from './test/filters';
-import { buildHandlers, fakeVacancy, statsHandler } from './test/msw/handlers';
+import {
+  AUTH_URL,
+  buildHandlers,
+  fakeVacancy,
+  sessionHandler,
+  statsHandler,
+} from './test/msw/handlers';
 import { mswServer } from './test/msw/server';
 import { renderAt } from './test/renderAt';
 
@@ -37,9 +44,85 @@ describe('router', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders not found for an unknown path', async () => {
-    renderAt('/no-such-page');
-    expect(await screen.findByText(/not found/i)).toBeInTheDocument();
+  async function expectNotFoundPage() {
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Page not found' });
+    const main = screen.getByRole('main');
+    expect(main).toContainElement(heading);
+    expect(main).toHaveTextContent('There is nothing at this address.');
+    expect(within(main).getByRole('img', { name: 'Job Search Copilot' })).toBeInTheDocument();
+    expect(within(main).getByRole('link', { name: 'Go to the dashboard' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe('Page not found · Job Search Copilot'));
+  }
+
+  it.each(['/nope', '/settings/nope', '/vacancies/1/nope'])(
+    'shows a page with a way back at %s',
+    async (path) => {
+      document.title = '';
+      renderAt(path);
+      await expectNotFoundPage();
+    },
+  );
+
+  it('shows the same page without a session', async () => {
+    mswServer.use(sessionHandler(false));
+    document.title = '';
+    const { router } = renderAt('/nope');
+    await expectNotFoundPage();
+    expect(router.state.location.pathname).toBe('/nope');
+  });
+
+  it.each([
+    ['/', 'Dashboard'],
+    ['/inbox', 'Inbox'],
+    ['/vacancies', 'Analyzed vacancies'],
+    ['/applications', 'Application tracker'],
+    ['/profile', 'Profile & forms'],
+    ['/settings', 'Settings'],
+  ])('names the browser tab on %s', async (path, page) => {
+    document.title = '';
+    mswServer.use(
+      ...buildHandlers([]),
+      statsHandler(),
+      ...['passkey/list-user-passkeys', 'oauth2/get-consents'].map((list) =>
+        http.get(`${AUTH_URL}/${list}`, () => HttpResponse.json([])),
+      ),
+      http.get(`${AUTH_URL}/api-key/list`, () => HttpResponse.json({ apiKeys: [], total: 0 })),
+    );
+    renderAt(path);
+    await waitFor(() => expect(document.title).toBe(`${page} · Job Search Copilot`));
+  });
+
+  it('the tab follows the navigation', async () => {
+    mswServer.use(
+      ...buildHandlers([
+        fakeVacancy({ id: 1, company: 'Acme', title: 'Data Engineer' }),
+        fakeVacancy({ id: 2, company: 'Globex', title: 'Frontend Engineer' }),
+      ]),
+    );
+    const { router } = renderAt('/inbox');
+    const tab = (page: string) =>
+      waitFor(() => expect(document.title).toBe(`${page} · Job Search Copilot`));
+    const openVacancy = (id: string) => router.navigate({ to: '/vacancies/$id', params: { id } });
+    await tab('Inbox');
+
+    await act(() => openVacancy('1'));
+    await tab('Data Engineer at Acme');
+    await act(() => openVacancy('2'));
+    await tab('Frontend Engineer at Globex');
+    await act(() => router.navigate({ to: '/vacancies' }));
+    await tab('Analyzed vacancies');
+
+    // In the cache now. The page's and the shell's effects run in one commit, so wait for
+    // the page first: a right title could show before a wrong one.
+    await act(() => openVacancy('1'));
+    await screen.findByRole('heading', { level: 1, name: 'Data Engineer' });
+    await tab('Data Engineer at Acme');
   });
 
   it('renders the dashboard at the index route', async () => {

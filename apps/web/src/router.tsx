@@ -18,12 +18,14 @@ import { ConsentPage } from './pages/consent/ConsentPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { InboxPage, inboxTabSchema } from './pages/inbox/InboxPage';
 import { LoginPage } from './pages/login/LoginPage';
+import { NotFoundPage } from './pages/not-found/NotFoundPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { VacanciesPage } from './pages/vacancies/VacanciesPage';
 import { VacancyPage } from './pages/vacancy/VacancyPage';
 
-// The root renders only its <Outlet />: /login has no shell around it.
+// The root renders only its <Outlet />: /login and an unknown address have no shell
+// around them.
 const rootRoute = createRootRoute({
   component: () => (
     <>
@@ -31,6 +33,7 @@ const rootRoute = createRootRoute({
       <Outlet />
     </>
   ),
+  notFoundComponent: NotFoundPage,
 });
 
 /**
@@ -104,6 +107,7 @@ const VACANCY_META: RouteMeta = {
   title: 'Vacancy details',
   rail: false,
   searchContext: null,
+  namesItsTab: true,
 };
 const PROFILE_META: RouteMeta = {
   title: 'Profile & forms',

@@ -1,7 +1,8 @@
 import type { HTMLAttributes } from 'react';
 
 /**
- * A narrow centred column: the sign-in and consent screens, a feature still to come.
+ * A narrow centred column: the sign-in and consent screens, the page for an unknown
+ * address, a feature still to come.
  * Its `h2` and `p` children take its type; a `role="alert"` paragraph keeps its own
  * colour (`text-bad-ink`), which the muted one would otherwise outrank.
  */
