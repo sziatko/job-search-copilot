@@ -22,7 +22,7 @@ import {
 /** `first` go in front of the fake's own handlers — a `holdGet` must. */
 function renderWithRows(path: string, rows: FakeVacancy[], ...first: RequestHandler[]) {
   mswServer.use(...first, ...buildHandlers(rows));
-  renderAt(path);
+  return renderAt(path);
 }
 
 /** The writes the page sent, as `METHOD /path`. */
@@ -133,6 +133,19 @@ describe('VacancyPage', () => {
       [applied()],
       http.get(`${API_URL}/vacancies/1`, () => new HttpResponse(null, { status: 500 })),
     );
+
+    expect(await screen.findByText(/failed to load the vacancy/i)).toBeInTheDocument();
+    await tab('Vacancy details');
+  });
+
+  it('names the browser tab "Vacancy details" when a loaded vacancy fails to refetch', async () => {
+    const { client } = renderWithRows('/vacancies/1', [applied()]);
+    await tab('Backend Engineer at Acme');
+
+    mswServer.use(
+      http.get(`${API_URL}/vacancies/1`, () => new HttpResponse(null, { status: 500 })),
+    );
+    await client.invalidateQueries();
 
     expect(await screen.findByText(/failed to load the vacancy/i)).toBeInTheDocument();
     await tab('Vacancy details');
