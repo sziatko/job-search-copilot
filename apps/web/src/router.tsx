@@ -24,7 +24,8 @@ import { SettingsPage } from './pages/settings/SettingsPage';
 import { VacanciesPage } from './pages/vacancies/VacanciesPage';
 import { VacancyPage } from './pages/vacancy/VacancyPage';
 
-// The root renders only its <Outlet />: /login has no shell around it.
+// The root renders only its <Outlet />: /login and an unknown address have no shell
+// around them.
 const rootRoute = createRootRoute({
   component: () => (
     <>
