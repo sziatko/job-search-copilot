@@ -4,6 +4,7 @@ import { Card, CardHead, CardSub, CardTitle } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SplitGrid } from '@/components/ui/SplitGrid';
 import { View } from '@/components/ui/View';
+import { usePageTitle } from '@/lib/pageTitle';
 import { vacancyWord } from '@/lib/vacancies/constants';
 import { BackLink } from './BackLink';
 import { CommentForm } from './CommentForm';
@@ -35,6 +36,7 @@ function VacancyView() {
   const { data: vacancy, isPending, error } = page.vacancy;
   // Each card is a region named by its heading, for a screen reader to jump between.
   const cardId = useId();
+  usePageTitle(vacancy && !error ? `${vacancy.title} at ${vacancy.company}` : 'Vacancy details');
 
   if (!Number.isInteger(id) || vacancy === null) {
     return (

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { toast } from 'sonner';
@@ -17,6 +17,16 @@ describe('sign-in', () => {
     expect(screen.getByRole('button', { name: /sign in with a passkey/i })).toBeVisible();
     expect(router.state.location.pathname).toBe('/login');
     expect(screen.queryByRole('link', { name: /analyzed vacancies/i })).not.toBeInTheDocument();
+  });
+
+  it("takes the page's name off the tab", async () => {
+    mswServer.use(...buildHandlers([]));
+    const { router } = renderAt('/profile');
+    await waitFor(() => expect(document.title).toBe('Profile & forms · Job Search Copilot'));
+
+    await act(() => router.navigate({ to: '/login' }));
+
+    await waitFor(() => expect(document.title).toBe('Job Search Copilot'));
   });
 
   it('starts a Google sign-in that comes back to the web, not to the API', async () => {

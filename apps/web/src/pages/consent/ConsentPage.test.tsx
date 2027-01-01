@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AUTH_URL } from '@/test/msw/handlers';
+import { AUTH_URL, buildHandlers } from '@/test/msw/handlers';
 import { mswServer } from '@/test/msw/server';
 import { renderAt } from '@/test/renderAt';
 
@@ -63,6 +63,21 @@ describe('/consent', () => {
     release();
     expect(await screen.findByRole('heading', heading('Claude'))).toBeVisible();
     expect(nameBar()).not.toBeInTheDocument();
+  });
+
+  it("takes the page's name off the tab", async () => {
+    mswServer.use(
+      ...buildHandlers([]),
+      http.get(`${AUTH_URL}/oauth2/public-client`, () =>
+        HttpResponse.json({ client_name: 'Claude' }),
+      ),
+    );
+    const { router } = renderAt('/profile');
+    await waitFor(() => expect(document.title).toBe('Profile & forms · Job Search Copilot'));
+
+    await act(() => router.navigate({ to: '/consent' }));
+
+    await waitFor(() => expect(document.title).toBe('Job Search Copilot'));
   });
 
   it.each([

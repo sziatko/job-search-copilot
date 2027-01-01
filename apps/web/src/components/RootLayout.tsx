@@ -1,5 +1,6 @@
 import { Outlet, useMatches, useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { usePageTitle } from '@/lib/pageTitle';
 import { Sidebar } from './shell/Sidebar';
 import { Topbar } from './shell/Topbar';
 
@@ -12,6 +13,7 @@ export function RootLayout() {
   const matches = useMatches();
   const meta = matches.at(-1)?.staticData ?? {};
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  usePageTitle(meta.namesItsTab ? null : meta.title);
 
   // Manual rail toggle, tagged with the path it was made on. Navigation changes
   // the path, so the override stops applying on its own — no effect that would

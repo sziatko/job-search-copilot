@@ -95,7 +95,8 @@ src/
                      labels (constants.ts), and the hooks pages share
   lib/               the rest that is not UI: the HTTP helper (api.ts), the
                      cursor-paged query (useInfiniteList.ts, ADR-0030), the row
-                     mutation, the query keys, each route's title (routeMeta.ts)
+                     mutation, the query keys, each route's title, which is the
+                     browser tab's too (routeMeta.ts)
 ```
 
 **A page imports only from its own folder, `components/` and `lib/`** — never from

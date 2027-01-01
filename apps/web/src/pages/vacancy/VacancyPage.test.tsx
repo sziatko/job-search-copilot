@@ -107,6 +107,45 @@ describe('VacancyPage', () => {
     );
   });
 
+  const tab = (page: string) =>
+    waitFor(() => expect(document.title).toBe(`${page} · Job Search Copilot`));
+
+  it('names the browser tab after the vacancy and its company', async () => {
+    renderWithRows('/vacancies/1', [applied()]);
+
+    await tab('Backend Engineer at Acme');
+  });
+
+  it('names the browser tab "Vacancy details" while the vacancy loads', async () => {
+    document.title = '';
+    const hold = holdGet('/vacancies/1');
+    renderWithRows('/vacancies/1', [applied()], hold.handler);
+
+    await expectSkeletonPage();
+    await tab('Vacancy details');
+    hold.release();
+  });
+
+  it('names the browser tab "Vacancy details" when the vacancy fails to load', async () => {
+    document.title = '';
+    renderWithRows(
+      '/vacancies/1',
+      [applied()],
+      http.get(`${API_URL}/vacancies/1`, () => new HttpResponse(null, { status: 500 })),
+    );
+
+    expect(await screen.findByText(/failed to load the vacancy/i)).toBeInTheDocument();
+    await tab('Vacancy details');
+  });
+
+  it('names the browser tab "Vacancy details" for an unknown id', async () => {
+    document.title = '';
+    renderWithRows('/vacancies/42', [applied()]);
+
+    expect(await screen.findByText('Vacancy not found.')).toBeInTheDocument();
+    await tab('Vacancy details');
+  });
+
   it('shows the tags in the header', async () => {
     renderWithRows('/vacancies/1', [
       fakeVacancy({ tags: [{ id: 1, name: 'Remote', tone: 'GREEN' }] }),

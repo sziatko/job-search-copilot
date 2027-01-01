@@ -4,6 +4,7 @@ import { JscLogo } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { CenterColumn } from '@/components/ui/CenterColumn';
 import { authClient } from '@/lib/auth';
+import { usePageTitle } from '@/lib/pageTitle';
 
 const route = getRouteApi('/login');
 
@@ -15,6 +16,7 @@ const route = getRouteApi('/login');
  * An account is made by a social sign-in only; a passkey is added on /settings after.
  */
 export function LoginPage() {
+  usePageTitle(undefined);
   const { error: callbackError } = route.useSearch();
   const navigate = route.useNavigate();
   const [error, setError] = useState<string | null>(null);

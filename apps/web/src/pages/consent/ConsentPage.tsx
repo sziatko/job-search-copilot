@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { CenterColumn } from '@/components/ui/CenterColumn';
 import { InlineSkeleton } from '@/components/ui/SkeletonCard';
 import { authClient } from '@/lib/auth';
+import { usePageTitle } from '@/lib/pageTitle';
 import { queryKeys } from '@/lib/queryKeys';
 
 /**
@@ -16,6 +17,7 @@ import { queryKeys } from '@/lib/queryKeys';
  * `access_denied` — which the library follows.
  */
 export function ConsentPage() {
+  usePageTitle(undefined);
   const search = new URLSearchParams(useLocation().searchStr);
   const clientId = search.get('client_id') ?? '';
   const scopes = search.get('scope')?.split(' ') ?? [];

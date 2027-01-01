@@ -1,7 +1,8 @@
 import type { VacancyStatus } from '@/lib/vacancies/types';
 
 /**
- * Per-route chrome metadata, read by RootLayout via `useMatches().at(-1)`.
+ * Per-route chrome metadata, read by RootLayout via `useMatches().at(-1)`. `title` is the
+ * top bar's and the browser tab's.
  *
  * This lives on the route rather than in a pathname lookup table: the title
  * stays next to the route it describes, and adding a route can't leave a stale
@@ -18,6 +19,12 @@ export interface RouteMeta {
   title: string;
   rail: boolean;
   searchContext: readonly VacancyStatus[] | null;
+  /**
+   * The page names the browser tab itself, so the shell must not. React runs a child's
+   * effect before its parent's: the shell would write over the name of a page whose data
+   * is already in the cache.
+   */
+  namesItsTab?: true;
 }
 
 declare module '@tanstack/react-router' {
